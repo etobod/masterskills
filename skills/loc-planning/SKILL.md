@@ -18,7 +18,7 @@ Turns an input into `loc/inbox/NNN-plan-<group>-<difficulty>-<topic>.md`: a plan
 - **A fragment of `loc/PRD.md`**, named by its heading.
 - **Plain text**: the task itself; `fix N`: the N-th `enough` line of the last report.
 
-An answered `PRD:` question whose `**Source:**` is not a plan is planned from that input. No argument: if `loc/inbox/` has exactly one `brainstorm`, use it; otherwise ask what to plan. An open `question` is not an input.
+An answered `PRD:` or `Pick:` question whose `**Source:**` is not a plan is planned from that input. No argument: if `loc/inbox/` has exactly one `brainstorm`, use it; otherwise ask what to plan. An open `question` is not an input.
 
 ## 2. Read the code, not documents about it
 
@@ -26,7 +26,8 @@ An answered `PRD:` question whose `**Source:**` is not a plan is planned from th
 2. The code the change touches. For more than a couple of files, delegate to the `researcher` agent with the question "what exists today for <change>" and use its `file:line` report. Documents are not evidence; code is.
 3. If the project has no `CLAUDE.md` `Commands` section, say so in the plan's risks and use the commands you verified by running them. A run leaves no files behind: nothing new in `git status --short` (Python: `python -B`).
 4. The frame first: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`; not `ok`: `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md`, before writing anything. Other gaps: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/init_project.py --check` (writes nothing). Empty `CLAUDE.md` sections never stop you: what the plan can establish goes into a milestone, the rest into the report. Sections that contradict each other ("two separate chains" vs "one complex chain") become a `question` (step 4).
-5. **What the team will read, before the plan.** The `architect`, `judge`, `pm` and the critics weigh work against `loc/PRD.md` and `CLAUDE.md`, never against the input. Compare the input with them: a goal, scenario, lasting decision (a brainstorm's `B-NN` later plans must follow becomes a `D-NN`), invariant, limit or visual direction it settles or relies on that is missing there or contradicted. Any found: stop, ask the user now (`references/prd.md`, "Before the plan") and write no plan until they answer, so no agent rejects work for a point still waiting in a question. An open `PRD:` question with this input as `**Source:**` already asks it: unanswered, point to it; answered under `## Resolution`, apply the answer (`references/prd.md`), then plan.
+5. **What the team will read, before the plan.** The `architect`, `judge`, `pm` and the critics weigh work against `loc/PRD.md` and `CLAUDE.md`, never against the input. Compare the input with them: a goal, scenario, lasting decision (a brainstorm's `B-NN` later plans must follow becomes a `D-NN`), invariant, limit or visual direction it settles or relies on that is missing there or contradicted; an undecided name, text, look or concept is left to step 6. Any found: stop, ask the user now (`references/prd.md`, "Before the plan") and write no plan until they answer, so no agent rejects work for a point still waiting in a question. An open `PRD:` question with this input as `**Source:**` already asks it: unanswered, point to it; answered under `## Resolution`, apply the answer (`references/prd.md`), then plan.
+6. **Divergent choices, before the plan.** A name, a text, a visual direction or a concept the input needs and the user has not decided (never identifiers in code, bug fixes, texts whose form a project rule sets) is chosen now, not built and asked later: variants, the `design-critic`, the user's pick (`references/divergent.md`). No pick yet: write no plan. An open `Pick:` question with this input as `**Source:**`: unanswered, point to it; answered, record the pick (step 5 of the reference), then plan. The plan builds only the pick, as a proof milestone.
 
 ## 3. The judge decides which findings become work
 
@@ -78,7 +79,7 @@ The file comes from the template with all sections. Fill them in English:
 
 ### Search milestones
 
-A milestone is a **proof** milestone unless the requirement is a number to improve with an unknown ceiling (a pass rate, a speed), or the user or brainstorm asked for a search; never a way out of a hard proof. Unsure: the `architect` (Decide). First ask whether a measurement is needed at all: a result that already exists is the baseline. A search milestone (`**Kind:** search`, its fields, the budget, `**Leads:**` from the `researcher`): `${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/search.md`. A milestone is **divergent** (`**Kind:** divergent`) when its result is a name, a text, a visual direction or a concept the user has not decided; never for identifiers in code, bug fixes or texts whose form a project rule sets (README, commit, changelog). Its fields: `${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/divergent.md`.
+A milestone is a **proof** milestone unless the requirement is a number to improve with an unknown ceiling (a pass rate, a speed), or the user or brainstorm asked for a search; never a way out of a hard proof. Unsure: the `architect` (Decide). First ask whether a measurement is needed at all: a result that already exists is the baseline. A search milestone (`**Kind:** search`, its fields, the budget, `**Leads:**` from the `researcher`): `${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/search.md`. There is no divergent milestone: that choice comes before the plan (§2 step 6).
 
 ### Tests in the plan
 

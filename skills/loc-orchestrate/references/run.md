@@ -4,7 +4,7 @@ The procedure of the `orchestrator` agent. `loc-orchestrate` has checked the fra
 
 Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`, so the plugin's permissions cover it. **Never ask the user anything and never ask "shall I continue?"**: what needs the user goes into the state file's `questions` (below).
 
-**Long commands.** Every proof, test run and metric, in any step or reference (search, divergent, a rerun after a fix, QA), runs in the foreground with the command tool's timeout at its maximum, `600000` ms; never start one while another still runs. A foreground run the timeout kills is no failure: run it again in the background, as below, never with `&` or a detached start: wait for it at most three times 10 minutes, a wait that ends when the command ends, killed included, never an endless `until` loop. Still running after that: stop it and count the round as failed, cause `exceeds the time limit`, never a code fix. Before a milestone becomes `done` or `stuck`, before the final review, the QA gate and every stop or report, stop every background command you started that still runs.
+**Long commands.** Every proof, test run and metric, in any step or reference (search, a rerun after a fix, QA), runs in the foreground with the command tool's timeout at its maximum, `600000` ms; never start one while another still runs. A foreground run the timeout kills is no failure: run it again in the background, as below, never with `&` or a detached start: wait for it at most three times 10 minutes, a wait that ends when the command ends, killed included, never an endless `until` loop. Still running after that: stop it and count the round as failed, cause `exceeds the time limit`, never a code fix. Before a milestone becomes `done` or `stuck`, before the final review, the QA gate and every stop or report, stop every background command you started that still runs.
 
 ## 1. Resume
 
@@ -14,7 +14,7 @@ Read the state file (`references/state.md`) and continue from its `next_action`:
 
 Update the state file before and after every step.
 
-A milestone with `**Kind:** search` runs the search loop of `references/search.md` instead of steps 2 and 3; a missed target is its accepted result, never stuck. A milestone with `**Kind:** divergent` follows `references/divergent.md` instead of steps 2 and 3: variants, the critic, an interim pick; its proof's `waiting: user pick` is done, never stuck. A milestone that changes what the user sees, and the plan's end, follow `references/design.md` (the `designer` agent, `ui_check.py`, the `design-critic` gate).
+A milestone with `**Kind:** search` runs the search loop of `references/search.md` instead of steps 2 and 3; a missed target is its accepted result, never stuck. A milestone that changes what the user sees, and the plan's end, follow `references/design.md` (the `designer` agent, `ui_check.py`, the `design-critic` gate).
 
 1. **Snapshot** `--point start`.
 2. **Implement** exactly this milestone yourself, code and its tests together. With `**Criteria:**`: tests first, red gate `M<n>/red`, then the code (`references/tests.md`). Before writing code, climb the ladder and stop at the first rung that works: is it needed at all, already in the project, in the standard library, a platform feature (the browser's date picker), an installed dependency, one line; only then the minimum that works. Never cut validation, error handling, security or accessibility. Scratch files only in `loc/tmp/`; delete only files you created there, never the directory.

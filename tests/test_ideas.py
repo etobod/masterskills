@@ -51,7 +51,7 @@ class PrdBeforePlanTest(unittest.TestCase):
         # An unanswered question must not lose the input: it names it and how planning resumes.
         self.assertIn('--source "<input file, or the plan after its gate>"', prd)
         self.assertIn("then /masterskills:loc-planning <input NNN>", prd)
-        self.assertIn("An answered `PRD:` question whose `**Source:**` is not a plan is planned from that input", skill)
+        self.assertIn("An answered `PRD:` or `Pick:` question whose `**Source:**` is not a plan is planned from that input", skill)
         # A second run on the same input must not ask again: the director looped, one question per pass.
         self.assertIn("An open `PRD:` question with this input as `**Source:**` already asks it: unanswered, point to it", step)
         self.assertIn("answered under `## Resolution`, apply the answer (`references/prd.md`), then plan", step)
@@ -65,7 +65,7 @@ class DivergentCriticTest(unittest.TestCase):
     def test_the_critic_has_a_divergent_mode(self):
         text = read("agents/design-critic.md")
         section = re.search(r"## Divergent\n(.*?)\n## ", text, re.S).group(1)
-        for phrase in ("fit another project", "make it first", "names a fact from `**Facts:**`",
+        for phrase in ("fit another project", "make it first", "names a fact from the Facts",
                        "known opposite", "`loc/moves.md`", "working parts are whole", "never pick"):
             self.assertIn(phrase, section)
         self.assertIn("`<name>: pass` or `<name>: fail`", text)
@@ -76,40 +76,51 @@ class DivergentCriticTest(unittest.TestCase):
     def test_the_designer_sketches_variants_then_builds_the_pick(self):
         text = read("agents/designer.md")
         self.assertIn("as a sketch", text)
-        self.assertIn("only the picked one in full", text)
+        self.assertIn("a later plan builds the picked one in full", text)
 
 
 class DivergentFlowTest(unittest.TestCase):
-    """plan 86, B-02 and B-05: where a divergent milestone comes from and how it runs."""
+    """Brainstorm 014: loc-planning makes a divergent choice before the plan; no milestone builds an unpicked one."""
 
-    def test_planning_marks_creative_results_divergent(self):
+    def test_planning_picks_before_the_plan(self):
         text = read("skills/loc-planning/SKILL.md")
-        for phrase in ("**divergent** (`**Kind:** divergent`)", "a name, a text, a visual direction or a concept",
-                       "never for identifiers in code", "references/divergent.md"):
-            self.assertIn(phrase, text)
+        step = text.split("6. **Divergent choices, before the plan.**", 1)[1].split("\n", 1)[0]
+        for phrase in ("A name, a text, a visual direction or a concept", "never identifiers in code",
+                       "references/divergent.md", "No pick yet: write no plan", "An open `Pick:` question",
+                       "The plan builds only the pick, as a proof milestone"):
+            self.assertIn(phrase, step)
+        self.assertIn("There is no divergent milestone", text)
+        # Step 5 must not turn an undecided look into a bare PRD question, bypassing the variants (rubber-duck).
+        self.assertIn("an undecided name, text, look or concept is left to step 6", text.split("5. **What the team will read", 1)[1].split("\n", 1)[0])
+        self.assertIn("An answered `PRD:` or `Pick:` question", text)
 
-    def test_run_routes_divergent_milestones(self):
-        text = read("skills/loc-orchestrate/references/run.md")
-        self.assertIn("`**Kind:** divergent` follows `references/divergent.md`", text)
-        self.assertIn("`waiting: user pick` is done, never stuck", text)
+    def test_orchestrate_no_longer_runs_divergent_milestones(self):
+        for path in ("skills/loc-orchestrate/references/run.md", "skills/loc-orchestrate/SKILL.md"):
+            text = read(path)
+            for phrase in ("**Kind:** divergent", "divergent_log.py", "interim pick"):
+                self.assertNotIn(phrase, text, path)
+        self.assertFalse((ROOT / "skills/loc-orchestrate/references/divergent.md").exists())
 
-    def test_the_flow_has_its_six_steps_and_never_waits(self):
-        text = read("skills/loc-orchestrate/references/divergent.md")
-        for step in ("1. **Default.**", "2. **Start.**", "3. **Variants.**", "4. **Critic.**", "5. **Pick.**",
-                     "6. **Build.**"):
+    def test_the_procedure_asks_the_user_before_the_plan(self):
+        text = read("skills/loc-planning/references/divergent.md")
+        for step in ("1. **Default.**", "2. **Start.**", "3. **Variants.**", "4. **Critic.**", "5. **Pick.**"):
             self.assertIn(step, text)
         for phrase in ("seed.py visual|text|idea", "moves.py show --last 12", "`design-critic` agent in `divergent` mode",
-                       "--by interim", "the plan never waits for the pick", "added to `questions`",
-                       "moves.py add", "At most one is the **safe** variant", "reworked once"):
+                       "loc/state/divergent/<input NNN>-<slug>.md", "loc/tmp/design/sketches/<input NNN>/",
+                       "Ask with `AskUserQuestion`", "scripts/ui_check.py --detect` finds Playwright",
+                       "otherwise the critic judges the sketch's code", "the recommended one first", "moves.py add",
+                       "At most one is the **safe** variant", "reworked once"):
             self.assertIn(phrase, text)
+        for gone in ("--by interim", "--built", "deferred"):
+            self.assertNotIn(gone, text)
         answer = text.split("## The user's answer", 1)[1]
-        self.assertIn("--by user", answer)
-        self.assertIn("**None of them** (`--name none`): a `deferred` file asks for new variants once", answer)
-        self.assertIn("a second `None of them` becomes a `question` file", answer)
+        for phrase in ("**A variant**: the plan builds it", "`loc/PRD.md` `## Decisions`",
+                       "**None of them** (`--name none`): new variants once",
+                       "title starting `Pick:`", "`After the answer: /masterskills:loc-planning <input NNN>`, which records the pick", "No plan is written."):
+            self.assertIn(phrase, answer)
 
-    def test_the_skill_records_the_users_pick(self):
-        self.assertIn("a divergent pick also with `divergent_log.py --pick --by user`",
-                      read("skills/loc-orchestrate/SKILL.md"))
+    def test_the_director_waits_on_a_pick_question(self):
+        self.assertIn("stopped on a `PRD:` or `Pick:` question wrote no plan", read("skills/loc-director/SKILL.md"))
 
 
 class LadderTest(unittest.TestCase):

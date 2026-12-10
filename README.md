@@ -71,7 +71,7 @@ To update later: `/plugin marketplace update masterskills`, then run `/masterski
 
 ```mermaid
 flowchart TD
-    A["<b>loc-brainstorm</b><br/>conversation → decisions"] --> B["<b>loc-planning</b><br/>first asks what PRD · CLAUDE.md lack<br/>milestones, criteria, proofs"]
+    A["<b>loc-brainstorm</b><br/>conversation → decisions"] --> B["<b>loc-planning</b><br/>first asks what PRD · CLAUDE.md lack<br/>and which variant you pick<br/>milestones, criteria, proofs"]
     B --> G{"plan gate<br/>rubber-duck · plan check"}
     G --> F{"frame<br/>goal · scenarios · test command"}
     F --> M
@@ -87,7 +87,7 @@ flowchart TD
 
 `loc-orchestrate` checks the frame and the plan, then hands the plan to the `orchestrator` agent: the plan's whole work runs in the agent's context, and your session sees only the start, one round of questions and the report. No work starts without the project's frame: its goal, core idea and scenarios in `loc/PRD.md` and a test command in `CLAUDE.md`. Each plan's journal entry ends with its cost, e.g. `1.8M tokens: orchestrator 55%, rubber-duck 25%, main 5%`.
 
-### Proof, search and divergent milestones
+### Proof and search milestones, divergent choices
 
 Most milestones are **proof** milestones: a command that must pass. When the goal is a number to improve with no known ceiling, `loc-planning` makes a **search** milestone instead, and only then: never as a way out of a hard proof.
 
@@ -108,18 +108,7 @@ Measuring stays in proportion to the work: a result the project already has is t
 
 A search also follows a stuck gate: when what a gate could not fix in its rounds is a number short of its target (a proof threshold, a time, a pass rate), the `architect` can order a search plan of 20 tries instead of asking you.
 
-The third kind is **divergent**: a name, a tagline, a visual direction or a concept you have not decided, where the risk is the first answer everyone gives.
-
-```markdown
-### M3 — app name and tagline
-**Kind:** divergent
-**Default:** a made-up two-syllable word; "Your text, simplified."
-**Facts:** PRD Goal: counts and cleans text for one user; a terminal tool
-**Working parts:** `python -m unittest` still passes
-**Variants:** 3
-```
-
-The milestone writes the default answer down so it can be avoided, makes two to four variants that differ in kind (each with its reason from a project fact, at most one safe), and has the `design-critic` judge them: would it fit another project, would most people make it first, is it only the default's opposite, does it repeat a move from `loc/moves.md`. The run builds the recommended variant and goes on; you pick in the round of questions at the plan's end, and another pick becomes a deferred item. `seed.py` gives a random start when the project offers no facts, and `divergent_log.py --check` is the proof.
+A **divergent choice** is no milestone: a name, a tagline, a visual direction or a concept you have not decided, where the risk is the first answer everyone gives. `loc-planning` makes it before the plan. It writes the default answer down so it can be avoided, makes two to four variants that differ in kind (each with its reason from a project fact, at most one safe; a visual one as a `designer` sketch with screenshots), and has the `design-critic` judge them: would it fit another project, would most people make it first, is it only the default's opposite, does it repeat a move from `loc/moves.md`. Then it asks you to pick, the recommended variant first, and the plan builds only your pick, so no work is redone after a later answer. A pick later plans must follow (the project's name, its look) goes into `loc/PRD.md` or the `## Frontend` of `CLAUDE.md`. Not answered in the session, it waits as a `Pick:` question and no plan is written. `seed.py` gives a random start when the project offers no facts, and `divergent_log.py` keeps the log.
 
 Everything the workflow writes stays in `loc/`, ignored by git with one line:
 
@@ -157,7 +146,7 @@ Agents are spawned with a clean context and narrow tools, so each one judges onl
 | ✍️ | **Test author** | `test-author` | Writes tests from a milestone's behaviour criteria before the code exists | writes tests only, never reads the code |
 | 🎯 | **Searcher** | `searcher` | One try of a search milestone: one change with its hypothesis, read from the log of earlier tries | changes only the files the plan allows, never the metric |
 | 🎨 | **Designer** | `designer` | Builds a screen that looks good: plans the tokens, challenges the plan against the generated look, builds from the tokens | changes only the files it is given and the tokens, never takes screenshots |
-| 👁️ | **Design critic** | `design-critic` | Looks at the screenshots: light after a UI milestone, full at the end against the direction, the references and a checklist; judges the variants of a divergent milestone | read-only |
+| 👁️ | **Design critic** | `design-critic` | Looks at the screenshots: light after a UI milestone, full at the end against the direction, the references and a checklist; judges the variants of a divergent choice before the plan | read-only |
 | 🔎 | **Researcher** | `researcher` | Maps what exists before a change: files, call sites, tests, commands, with `file:line` | documents, never judges |
 | 🔍 | **Code reviewer** | `code-review` | Reviews each milestone quickly (blocking findings only) and the whole plan's diff at its end; lock, minified and generated files are left out | read-only |
 
