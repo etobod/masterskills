@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The moves of past divergent milestones, so a new variant does not repeat one.
+"""The moves of past divergent choices (loc-planning, before the plan), so a new variant does not repeat one.
 
   moves.py show [--last 12] [--file loc/moves.md]
       prints the last moves, newest first, one per line.

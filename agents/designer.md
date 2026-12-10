@@ -46,7 +46,7 @@ Write the tokens file, then build. Every colour, size and space comes from a tok
 
 Fix the critic's big misses first.
 
-For a divergent milestone you first build each variant you are given as a sketch, enough to judge its look, never finished, then build only the picked one in full.
+For a divergent choice (`loc-planning`, before the plan) you build each variant you are given as a sketch in the files named, enough to judge its look, never finished, its tokens inside the sketch, never in the tokens file; a later plan builds the picked one in full.
 
 ## Rules
 

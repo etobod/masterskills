@@ -1,4 +1,4 @@
-"""scripts/divergent_log.py: the log of a divergent milestone and its proof (plan 86, B-01)."""
+"""scripts/divergent_log.py: the log of a divergent choice loc-planning makes before the plan (plan 86, B-01; brainstorm 014)."""
 
 import unittest
 
@@ -9,7 +9,7 @@ class DivergentLogTest(unittest.TestCase):
     def setUp(self):
         self.project = scratch_dir(self)
         (self.project / "loc").mkdir()
-        self.log = "loc/state/007/divergent-M1.md"
+        self.log = "loc/state/divergent/014-app-name.md"
 
     def log_cmd(self, *args):
         return run("divergent_log.py", *args, "--log", self.log, cwd=self.project)
@@ -17,7 +17,7 @@ class DivergentLogTest(unittest.TestCase):
     def moves(self, text: str):
         (self.project / "loc" / "moves.md").write_text("# Moves\n\n" + text, encoding="utf-8")
 
-    def full(self, safe=("B",), pick_by="user", verdict="pass", built=True, move_saved=True):
+    def full(self, safe=("B",), picked=True, verdict="pass", move_saved=True):
         self.assertEqual(self.log_cmd("--start", "--default", "a made-up word, \"Your X, simplified\"").returncode, 0)
         variants = {"A": ("name from the one verb the tool does", "the PRD says it only counts"),
                     "B": ("a plain descriptive name", "safe: says what it is"),
@@ -29,11 +29,8 @@ class DivergentLogTest(unittest.TestCase):
         for name in variants:
             self.log_cmd("--verdict", "--name", name, "--result", verdict if name == "A" else "pass",
                          "--why", "fits only this tool")
-        self.log_cmd("--pick", "--name", "A", "--by", "interim")
-        if pick_by == "user":
-            self.log_cmd("--pick", "--name", "A", "--by", "user")
-        if built:
-            self.assertEqual(self.log_cmd("--built", "--working", "pass").returncode, 0)
+        if picked:
+            self.assertEqual(self.log_cmd("--pick", "--name", "A").returncode, 0)
         if move_saved:
             self.moves("- 2026-11-25 (plan 007): Name From The One Verb The Tool Does\n")
 
@@ -63,9 +60,21 @@ class DivergentLogTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("A has no critic's pass", out)
 
-    def test_an_interim_pick_waits_for_the_user(self):
-        self.full(pick_by="interim")
-        self.assertEqual(self.check(), (1, "waiting: user pick"))
+    def test_no_pick_yet_is_not_ok(self):
+        # The plan is written only after the user's pick: a log without one never passes.
+        self.full(picked=False)
+        code, out = self.check()
+        self.assertEqual(code, 1)
+        self.assertIn("no pick: ask the user", out)
+
+    def test_a_pick_from_an_older_log_counts_only_when_the_user_made_it(self):
+        self.full(picked=False)
+        with (self.project / self.log).open("a", encoding="utf-8") as log:
+            log.write("- pick | A | interim\n")
+        self.assertIn("no pick", self.check()[1])
+        with (self.project / self.log).open("a", encoding="utf-8") as log:
+            log.write("- pick | A | user\n")
+        self.assertEqual(self.check(), (0, "ok"))
 
     def test_the_move_must_be_in_moves_md(self):
         self.full(move_saved=False)
@@ -74,7 +83,7 @@ class DivergentLogTest(unittest.TestCase):
         self.assertIn("loc/moves.md", out)
         self.assertIn("moves.py add", out)
 
-    def test_fewer_than_two_variants_and_no_build_fail(self):
+    def test_fewer_than_two_variants_and_no_pick_fail(self):
         self.log_cmd("--start", "--default", "x")
         self.log_cmd("--variant", "--name", "A", "--move", "m", "--reason", "r")
         code, out = self.check()
@@ -123,39 +132,23 @@ class DivergentLogTest(unittest.TestCase):
         self.assertEqual(run("moves.py", "add", "type | image split", cwd=self.project).returncode, 0)
         self.assertEqual(self.check(), (0, "ok"))
 
-    def test_another_pick_after_the_interim_build_needs_its_own_build(self):
-        self.full(pick_by="interim")
-        self.log_cmd("--pick", "--name", "C", "--by", "user")
-        run("moves.py", "add", "a name taken from the terminal prompt", cwd=self.project)
-        code, out = self.check()
-        self.assertEqual(code, 1)
-        self.assertIn("C is not built", out)
-        self.log_cmd("--built", "--working", "pass")
-        self.assertEqual(self.check(), (0, "ok"))
-
-    def test_the_user_picking_the_built_variant_is_ok(self):
-        self.full(pick_by="interim")
-        self.log_cmd("--pick", "--name", "A", "--by", "user")
-        self.assertEqual(self.check(), (0, "ok"))
-
-    def test_failing_working_parts_are_not_ok(self):
-        self.full(built=False)
-        self.log_cmd("--built", "--working", "fail")
-        self.assertIn("the working parts of A fail", self.check()[1])
-
-    def test_built_needs_a_pick_and_the_working_parts(self):
-        self.log_cmd("--start", "--default", "x")
-        self.assertEqual(self.log_cmd("--built", "--working", "pass").returncode, 1)
+    def test_another_pick_is_ok_once_its_move_is_recorded(self):
         self.full()
-        self.assertEqual(self.log_cmd("--built").returncode, 1)
+        self.log_cmd("--pick", "--name", "C")
+        self.assertIn("the move of C is not in", self.check()[1])
+        run("moves.py", "add", "a name taken from the terminal prompt", cwd=self.project)
+        self.assertEqual(self.check(), (0, "ok"))
+
+    def test_the_pick_needs_a_name(self):
+        self.full(picked=False)
+        self.assertEqual(self.log_cmd("--pick").returncode, 1)
 
     def test_none_of_them_is_recorded(self):
-        self.full(pick_by="interim")
-        self.log_cmd("--pick", "--name", "none", "--by", "user")
+        self.full()
+        self.log_cmd("--pick", "--name", "none")
         code, out = self.check()
         self.assertEqual(code, 1)
         self.assertIn("the user picked none", out)
-        self.assertNotIn("is not built", out)
 
     def test_no_log_fails(self):
         code, out = self.check()

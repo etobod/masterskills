@@ -164,7 +164,8 @@ class ArchitectFirstTest(unittest.TestCase):
     def test_only_an_escalation_asks_the_user(self):
         found = 0
         for path in [*ROOT.glob("skills/**/*.md"), *ROOT.glob("agents/*.md"), *ROOT.glob("rules/*.md")]:
-            if path.name == "prd.md":  # a change to Goal, Core idea or Scenarios is always the user's
+            # A change to Goal, Core idea or Scenarios, and a divergent pick, are always the user's.
+            if path.name in ("prd.md", "divergent.md"):
                 continue
             for line in path.read_text(encoding="utf-8").splitlines():
                 if "--type question" in line:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A random start for a divergent milestone, so its variants do not all begin at the first idea.
+"""A random start for a divergent choice (loc-planning, before the plan), so its variants do not all begin at the first idea.
 
   seed.py visual|text|idea [--keep <axis>=<value>]... [--only <axis>]... [--history loc/seeds.jsonl]
 

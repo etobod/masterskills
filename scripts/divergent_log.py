@@ -1,21 +1,17 @@
 #!/usr/bin/env python3
-"""The log of a divergent milestone: the default answer, the variants, the critic's verdicts,
-the pick and the build.
+"""The log of a divergent choice, made by loc-planning before the plan: the default answer,
+the variants, the critic's verdicts and the user's pick.
 
   --start --log <path> --default "<the answer most would give first>"
   --variant --log <path> --name <n> --move "<the means it uses>" --reason "<why, from a project fact>" [--safe]
       the same name again replaces the variant (a reworked one).
   --verdict --log <path> --name <n> --result pass|fail --why "<one sentence>"
-  --pick --log <path> --name <n>|none --by user|interim
-      `none` is the user's "None of them": new variants, then --start again.
-  --built --log <path> --working pass|fail
-      the picked variant is built in full and its working parts were checked.
+  --pick --log <path> --name <n>|none
+      the user's pick; `none` is "None of them": new variants, then --start again.
   --check --log <path> [--moves loc/moves.md]
       prints `ok` when there are 2 to 4 variants, each with a reason, at most one safe one,
-      at least 2 with the critic's pass, the picked one among them, the user picked it, it was
-      built after that pick with its working parts passing, and its move is an entry of
-      loc/moves.md; `waiting: user pick` when only the user's pick is missing; otherwise
-      {"ok": false, "issues": [...]}. Not ok exits 1.
+      at least 2 with the critic's pass, the user picked one of them, and its move is an entry
+      of loc/moves.md; otherwise {"ok": false, "issues": [...]}. Not ok exits 1.
 
 One line per event, its fields joined by ` | `; the last verdict and the last pick count, and a
 reworked variant (the same name again) loses its earlier verdict.
@@ -40,7 +36,7 @@ def norm(text: str) -> str:
 
 
 def read(log: Path) -> dict:
-    state = {"default": None, "variants": {}, "verdicts": {}, "pick": None, "built": None}
+    state = {"default": None, "variants": {}, "verdicts": {}, "pick": None}
     for line in log.read_text(encoding="utf-8").splitlines():
         if line.startswith("**Default:** "):
             state["default"] = line[len("**Default:** "):]
@@ -53,12 +49,10 @@ def read(log: Path) -> dict:
             state["verdicts"].pop(parts[1], None)
         elif kind == "verdict" and len(parts) == 4:
             state["verdicts"][parts[1]] = parts[2]
-        elif kind == "pick" and len(parts) == 3:
-            state["pick"] = (parts[1], parts[2])
-            if state["built"] and state["built"][0] != parts[1]:
-                state["built"] = None
-        elif kind == "built" and len(parts) == 3:
-            state["built"] = (parts[1], parts[2])
+        elif kind == "pick" and len(parts) in (2, 3):
+            # A third field (`user` or `interim`) comes from logs of older divergent milestones.
+            if len(parts) == 2 or parts[2] == "user":
+                state["pick"] = parts[1]
     return state
 
 
@@ -80,36 +74,24 @@ def check(log: Path, moves: Path) -> tuple:
         issues.append(f"2 to 4 variants, found {len(variants)}")
     passed = [name for name in variants if state["verdicts"].get(name) == "pass"]
     if len(passed) < 2:
-        issues.append(f"at least 2 variants with the critic's pass, found {len(passed)}: the milestone is stuck")
+        issues.append(f"at least 2 variants with the critic's pass, found {len(passed)}: rework, or ask the user what they want instead")
     for name, variant in variants.items():
         if not variant["reason"].strip("- "):
             issues.append(f"variant {name} has no reason")
     if sum(v["safe"] for v in variants.values()) > 1:
         issues.append("at most one safe variant")
-    waiting = False
-    if not state["pick"]:
-        issues.append("no pick: --pick --name <n> --by user|interim")
+    name = state["pick"]
+    if not name:
+        issues.append("no pick: ask the user, then --pick --name <n>")
     else:
-        name, by = state["pick"]
         if name == "none":
-            issues.append("the user picked none: new variants (a deferred file), then --start again")
+            issues.append("the user picked none: new variants, then --start again")
         elif name not in variants:
             issues.append(f"the pick {name} is not a variant")
         elif state["verdicts"].get(name) != "pass":
             issues.append(f"{name} has no critic's pass")
         if name in variants and norm(variants[name]["move"]) not in recorded(moves):
             issues.append(f"the move of {name} is not in {moves.as_posix()}: moves.py add \"<move>\"")
-        waiting = by != "user"
-    built = state["built"]
-    if state["pick"] and state["pick"][0] != "none":
-        if not built or built[0] != state["pick"][0]:
-            issues.append(f"{state['pick'][0]} is not built: --built --working pass after building it")
-        elif built[1] != "pass":
-            issues.append(f"the working parts of {built[0]} fail: fix them, then --built --working pass")
-    if not issues and waiting:
-        return 1, "waiting: user pick"
-    if waiting:
-        issues.append("waiting: user pick")
     return (1, {"ok": False, "issues": issues}) if issues else (0, "ok")
 
 
@@ -121,7 +103,7 @@ def append(log: Path, *fields: str) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     action = parser.add_mutually_exclusive_group(required=True)
-    for name in ("start", "variant", "verdict", "pick", "built", "check"):
+    for name in ("start", "variant", "verdict", "pick", "check"):
         action.add_argument(f"--{name}", action="store_true")
     parser.add_argument("--log", type=Path, required=True)
     parser.add_argument("--default")
@@ -131,8 +113,6 @@ def main() -> int:
     parser.add_argument("--safe", action="store_true")
     parser.add_argument("--result", choices=("pass", "fail"))
     parser.add_argument("--why")
-    parser.add_argument("--by", choices=("user", "interim"))
-    parser.add_argument("--working", choices=("pass", "fail"))
     parser.add_argument("--moves", type=Path, default=Path("loc/moves.md"))
     args = parser.parse_args()
 
@@ -160,14 +140,9 @@ def main() -> int:
             return fail("--verdict needs --name, --result pass|fail and --why")
         append(args.log, "verdict", args.name, args.result, args.why)
     elif args.pick:
-        if not (args.name and args.by):
-            return fail("--pick needs --name and --by user|interim")
-        append(args.log, "pick", args.name, args.by)
-    elif args.built:
-        pick = read(args.log)["pick"]
-        if not (pick and args.working):
-            return fail("--built needs a pick first and --working pass|fail (the working parts checked)")
-        append(args.log, "built", pick[0], args.working)
+        if not args.name:
+            return fail("--pick needs --name <the user's variant>|none")
+        append(args.log, "pick", args.name)
     print(json.dumps({"ok": True}))
     return 0
 

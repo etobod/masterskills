@@ -88,7 +88,7 @@ class OrchestratorAgentTest(unittest.TestCase):
     def test_a_proof_runs_in_the_foreground(self):
         # A proof sent to the background and polled forever kept shells running into the final review.
         run = read("skills/loc-orchestrate/references/run.md")
-        for part in ("**Long commands.**", "in any step or reference (search, divergent, a rerun after a fix, QA)",
+        for part in ("**Long commands.**", "in any step or reference (search, a rerun after a fix, QA)",
                      "timeout at its maximum, `600000` ms", "never start one while another still runs",
                      "A foreground run the timeout kills is no failure", "never with `&` or a detached start",
                      "No fourth round or code change: stop your background commands", "killed included, never an endless `until` loop",
