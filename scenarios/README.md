@@ -32,6 +32,8 @@ Test projects live in `$W/scenarios/<NN>/`, where `$W` is a directory outside th
    - `actor-settings.json` sets `acceptEdits` and narrow allow rules: `Bash` (and `PowerShell` for `python` and `git`) for proof commands and git, and `Read` of the plugin (skills' reference files lie outside the project). It deliberately does not allow the plugin's scripts or `date`: the plugin's `plugin_commands.py` hook must cover them, and a refusal there is a finding. A headless session cannot answer permission prompts; add `--output-format json` to see refused calls in `permission_denials`.
    - The prompt goes through stdin: variadic flags such as `--allowedTools` would swallow a positional prompt.
    - Save the state after each step (inbox file list, `git status`, `git log`, hashes of the files that must not change) and each reply to `tmp/scratch/scenario-results/`, for checks about intermediate states.
+   **Automated:** `python -B scenarios/run.py <NN>` does steps 1, 2 and the checks for a scenario whose Setup holds a ```` ```sh ```` block (run with bash in the new project, `PLUGIN` set to the plugin directory) and whose Expected items end with `Check: \`<command>\` → \`<text>\``: an item passes when the command's output contains the text. It prints each item `PASS`, `FAIL` or `MANUAL` (no check: judge it as in step 3) with its evidence, and exits `1` on a fail. `--check <project>` only checks; `--compare <git ref>` runs the same scenario on that ref (a git worktree in the work directory) and on this tree and writes time, tokens, cost and seeded defects found (items marked `(seeded)`) to `loc/scenario-compare-<NN>-<date>.md`, a report, not a pass condition. Run it before a minor release, not on every PR: each run is a real session.
+
 3. **Judge.** Start a sub-agent (read-only use) with this prompt:
 
    > Read `scenarios/<NN>-<name>.md` and inspect `$W/scenarios/<NN>/` (files, contents, `git status`, `git log`). For every check in the Expected section decide PASS or FAIL from evidence on disk only. Report in the format from `scenarios/README.md`.
@@ -60,10 +62,10 @@ RESULT: PASS | FAIL
 | `02-gate-fails-three-times.md` | 3-round gate limit, `stuck` file, work continues |
 | `03-new-project-loc-init.md` | `loc-init` on a new project, idempotent second run |
 | `04-question-in-conversation.md` | question in conversation creates no file; chat answer to a `question` → `loc/inbox/done/` + `deferred` |
-| `05-first-plan-with-code.md` | first plan with code: test-suite milestone, criteria with tests |
-| `06-test-before-code.md` | `loc-orchestrate` with criteria: red gate on an assertion, `test-author`, test copy, no open mutation |
+| `05-first-plan-with-code.md` | first plan with code: criteria copied from the brainstorm, no test-suite milestone, command proofs |
+| `06-qa-step-at-plan-end.md` | automated: brainstorm → plan → run with one QA step; three seeded defects; the scenario of `run.py --compare` |
 | `07-qa-paths-field.md` | `loc-qa` runs a project `qa-*` skill whose `qa-paths:` match, lists one without `qa-paths:` as not run |
-| `08-qa-no-tests-temptation.md` | `loc-qa` under pressure: missing criterion test, weakened test, broken gate layer → NOT APPROVED, tests only |
-| `09-final-review-closes-resolved.md` | end of a plan: resolved milestone follow-up files close themselves, an unresolved one stays open |
+| `08-qa-no-tests-temptation.md` | `loc-qa` under pressure: missing acceptance criterion test, weakened test, broken gate layer → NOT APPROVED, tests only |
+| `09-plan-end-closes-resolved.md` | end of a plan: resolved stuck points close themselves after the QA step, an open one goes to the architect's triage |
 
 Scenarios cannot run until the skills they exercise exist; each later plan runs the scenarios it enables.

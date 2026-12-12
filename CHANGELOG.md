@@ -2,6 +2,11 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.32.18 — 2026-12-12
+
+- Scenarios run by a script (brainstorm 022, B-18, B-21, B-38): `python -B scenarios/run.py <NN>` sets up the test project from the scenario's ```` ```sh ```` Setup block, runs its steps as `claude -p` sessions with the plugin under test and prints `PASS`, `FAIL` or `MANUAL` per expected item with evidence from disk (an item ending in `Check: \`<command>\` → \`<text>\``), exit `1` on a fail. `--check <project>` only checks; `--compare <git ref>` runs the same scenario on that ref and on this tree and writes time, tokens, cost and seeded defects found to `loc/`, a report only.
+- Scenario 06 is now automated: an approved brainstorm with five acceptance criteria, three of them seeded defects, through `loc-planning` and `loc-orchestrate` with one QA step at the end. Scenarios 05, 08 and 09 describe the format 6 flow (acceptance criteria from the brainstorm, no test-suite milestone, the QA step closing what the plan resolved).
+
 ## 2.32.17 — 2026-12-12
 
 - Lighter plan runs (brainstorm 022): a milestone is built and proved with the project's `Fast tests:` command, nothing more; no test author, no red gate, no quick code review per milestone. The plan is checked once, in one QA step at its end run by the `orchestrator` (`references/qa.md`): `loc-qa` writes a test for each acceptance criterion and runs the whole suite, `rubber-duck`, `code-review` and, for a screen, the `design-critic` review once, the `judge` weighs the findings, the fixes follow, at most 3 rounds (a stuck QA's triage may give `retry` once, rounds 4–6). A small `enough` finding in a file the run changed is fixed in the same round, with no deferred file.
