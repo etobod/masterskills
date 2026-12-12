@@ -191,10 +191,24 @@ class OpenCodeBuildTest(unittest.TestCase):
         rules = (out / "masterskills" / "rules" / "core.md").read_text(encoding="utf-8")
         self.assertIn("also ask it with the `question` tool", rules)
 
+    def test_installer_builds_origin_main_not_the_checked_out_branch(self):
+        text = (ROOT / "opencode-install.bat").read_text(encoding="utf-8")
+        self.assertNotIn("git pull", text)
+        self.assertIn("@git fetch origin main", text)
+        self.assertIn('git worktree add --detach --force "tmp\\opencode-main" origin/main', text)
+        self.assertIn('git -C "tmp\\opencode-main" checkout --detach --force origin/main', text)
+        self.assertIn('"tmp\\opencode-main\\opencode\\build.py" --install --source "%~dp0."', text)
+
+    def test_source_names_the_repository_given(self):
+        out = self.scratch()
+        repo = self.scratch()
+        self.run_build("--out", str(out), "--source", str(repo))
+        self.assertEqual((out / "masterskills" / "SOURCE").read_text(encoding="utf-8").strip(), str(repo.resolve()))
+
     def test_installer_upgrades_opencode_first(self):
         lines = (ROOT / "opencode-install.bat").read_text(encoding="utf-8").splitlines()
         upgrade = next(i for i, line in enumerate(lines) if "winget upgrade --id SST.opencode -e" in line)
-        self.assertLess(upgrade, next(i for i, line in enumerate(lines) if "git pull" in line))
+        self.assertLess(upgrade, next(i for i, line in enumerate(lines) if "git fetch origin main" in line))
         self.assertIn("where winget", lines[upgrade])
         self.assertNotIn("errorlevel", lines[upgrade + 1])
 

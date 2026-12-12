@@ -2,6 +2,10 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.32.15 — 2026-12-12
+
+- `opencode-install.bat` always installs `origin/main`: it fetches `main` and builds from a detached worktree in `tmp/opencode-main`, so the branch and files checked out in the repository are left alone. Before, it ran `git pull` and built the working tree, so a clone on a feature branch installed that branch. `opencode/build.py --source` names the repository whose installer `open-code.bat` calls, so projects never call the worktree's copy.
+
 ## 2.32.14 — 2026-12-12
 
 - Planning runs in its own `planner` agent, like plan execution in the `orchestrator` (D-01, B-04): `loc-planning` keeps the frame and PRD check in the main session, records `PRD check: done <date>` in the note `loc/state/plan-<key>.md` and starts the planner, whose procedure is the new `references/plan.md`. The planner never asks the user (D-02, B-05): a divergent `Pick:` or a `PRD:` question raised after the gate is a file named in its report; the main session asks it with `AskUserQuestion` and resumes the same agent with `SendMessage`. Only a failed resume starts a fresh agent, from the note or the state file (B-07, B-08). `loc-orchestrate` resumes the same orchestrator the same way.

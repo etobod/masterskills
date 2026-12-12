@@ -161,7 +161,7 @@ def agent(source: Path, out: Path) -> str:
     return head + translate(body, out)
 
 
-def files(out: Path) -> dict:
+def files(out: Path, repo: Path = ROOT) -> dict:
     """{relative output path: content (str) or source Path}."""
     result = {}
     for source in sorted((ROOT / "skills").glob("*/**/*.md")):
@@ -186,14 +186,16 @@ def files(out: Path) -> dict:
     plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
     result["masterskills/VERSION"] = plugin["version"] + "\n"
     # init_project.py points open-code.bat at this repository's installer.
-    result["masterskills/SOURCE"] = str(ROOT.resolve()) + "\n"
+    # The installer builds from a worktree of origin/main and names the
+    # repository itself with --source, so open-code.bat never calls the copy.
+    result["masterskills/SOURCE"] = str(repo.resolve()) + "\n"
     return result
 
 
-def build(out: Path) -> str:
+def build(out: Path, repo: Path = ROOT) -> str:
     out.mkdir(parents=True, exist_ok=True)
     manifest = out / "masterskills" / "MANIFEST"
-    new = files(out)
+    new = files(out, repo)
     old = manifest.read_text(encoding="utf-8").split() if manifest.exists() else []
     for rel in old:
         if rel not in new and (out / rel).is_file():
@@ -259,6 +261,8 @@ def main() -> int:
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("--out", type=Path, help="build into this directory")
     target.add_argument("--install", action="store_true", help="build into the OpenCode config directory")
+    parser.add_argument("--source", type=Path, default=ROOT,
+                        help="the repository open-code.bat calls the installer from (default: this one)")
     args = parser.parse_args()
     if args.install:
         base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
@@ -266,7 +270,7 @@ def main() -> int:
     else:
         out = args.out
     try:
-        version = build(out)
+        version = build(out, args.source)
     except (OSError, ValueError, KeyError) as error:
         print(f"masterskills: {error}", file=sys.stderr)
         return 1
