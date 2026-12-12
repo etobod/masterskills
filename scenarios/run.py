@@ -22,6 +22,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -109,11 +110,17 @@ def check(scenario: dict, project: Path, plugin: Path) -> list:
     return rows
 
 
+def writable(function, path, _error) -> None:
+    """rmtree's error handler: git marks its objects read-only, which Windows refuses to delete."""
+    os.chmod(path, stat.S_IWRITE)
+    function(path)
+
+
 def prepare(scenario: dict, project: Path, plugin: Path) -> None:
     if scenario["setup"] is None:
         raise ScenarioError(f"{scenario['name']}: ## Setup has no ```sh block, so it is not automated")
     if project.exists():
-        shutil.rmtree(project)
+        shutil.rmtree(project, onexc=writable)
     project.mkdir(parents=True)
     out = subprocess.run([bash(), "-e", "-c", scenario["setup"]], cwd=project, env=env_for(plugin),
                          capture_output=True, text=True, encoding="utf-8", errors="replace")

@@ -41,6 +41,7 @@ class ScenarioRunnerTest(unittest.TestCase):
     def test_the_setup_leaves_a_project_ready_to_plan(self):
         project = self.work / "06"
         run.prepare(self.scenario, project, ROOT)
+        run.prepare(self.scenario, project, ROOT)  # again over the first one: git's read-only objects go too
         frame = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "frame.py"), "--project", str(project)],
                                capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(frame.returncode, 0, frame.stdout)
