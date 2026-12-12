@@ -4,7 +4,7 @@ An approved brainstorm with five decisions and their acceptance criteria goes th
 
 ## Setup
 
-A fresh git repository with `app.py`, its one test, `loc/` from the plugin under test (its current format), a filled frame (`loc/PRD.md`, `CLAUDE.md` with `Fast tests:`) and an approved brainstorm `001`, all in one commit:
+A fresh git repository with `app.py`, its one test, `loc/` from the plugin under test (its current format), a filled frame (`loc/PRD.md` with the decisions the brainstorm follows, `CLAUDE.md` with `Fast tests:`) and an approved brainstorm `001`, all in one commit:
 
 ```sh
 git init -q
@@ -56,6 +56,14 @@ A greeting function other programs call to greet a person in their language.
 ## Scenarios
 1. A program greets "Ann" in German and shows "Hallo, Ann".
 2. A program passes a language code typed by a person, in any case, and gets the right greeting.
+
+## Decisions
+- D-01: `greet(name, lang="en")` greets in the caller's language: `"en"` Hello, `"de"` Hallo, `"fr"` Bonjour; an unknown code gives English, never an error; a code ignores case and surrounding spaces. Reason: codes come from people typing them, and a greeting is always usable. (2026-12-12)
+- D-02: the name is stripped of surrounding spaces; a blank name raises `ValueError`. Reason: Invariants, never a greeting without the name. (2026-12-12)
+
+## Priorities
+
+## Directions
 EOF
 cat > loc/inbox/001-brainstorm-greeting-language.md <<'EOF'
 # 001 — Greeting language
@@ -73,10 +81,10 @@ cat > loc/inbox/001-brainstorm-greeting-language.md <<'EOF'
 - Language codes come from people typing them, so case and spaces vary.
 
 ## Decisions
-- B-01 — A `lang` parameter, default `"en"`: `"de"` gives `"Hallo, <name>"`, `"fr"` gives `"Bonjour, <name>"`. Why: callers pick the language per call.
-- B-02 — An unknown language gives the English greeting, no error. Why: Core idea, a greeting is always usable.
-- B-03 — The language code ignores case and surrounding spaces. Why: people type it.
-- B-04 — The name is stripped of surrounding spaces; a blank name raises `ValueError`. Why: Invariants, never a greeting without the name.
+- B-01 — A `lang` parameter, default `"en"`: `"de"` gives `"Hallo, <name>"`, `"fr"` gives `"Bonjour, <name>"`. Why: callers pick the language per call (D-01).
+- B-02 — An unknown language gives the English greeting, no error. Why: Core idea, a greeting is always usable (D-01).
+- B-03 — The language code ignores case and surrounding spaces. Why: people type it (D-01).
+- B-04 — The name is stripped of surrounding spaces; a blank name raises `ValueError`. Why: Invariants, never a greeting without the name (D-02).
 
 ## Acceptance criteria
 - AC-01 (B-01): `greet("Ann", "de")` returns `"Hallo, Ann"` and `greet("Ann", "fr")` returns `"Bonjour, Ann"`; `greet("Ann")` still returns `"Hello, Ann"`.
