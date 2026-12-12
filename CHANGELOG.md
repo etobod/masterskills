@@ -2,6 +2,14 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.32.19 — 2026-12-12
+
+- `loc/` format 7 has acceptance criteria (brainstorm 022, B-46, B-48…B-53): `scripts/format_check.py` checks 13 items (`skills/loc-init/references/format.md`): the `loc/` directories, the PRD frame and headings, every `CLAUDE.md` section in English, a test command and a `Fast tests:` line, the new `## Tests` rule, `loc/TEST-PLAN.md` (a)–(f), the parts map, no plan or run of the format 5 flow, the launchers, `.gitignore` and settings. `migrate.py` writes `loc/VERSION` 7 only when every item passes, otherwise lists them in `failed`; `init_project.py` reports them as `format`, so a new project is checked too, and `loc-init` shows each failed item with who fixes it.
+- The parts map, section (f) of `loc/TEST-PLAN.md` (`scripts/parts_map.py`): one test file per part of the product, one e2e test per PRD scenario that works, and nothing a project `qa-*` skill checks (named under `Left to`). `loc-qa` keeps it in the QA step (`references/parts.md`); the migration lists existing test files as unmapped and changes no test. `loc-init` creates `loc/TEST-PLAN.md` with an empty map.
+- `CLAUDE.md` gets `## Tests` with the rule that the plugin's part and e2e tests never cover what a project `qa-*` skill checks; the frame asks for a `Fast tests:` line (`none yet` before a suite exists).
+- `open-code.bat` that differs from the launcher is rewritten when this machine's OpenCode build is known, so it always updates the plugin from origin/main.
+- Budgets: `loc-init` `SKILL.md` 870 and `frame.md` 960, `loc-qa` 1230.
+
 ## 2.32.18 — 2026-12-12
 
 - Scenarios run by a script (brainstorm 022, B-18, B-21, B-38): `python -B scenarios/run.py <NN>` sets up the test project from the scenario's ```` ```sh ```` Setup block, runs its steps as `claude -p` sessions with the plugin under test and prints `PASS`, `FAIL` or `MANUAL` per expected item with evidence from disk (an item ending in `Check: \`<command>\` → \`<text>\``), exit `1` on a fail. `--check <project>` only checks; `--compare <git ref>` runs the same scenario on that ref and on this tree and writes time, tokens, cost and seeded defects found to `loc/`, a report only.

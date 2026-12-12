@@ -45,7 +45,7 @@ Restart Claude Code, open your project and run:
 /masterskills:loc-init
 ```
 
-To update later: `/plugin marketplace update masterskills`, then run `/masterskills:loc-init` again in each project. It only adds what is missing.
+To update later: `/plugin marketplace update masterskills`, then run `/masterskills:loc-init` again in each project. It only adds what is missing, and checks the project against the acceptance criteria of `loc/` format 7 (`scripts/format_check.py`, listed in `skills/loc-init/references/format.md`): the frame filled, the `Fast tests:` line, the parts map, no plan or run of the old flow, `open-code.bat` updating from origin/main. An upgrade writes format 7 only when every item is met; what a script cannot add, `loc-init` asks you in one question.
 
 <details>
 <summary><b>Requirements</b></summary>
@@ -118,7 +118,7 @@ Everything the workflow writes stays in `loc/`, ignored by git with one line:
 |---|---|
 | `loc/inbox/` | open work: brainstorms, plans, questions for you, deferred and stuck items, the checks sheet |
 | `loc/PRD.md` | what the project is for, its decisions (`D-01`…) and directions |
-| `loc/TEST-PLAN.md` | the project's test contract: layers, commands, what to extend |
+| `loc/TEST-PLAN.md` | the project's test contract: layers, commands, what to extend, and the parts map (one test file per part of the product, so no behaviour is tested twice) |
 | `loc/PATTERNS.md` | commands that failed and what worked instead |
 | `loc/MEMORY.md` | lessons from finished work |
 | `loc/diagrams/` | the project overview and the diagrams you keep |
@@ -131,7 +131,7 @@ What no command can see (the look, the feel, a real device) waits for you on one
 3 ok, 5 fix: the shadow is too strong
 ```
 
-`scripts/checks.py` moves rated points, with your answer and the date, into the same-named file in `loc/inbox/done/`; a fix comes back as a new point (`again: 5`) once it is made and tested. New checks are added to the open page; when every point is rated, the next check starts a new page with a new number. Work goes on while points wait, except for a point in a red frame: the work needs that answer first. Upgrading `loc/` to format 5 moved the old manual-check files onto one page; format 6 marks open plans `needs rework` and stops an old run, and `loc-planning <NNN>` rewrites such a plan with acceptance criteria.
+`scripts/checks.py` moves rated points, with your answer and the date, into the same-named file in `loc/inbox/done/`; a fix comes back as a new point (`again: 5`) once it is made and tested. New checks are added to the open page; when every point is rated, the next check starts a new page with a new number. Work goes on while points wait, except for a point in a red frame: the work needs that answer first. Upgrading `loc/` to format 5 moved the old manual-check files onto one page; format 6 marks open plans `needs rework` and stops an old run, and `loc-planning <NNN>` rewrites such a plan with acceptance criteria; format 7 adds the parts map, listing your existing test files as unmapped without changing them.
 
 ## The team
 
@@ -145,7 +145,7 @@ Agents are spawned with a clean context and narrow tools, so each one judges onl
 | ⚖️ | **Judge** | `judge` | Weighs the QA step's blocking and non-blocking findings against the project's goal: `fix` (with a new criterion when it breaks none), `enough`, `question` or `challenges D-NN`, each with a reason | read-only, adds no findings |
 | 📋 | **PM** | `pm` | Orders open plans and deferred, stuck and review work into one queue, so a plan is not first only because it is new | read-only |
 | 🦆 | **Rubber duck** | `rubber-duck` | Independent critic of a plan or a change: are all requirements covered, can every proof really fail | read-only |
-| 🧪 | **QA** | `qa` | Writes a test for each acceptance criterion, runs the suite once, compares the tests with the plan's starting copy (a weakened test is caught), sets up a suite where there is none, gives the verdict; says when the suite has grown enough for a whole-suite review, which removes duplicate and redundant tests | edits tests and `loc/TEST-PLAN.md` only |
+| 🧪 | **QA** | `qa` | Writes a test for each acceptance criterion, runs the suite once, compares the tests with the plan's starting copy (a weakened test is caught), sets up a suite where there is none, keeps the parts map (one test file per part, one end-to-end test per working PRD scenario, nothing a project `qa-*` skill already checks), gives the verdict; says when the suite has grown enough for a whole-suite review, which removes duplicate and redundant tests | edits tests and `loc/TEST-PLAN.md` only |
 | 🎯 | **Searcher** | `searcher` | One try of a search milestone: one change with its hypothesis, read from the log of earlier tries | changes only the files the plan allows, never the metric |
 | 🎨 | **Designer** | `designer` | Builds a screen that looks good: plans the tokens, challenges the plan against the generated look, builds from the tokens | changes only the files it is given and the tokens, never takes screenshots |
 | 👁️ | **Design critic** | `design-critic` | Looks at the screenshots: light after a UI milestone, full at the end against the direction, the references and a checklist; judges the variants of a divergent choice before the plan | read-only |

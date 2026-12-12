@@ -4,7 +4,8 @@
 The frame is what every plan and review is weighed against:
   - `loc/PRD.md` `## Goal`, `## Core idea` and `## Scenarios`, each with more than the
     template's comments and placeholders (a missing heading counts as empty);
-  - a test command in `CLAUDE.md` `## Commands` (a line naming `test` or `spec`);
+  - a test command in `CLAUDE.md` `## Commands` (a line naming `test` or `spec`) and a
+    `Fast tests:` line (a command, or `none yet` before the project has a suite);
   - `CLAUDE.md` `## Invariants`, `## Limits` and `## User language`, which the judge,
     the architect and the critics weigh by (a missing heading counts as empty, an
     explicit `- none` as filled);
@@ -74,6 +75,8 @@ def missing(project: Path) -> list:
         gaps = [f"loc/PRD.md ## {name}" for name in PRD_FRAME]
     if not has_test_command(project):
         gaps.append("CLAUDE.md ## Commands: test command")
+    if not any(FAST.match(line) for line in commands(project)):
+        gaps.append("CLAUDE.md ## Commands: Fast tests line")
     claude = project / "CLAUDE.md"
     empty = empty_sections(claude, WEIGHED, missing_is_empty=True) if claude.is_file() else WEIGHED
     gaps += [f"CLAUDE.md ## {name}" for name in empty]

@@ -87,7 +87,7 @@ class CheckPlanTest(unittest.TestCase):
             (directory / "loc").mkdir()
             (directory / "loc" / "TEST-PLAN.md").write_text("# TEST-PLAN\n", encoding="utf-8")
             (directory / "loc" / "VERSION").write_text(f"{FORMAT}\n", encoding="utf-8")
-            (directory / "CLAUDE.md").write_text(COMMANDS.format(command="`python -m unittest`"),
+            (directory / "CLAUDE.md").write_text(COMMANDS.format(command="`python -m unittest`\n- Fast tests: none yet"),
                                                  encoding="utf-8")
             (directory / "loc" / "PRD.md").write_text(prd, encoding="utf-8")
         for rel in files:

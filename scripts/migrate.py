@@ -42,12 +42,26 @@ Step 5 -> 6 (lighter plan runs: acceptance criteria, one QA step at the end):
     the file is renamed `NNN.format5.json`, kept for reference, so no run resumes
     with gates format 6 no longer has.
 
+Step 6 -> 7 (acceptance criteria of the format, `format_check.py` P7-01 ... P7-13):
+  - adds what a script can: `loc/state/`, `loc/review/` and the other directories, missing
+    documents (`loc/TEST-PLAN.md` among them), the `## Decisions`, `## Priorities` and
+    `## Directions` headings of `loc/PRD.md`, missing `CLAUDE.md` sections and the `## Tests`
+    rule, the `loc/` ignore entry and settings values, and `open-code.bat` from this machine's
+    OpenCode build;
+  - adds the parts map, section (f), to `loc/TEST-PLAN.md`, listing every existing test file
+    as unmapped (`unmapped`); no test file changes;
+  - marks an open plan still holding a milestone `**Criteria:**` `needs rework`, and keeps an
+    unfinished run with red, code-review or final-review gates as `NNN.format6.json`;
+  - then checks every item: `loc/VERSION` becomes 7 only when all pass; otherwise it stays 6
+    and `failed` lists each failed item with who fixes it (`loc-init` asks the frame, then
+    runs the migration again).
+
 `regroup` is true while an open plan, not running, has no group: the model asks
 the `pm` agent to order the queue.
 
 Prints JSON: {"project", "from", "to", "renamed": [[old, new], ...], "changed": [...], "translate": [...],
 "harvest": bool, "deferred": [[old, new], ...], "checks": [[file, point], ...], "rework": [...],
-"stopped": [[old, new], ...], "regroup": bool}
+"stopped": [[old, new], ...], "regroup": bool, "unmapped": [...], "failed": [...]}
 `from` is null when the project has no `loc/`.
 """
 
@@ -59,7 +73,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-FORMAT = 6
+FORMAT = 7
 
 TYPES = {"pytanie": "question", "odlozone": "deferred", "przeglad": "review", "utknelo": "stuck"}
 OLD_NAME = re.compile(r"^(\d{3,})-(" + "|".join(TYPES) + r")-(.+)$")
@@ -402,7 +416,72 @@ def step_5_to_6(project: Path, report: dict) -> None:
             report["stopped"].append([path.name, new.name])
 
 
-STEPS = {1: step_1_to_2, 2: step_2_to_3, 3: step_3_to_4, 4: step_4_to_5, 5: step_5_to_6}
+DIRECTIONS = [
+    "## Directions",
+    "<!-- Ideas for later, each planned with loc-planning; a planned one is marked `→ moved to <plan>`. -->",
+]
+
+
+def step_6_to_7(project: Path, report: dict) -> None:
+    """Add what format 7 needs and the script can add; `migrate` then checks every item."""
+    import init_project
+    import parts_map
+    loc = project / "loc"
+    done = {"ok": True, "project": project.as_posix(), "created": [], "updated": [], "existing": [], "skipped": []}
+    for rel in init_project.DIRS:
+        (project / rel).mkdir(parents=True, exist_ok=True)
+    for rel in init_project.DOCS:
+        path = project / rel
+        if not path.exists():
+            text = (init_project.TEMPLATES / "loc" / path.name).read_text(encoding="utf-8")
+            init_project.write(path, text.replace("{PROJECT}", project.name))
+            report["changed"].append(rel)
+    for lines in (DECISIONS, PRIORITIES):
+        add_section(project, report, lines)
+    prd = loc / "PRD.md"
+    if prd.is_file() and not re.search(r"(?m)^## Directions\s*$", prd.read_text(encoding="utf-8", errors="replace")):
+        text = prd.read_bytes().decode("utf-8", errors="surrogateescape")
+        nl = "\r\n" if "\r\n" in text else "\n"
+        prd.write_bytes((text.rstrip("\r\n") + nl + nl + nl.join(DIRECTIONS) + nl).encode("utf-8", errors="surrogateescape"))
+        report["changed"].append("loc/PRD.md")
+    init_project.ensure_claude_md(project, done)
+    init_project.ensure_overlap_rule(project, done)
+    init_project.ensure_gitignore(project, done)
+    init_project.ensure_settings(project, done)
+    init_project.ensure_launcher(project, done, "")
+    report["changed"] += [entry["path"] for entry in done["updated"]] + done["created"]
+    report["unmapped"] = parts_map.add_unmapped(project)
+    if report["unmapped"]:
+        report["changed"].append(parts_map.TEST_PLAN)
+    # Leftovers of the flow before format 6 (it marked open plans, but a plan written later by an
+    # older plugin, or a run started by one, may still be there).
+    inbox = loc / "inbox"
+    for path in sorted(inbox.glob("*.md")) if inbox.is_dir() else []:
+        text = path.read_bytes().decode("utf-8", errors="surrogateescape")
+        if OPEN_PLAN.match(path.name) and re.search(r"(?m)^\*\*Criteria:\*\*", text) and not re.search(
+                r"(?m)^\*\*Status:\*\*[ \t]*(done|closed|needs rework)\b", text, re.I):
+            status = re.search(r"(?m)^\*\*Status:\*\*[ \t]*[^\r\n]*", text)
+            line = f"**Status:** {REWORK}"
+            text = text[:status.start()] + line + text[status.end():] if status else text.replace("\n", "\n\n" + line + "\n", 1)
+            path.write_bytes(text.encode("utf-8", errors="surrogateescape"))
+            report["rework"].append(path.name)
+    state = loc / "state"
+    for path in sorted(state.glob("*.json")) if state.is_dir() else []:
+        if not re.fullmatch(r"\d{3,}\.json", path.name):
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        gates = data.get("gates") if isinstance(data, dict) else None
+        if data.get("phase") != "done" and isinstance(gates, dict) and any(
+                re.search(r"(^|/)(red|code-review)$|^final-review$", key) for key in gates):
+            new = path.with_name(path.stem + ".format6.json")
+            path.rename(new)
+            report["stopped"].append([path.name, new.name])
+
+
+STEPS = {1: step_1_to_2, 2: step_2_to_3, 3: step_3_to_4, 4: step_4_to_5, 5: step_5_to_6, 6: step_6_to_7}
 
 
 def migrate(project: Path) -> dict:
@@ -410,12 +489,18 @@ def migrate(project: Path) -> dict:
     start = read_format(loc)
     report = {"project": project.as_posix(), "from": start, "to": start, "renamed": [], "changed": [],
               "translate": [], "harvest": False, "deferred": [], "checks": [], "rework": [], "stopped": [],
-              "regroup": False}
+              "regroup": False, "unmapped": [], "failed": []}
     if start is None:
         return report
     version = start
     while version < FORMAT:
         STEPS[version](project, report)
+        if version + 1 == 7:
+            import format_check
+            result = format_check.check(project, migrating=True)
+            if not result["ok"]:
+                report["failed"] = format_check.failed(result)
+                break
         version += 1
         (loc / "VERSION").write_text(f"{version}\n", encoding="utf-8")
     report["to"] = version

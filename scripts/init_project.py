@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Set up the masterskills structure in a project, adding only what is missing.
 
-Creates `loc/inbox/`, `loc/inbox/done/`, `loc/PRD.md`, `loc/PATTERNS.md`,
-`loc/MEMORY.md`, `loc/moves.md`, the standard `CLAUDE.md` sections, a `loc/` entry in
+Creates `loc/inbox/`, `loc/inbox/done/`, `loc/state/`, `loc/review/`, `loc/PRD.md`,
+`loc/PATTERNS.md`, `loc/MEMORY.md`, `loc/moves.md`, `loc/TEST-PLAN.md` (its parts map
+listing the project's test files as unmapped), the standard `CLAUDE.md` sections
+(`## Tests` with the rule against testing what a `qa-*` skill checks), a `loc/` entry in
 `.gitignore` and `.claude/settings.json` (no auto memory, no AI
 attribution). Existing files are never overwritten: a missing `CLAUDE.md` section,
 `.gitignore` entry or settings value is added, everything else is left alone,
@@ -17,6 +19,12 @@ repository in `SOURCE`) updates the plugin from that repository and starts
 OpenCode. A launcher it creates names this machine's paths or session, so
 it also goes into `.gitignore`.
 
+A differing `open-code.bat` is rewritten when this machine's OpenCode build is
+known, so it always updates the plugin from origin/main.
+
+`format` is `format_check.check`: the format 7 items (`references/format.md` of
+`loc-init`) and which of them still fail.
+
 `empty` lists the sections that hold nothing but the template's comment or
 `<placeholder>`: the ones `loc-init` may fill from a brainstorm.
 
@@ -28,7 +36,7 @@ it also goes into `.gitignore`.
 Prints JSON to stdout:
     {"ok": true, "project": ..., "created": [...], "updated": [{"path", "added"}],
      "existing": [...], "skipped": [{"path", "reason"}],
-     "empty": {"CLAUDE.md": [...], "loc/PRD.md": [...]}}
+     "empty": {"CLAUDE.md": [...], "loc/PRD.md": [...]}, "format": {"ok", "items"}}
 or, without git (exit code 2):
     {"ok": false, "project": ..., "error": "no-git", "message": ...}
 """
@@ -45,8 +53,8 @@ from migrate import FORMAT
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES = PLUGIN_ROOT / "templates"
 
-DIRS = ["loc/inbox", "loc/inbox/done", "loc/diagrams", "loc/diagrams/tmp"]
-DOCS = ["loc/PRD.md", "loc/PATTERNS.md", "loc/MEMORY.md", "loc/moves.md"]
+DIRS = ["loc/inbox", "loc/inbox/done", "loc/diagrams", "loc/diagrams/tmp", "loc/state", "loc/review"]
+DOCS = ["loc/PRD.md", "loc/PATTERNS.md", "loc/MEMORY.md", "loc/moves.md", "loc/TEST-PLAN.md"]
 LOC_ENTRY = re.compile(r"^/?loc(/(\*\*?)?)?\s*$")
 PRD_FRAME = ["Goal", "Core idea", "Scenarios"]  # Directions is work to plan, not the project's frame
 POLISH = re.compile("[\u0104\u0105\u0106\u0107\u0118\u0119\u0141\u0142\u0143\u0144\u00d3\u00f3\u015a\u015b\u0179\u017a\u017b\u017c]")
@@ -113,31 +121,44 @@ def opencode_installer(source: Path):
     return installer if installer.is_file() else None
 
 
+def opencode_launcher():
+    """The `open-code.bat` text for this machine: its installer from the `SOURCE` of the OpenCode
+    build (installed next to this Claude Code plugin, or this plugin itself), or None without one."""
+    if (PLUGIN_ROOT / ".claude-plugin").is_dir():
+        config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+        installer = opencode_installer(config / "opencode" / "masterskills" / "SOURCE")
+    elif (PLUGIN_ROOT / "SOURCE").is_file():
+        installer = Path((PLUGIN_ROOT / "SOURCE").read_text(encoding="utf-8").strip()) / "opencode-install.bat"
+    else:
+        installer = None
+    return OPENCODE_BAT.format(installer=installer) if installer else None
+
+
 def ensure_launcher(project: Path, report: dict, session: str) -> None:
     if sys.platform != "win32":
         return
     launchers = []
     if (PLUGIN_ROOT / ".claude-plugin").is_dir():
         launchers.append(("claude.bat", CLAUDE_BAT.format(session=session) if SESSION.match(session) else None))
-        # The OpenCode build installed on this machine gets its launcher too.
-        config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
-        installer = opencode_installer(config / "opencode" / "masterskills" / "SOURCE")
-        if installer:
-            launchers.append(("open-code.bat", OPENCODE_BAT.format(installer=installer)))
-    elif (PLUGIN_ROOT / "SOURCE").is_file():
-        installer = Path((PLUGIN_ROOT / "SOURCE").read_text(encoding="utf-8").strip()) / "opencode-install.bat"
-        launchers.append(("open-code.bat", OPENCODE_BAT.format(installer=installer)))
+    opencode = opencode_launcher()
+    if opencode:
+        launchers.append(("open-code.bat", opencode))
     for name, text in launchers:
         write_launcher(project, report, name, text)
 
 
 def write_launcher(project: Path, report: dict, name: str, text) -> None:
-    old = OLD_CLAUDE_BAT.match((project / name).read_text(encoding="utf-8", errors="replace")) \
-        if name == "claude.bat" and (project / name).is_file() else None
+    path = project / name
+    current = path.read_bytes().decode("utf-8", errors="replace").replace("\r\n", "\n") if path.is_file() else None
+    old = OLD_CLAUDE_BAT.match(current) if name == "claude.bat" and current else None
     if old:
-        write(project / name, CLAUDE_BAT.format(session=old.group(1)).replace("\n", "\r\n"))
+        write(path, CLAUDE_BAT.format(session=old.group(1)).replace("\n", "\r\n"))
         report["updated"].append({"path": name, "added": ["runs claude.exe, not claude.bat itself"]})
-    elif (project / name).exists():
+    elif name == "open-code.bat" and current is not None and text and current != text:
+        # It must update from this machine's installer, which always builds origin/main.
+        write(path, text.replace("\n", "\r\n"))
+        report["updated"].append({"path": name, "added": ["updates the plugin from origin/main of its repository"]})
+    elif path.exists():
         report["existing"].append(name)
     elif text is None:
         report["skipped"].append({"path": name, "reason": "no session id to resume: run it from the loc-init skill"})
@@ -183,6 +204,33 @@ def ensure_claude_md(project: Path, report: dict) -> None:
         return
     append(path, text, "\n".join(block for _, block in missing))
     report["updated"].append({"path": "CLAUDE.md", "added": [name for name, _ in missing]})
+
+
+OVERLAP_KEY = "never cover what a project `qa-*` skill checks"
+
+
+def overlap_rule() -> str:
+    """The `## Tests` rule line of templates/CLAUDE.md: plugin tests leave the `qa-*` skills' checks to them."""
+    return next(line for name, block in claude_sections() if name == "Tests"
+                for line in block.splitlines() if OVERLAP_KEY in line)
+
+
+def ensure_overlap_rule(project: Path, report: dict) -> None:
+    """Add the rule to a `## Tests` section of `CLAUDE.md` that lacks it (a missing section comes
+    with it from `ensure_claude_md`)."""
+    path = project / "CLAUDE.md"
+    if not path.is_file():
+        return
+    raw = path.read_bytes().decode("utf-8")
+    nl = newline_of(raw)
+    text = raw.replace("\r\n", "\n")
+    section = re.search(r"(?ms)^## Tests[ \t]*\n(.*?)(?=^## |\Z)", text)
+    if not section or OVERLAP_KEY in section.group(1):
+        return
+    body = section.group(1).rstrip("\n")
+    body = (body + "\n" if body else "") + overlap_rule() + "\n\n"
+    write(path, (text[:section.start(1)] + body + text[section.end(1):]).replace("\n", nl))
+    report["updated"].append({"path": "CLAUDE.md", "added": ["## Tests: the plugin's tests leave the qa-* skills' checks to them"]})
 
 
 def ensure_gitignore(project: Path, report: dict) -> None:
@@ -307,10 +355,17 @@ def init(project: Path, session: str = "") -> dict:
         report["created"].append("loc/VERSION")
 
     ensure_claude_md(project, report)
+    ensure_overlap_rule(project, report)
     ensure_gitignore(project, report)
     ensure_settings(project, report)
     ensure_launcher(project, report, session)
+    import parts_map
+    added = parts_map.add_unmapped(project)
+    if added:
+        report["updated"].append({"path": "loc/TEST-PLAN.md", "added": [f"unmapped: {name}" for name in added]})
     report["empty"] = empty_report(project)
+    import format_check
+    report["format"] = format_check.check(project)
     return report
 
 

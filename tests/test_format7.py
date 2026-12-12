@@ -1,0 +1,336 @@
+"""Format 7 (brainstorm 022, plan C): the parts map, the format's acceptance criteria and the migration to it."""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS = ROOT / "scripts"
+SCRATCH = ROOT / "tmp" / "scratch" / "tests"
+sys.path.insert(0, str(SCRIPTS))
+
+import format_check  # noqa: E402
+import init_project  # noqa: E402
+import parts_map  # noqa: E402
+
+PRD_FRAME = ("## Goal\nGreets visitors in their language.\n\n## Core idea\n- **Always usable.** Never fails.\n\n"
+             "## Scenarios\n1. A visitor is greeted.\n")
+COMMANDS = "- Tests: `python -m unittest`\n- Fast tests: `python -m unittest`\n"
+WEIGHED = "## Invariants\n- none\n\n## Limits\n- none\n\n## User language\nEnglish\n"
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+class Project:
+    """A scratch project with its own git repository and OpenCode configuration."""
+
+    def setUp(self):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        self.root = Path(tempfile.mkdtemp(dir=SCRATCH))
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+        self.project = self.root / "project"
+        self.project.mkdir()
+        self.config = self.root / "config"
+        self.config.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=self.project, check=True)
+        patch = mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.config)})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def run_script(self, name: str, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, "-B", str(SCRIPTS / name), "--project", str(self.project), *args],
+                              capture_output=True, text=True, encoding="utf-8", env=os.environ.copy())
+
+    def init(self) -> dict:
+        return json.loads(self.run_script("init_project.py").stdout)
+
+    def fill_frame(self) -> None:
+        prd = self.project / "loc" / "PRD.md"
+        text = read(prd)
+        for name in ("Goal", "Core idea", "Scenarios"):
+            text = re.sub(rf"(?ms)^## {name}\s*\n.*?(?=^## )", "", text)
+        prd.write_text(text.replace("\n## Decisions\n", "\n" + PRD_FRAME + "\n## Decisions\n", 1), encoding="utf-8")
+        claude = self.project / "CLAUDE.md"
+        text = read(claude)
+        text = text.replace("## Commands\n", "## Commands\n" + COMMANDS, 1)
+        for name in ("Invariants", "Limits", "User language"):
+            text = re.sub(rf"(?ms)^## {name}\s*\n.*?(?=^## |\Z)", "", text)
+        claude.write_text(text.rstrip("\n") + "\n\n" + WEIGHED, encoding="utf-8")
+
+    def items(self, migrating: bool = False) -> dict:
+        return {item["id"]: item for item in format_check.check(self.project, migrating)["items"]}
+
+
+class FormatCheckTest(Project, unittest.TestCase):
+    def test_a_new_project_meets_every_item_but_the_frame(self):
+        report = self.init()
+        failed = sorted(item["id"] for item in report["format"]["items"] if not item["ok"])
+        self.assertEqual(failed, ["P7-02", "P7-05", "P7-06"])
+        self.fill_frame()
+        result = format_check.check(self.project)
+        self.assertEqual(format_check.failed(result), [])
+        self.assertTrue(result["ok"])
+
+    def test_each_item_fails_on_its_own_gap(self):
+        self.init()
+        self.fill_frame()
+        loc = self.project / "loc"
+        gaps = {
+            "P7-01": lambda: (loc / "review").rmdir(),
+            "P7-03": lambda: (loc / "PRD.md").write_text(read(loc / "PRD.md").replace("## Priorities", "## Later"),
+                                                         encoding="utf-8"),
+            "P7-04": lambda: (self.project / "CLAUDE.md").write_text(
+                read(self.project / "CLAUDE.md").replace("## Diagrams", "## Rysunki"), encoding="utf-8"),
+            "P7-05": lambda: (self.project / "CLAUDE.md").write_text(
+                read(self.project / "CLAUDE.md").replace("- Fast tests: `python -m unittest`\n", ""), encoding="utf-8"),
+            "P7-07": lambda: (self.project / "CLAUDE.md").write_text(
+                read(self.project / "CLAUDE.md").replace(init_project.overlap_rule(), ""), encoding="utf-8"),
+            "P7-08": lambda: (self.project / "test_app.py").write_text("import unittest\n", encoding="utf-8"),
+            "P7-10": lambda: (loc / "inbox" / "004-plan-1-easy-x.md").write_text(
+                "# 004 — X\n\n**Status:** open\n\n### M1 — x\n**Criteria:**\n- K1: x → `t.py::t`\n", encoding="utf-8"),
+            "P7-12": lambda: (self.project / ".gitignore").write_text("node_modules/\n", encoding="utf-8"),
+            "P7-13": lambda: (loc / "moves.md").unlink(),
+        }
+        for item_id, make_gap in gaps.items():
+            with self.subTest(item_id):
+                before = {name: path.read_bytes() for name, path in self.files().items()}
+                make_gap()
+                try:
+                    items = self.items()
+                    self.assertEqual([i for i, item in items.items() if not item["ok"]], [item_id])
+                    self.assertTrue(items[item_id]["problem"])
+                finally:
+                    self.restore(before)
+        self.assertTrue(format_check.check(self.project)["ok"])
+
+    def files(self) -> dict:
+        return {path.relative_to(self.project).as_posix(): path for path in self.project.rglob("*")
+                if path.is_file() and ".git" not in path.parts}
+
+    def restore(self, before: dict) -> None:
+        for name, path in self.files().items():
+            if name not in before:
+                path.unlink()
+        for name, data in before.items():
+            (self.project / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.project / name).write_bytes(data)
+        for rel in format_check.DIRS:
+            (self.project / rel).mkdir(parents=True, exist_ok=True)
+
+    def test_a_running_state_of_the_old_flow_fails(self):
+        self.init()
+        self.fill_frame()
+        (self.project / "loc" / "state" / "007.json").write_text(
+            json.dumps({"phase": "milestones", "gates": {"M1/code-review": {}}}), encoding="utf-8")
+        self.assertIn("007.json", self.items()["P7-10"]["problem"])
+        (self.project / "loc" / "state" / "007.json").write_text(
+            json.dumps({"phase": "done", "gates": {"M1/code-review": {}}}), encoding="utf-8")
+        self.assertTrue(self.items()["P7-10"]["ok"])
+
+    def test_parts_map_rows_are_checked(self):
+        # AC-42: no part twice, one file per part, a qa-* skill's paths named under Left to.
+        self.init()
+        self.fill_frame()
+        skill = self.project / ".claude" / "skills" / "qa-api" / "SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text("---\nname: qa-api\nqa-paths:\n  - \"api/**\"\n---\n# qa-api\n", encoding="utf-8")
+        plan = self.project / "loc" / "TEST-PLAN.md"
+        table = "| Part | Test file | Scenarios | Left to |\n|---|---|---|---|\n"
+        rows = ("| `app.py` greeting | `tests/test_app.py` | 1 | — |\n"
+                "| `api/` endpoints | `tests/test_api.py` | 2 | — |\n"
+                "| `app.py` greeting | `tests/test_app2.py` | 1 | — |\n"
+                "| e2e: scenario 1 | `tests/test_app.py` | 1 | — |\n")
+        plan.write_text(read(plan).replace(table, table + rows), encoding="utf-8")
+        problem = self.items()["P7-09"]["problem"]
+        self.assertIn("part `app.py` greeting twice", problem)
+        self.assertIn("tests/test_app.py covers both", problem)
+        self.assertIn("matches the qa-paths of qa-api", problem)
+        good = ("| `app.py` greeting | `tests/test_app.py` | 1 | — |\n"
+                "| `api/` endpoints | `tests/test_api.py` | 2 | `qa-api` |\n"
+                "| e2e: scenario 1 | `tests/e2e/test_flow.py` | 1 | — |\n")
+        plan.write_text(read(plan).replace(rows, good), encoding="utf-8")
+        self.assertEqual(self.items()["P7-09"]["problem"], "")
+
+    def test_open_code_bat_must_update_from_origin_main(self):
+        self.init()
+        self.fill_frame()
+        installer = self.root / "repo" / "opencode-install.bat"
+        installer.parent.mkdir()
+        installer.write_text("@git pull\n", encoding="utf-8")
+        launcher = self.project / "open-code.bat"
+        launcher.write_bytes(init_project.OPENCODE_BAT.format(installer=installer).replace("\n", "\r\n").encode())
+        self.assertIn("does not build origin/main", self.items()["P7-11"]["problem"])
+        shutil.copy(ROOT / "opencode-install.bat", installer)
+        self.assertTrue(self.items()["P7-11"]["ok"])
+        launcher.write_bytes(b"@git pull\r\n@opencode\r\n")
+        self.assertIn("not the launcher", self.items()["P7-11"]["problem"])
+        # With this machine's OpenCode build known, loc-init rewrites it.
+        source = self.config / "opencode" / "masterskills" / "SOURCE"
+        source.parent.mkdir(parents=True)
+        source.write_text(str(ROOT) + "\n", encoding="utf-8")
+        self.assertIn("this machine's", self.items()["P7-11"]["problem"])
+        if sys.platform == "win32":
+            self.init()
+            self.assertTrue(self.items()["P7-11"]["ok"])
+
+    def test_list_matches_the_reference_for_people(self):
+        listed = json.loads(subprocess.run([sys.executable, "-B", str(SCRIPTS / "format_check.py"), "--list"],
+                                           capture_output=True, text=True, check=True).stdout)
+        reference = read(ROOT / "skills" / "loc-init" / "references" / "format.md")
+        rows = re.findall(r"(?m)^\| (P7-\d\d) \|[^|]*\| ([^|]+) \|$", reference)
+        self.assertEqual([item["id"] for item in listed], [item_id for item_id, _ in rows])
+        for item, (_, by) in zip(listed, rows):
+            self.assertTrue(by.strip().startswith(item["by"]), (item["id"], by))
+
+
+class MigrationTest(Project, unittest.TestCase):
+    def migrate(self) -> dict:
+        return json.loads(self.run_script("migrate.py").stdout)
+
+    def format_6_project(self, frame: bool = True) -> None:
+        loc = self.project / "loc"
+        (loc / "inbox" / "done").mkdir(parents=True)
+        (loc / "VERSION").write_text("6\n", encoding="utf-8")
+        (loc / "PRD.md").write_text("# PRD\n\n" + (PRD_FRAME if frame else "## Goal\n\n") +
+                                    "\n## Decisions\n\n## Priorities\n\n## Directions\n", encoding="utf-8")
+        (self.project / "CLAUDE.md").write_text(
+            "# demo\n\n## Commands\n" + (COMMANDS if frame else "") + "\n" + WEIGHED, encoding="utf-8")
+
+    def test_6_to_7_maps_nothing_and_changes_no_test(self):
+        # AC-40: an empty parts map listing the existing test files as unmapped; no test file changed.
+        self.format_6_project()
+        tests = {"test_app.py": b"import unittest\r\n", "web/app.test.js": b"test('x', () => {})\n"}
+        for name, data in tests.items():
+            (self.project / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.project / name).write_bytes(data)
+        (self.project / "loc" / "TEST-PLAN.md").write_text(
+            "# TEST-PLAN\n\n## (a) Layers\n- unit\n\n## (b) What\n\n## (c) x\n\n## (d) x\n\n## (e) Conventions\n- x\n",
+            encoding="utf-8")
+        out = self.migrate()
+        self.assertEqual((out["from"], out["to"], out["failed"]), (6, 7, []))
+        self.assertEqual(out["unmapped"], ["test_app.py", "web/app.test.js"])
+        for name, data in tests.items():
+            self.assertEqual((self.project / name).read_bytes(), data)
+        plan = read(self.project / "loc" / "TEST-PLAN.md")
+        self.assertIn("## (a) Layers\n- unit\n", plan)
+        self.assertIn("\nUnmapped: `test_app.py`, `web/app.test.js`\n", plan)
+        self.assertEqual(parts_map.read(self.project)["rows"], [])
+        self.assertIn(init_project.overlap_rule(), read(self.project / "CLAUDE.md"))
+        self.assertTrue(format_check.check(self.project)["ok"], format_check.failed(format_check.check(self.project)))
+        again = self.migrate()
+        self.assertEqual((again["from"], again["to"], again["changed"]), (7, 7, []))
+
+    def test_unmet_items_keep_format_6(self):
+        self.format_6_project(frame=False)
+        out = self.migrate()
+        self.assertEqual(out["to"], 6)
+        self.assertEqual(read(self.project / "loc" / "VERSION").strip(), "6")
+        self.assertTrue(any(line.startswith("P7-02 (loc-init asking)") for line in out["failed"]), out["failed"])
+        self.assertTrue(any(line.startswith("P7-05 (loc-init asking)") for line in out["failed"]), out["failed"])
+        # The script items are done already; filling the frame and migrating again reaches 7.
+        self.assertTrue((self.project / "loc" / "review").is_dir())
+        self.fill_frame_6()
+        self.assertEqual(self.migrate()["to"], 7)
+
+    def fill_frame_6(self) -> None:
+        prd = self.project / "loc" / "PRD.md"
+        prd.write_text(read(prd).replace("## Goal\n\n", PRD_FRAME + "\n", 1), encoding="utf-8")
+        claude = self.project / "CLAUDE.md"
+        claude.write_text(read(claude).replace("## Commands\n", "## Commands\n" + COMMANDS, 1), encoding="utf-8")
+
+    def test_old_flow_leftovers_are_stopped(self):
+        self.format_6_project()
+        inbox = self.project / "loc" / "inbox"
+        (inbox / "005-plan-1-easy-x.md").write_text(
+            "# 005 — X\n\n**Status:** open\n\n### M1 — x\n**Criteria:**\n- K1: x → `t.py::t`\n", encoding="utf-8")
+        state = self.project / "loc" / "state"
+        state.mkdir()
+        (state / "005.json").write_text(json.dumps({"phase": "milestones", "gates": {"final-review": {}}}),
+                                        encoding="utf-8")
+        out = self.migrate()
+        self.assertEqual(out["to"], 7, out["failed"])
+        self.assertEqual(out["rework"], ["005-plan-1-easy-x.md"])
+        self.assertEqual(out["stopped"], [["005.json", "005.format6.json"]])
+        self.assertIn("**Status:** needs rework", read(inbox / "005-plan-1-easy-x.md"))
+
+    def test_every_older_format_reaches_7(self):
+        # B-53: a project of any earlier format, frame filled, ends in format 7 with every item met.
+        for start in range(1, 7):
+            with self.subTest(start=start):
+                project = self.root / f"from-{start}"
+                project.mkdir()
+                subprocess.run(["git", "init", "-q"], cwd=project, check=True)
+                loc = project / "loc"
+                (loc / "inbox" / "done").mkdir(parents=True)
+                if start > 1:
+                    (loc / "VERSION").write_text(f"{start}\n", encoding="utf-8")
+                headings = "## Decisions\n\n## Priorities\n\n" if start >= 4 else ""
+                (loc / "PRD.md").write_text(f"# PRD\n\n{PRD_FRAME}\n{headings}## Directions\n", encoding="utf-8")
+                (project / "CLAUDE.md").write_text(f"# demo\n\n## Commands\n{COMMANDS}\n{WEIGHED}", encoding="utf-8")
+                (project / "test_app.py").write_text("import unittest\n", encoding="utf-8")
+                out = json.loads(subprocess.run(
+                    [sys.executable, "-B", str(SCRIPTS / "migrate.py"), "--project", str(project)],
+                    capture_output=True, text=True, encoding="utf-8", env=os.environ.copy()).stdout)
+                self.assertEqual((out["from"], out["to"], out["failed"]), (start, 7, []))
+                result = format_check.check(project)
+                self.assertTrue(result["ok"], format_check.failed(result))
+
+
+class PartsMapTest(Project, unittest.TestCase):
+    def test_add_unmapped_keeps_rows_and_line_endings(self):
+        self.init()
+        plan = self.project / "loc" / "TEST-PLAN.md"
+        table = "| Part | Test file | Scenarios | Left to |\n|---|---|---|---|\n"
+        text = read(plan).replace(table, table + "| `app.py` | `tests/test_app.py` | 1 | — |\n")
+        plan.write_bytes(text.replace("\n", "\r\n").encode("utf-8"))
+        for name in ("tests/test_app.py", "tests/test_store.py", "src/store.spec.ts", "src/store.ts"):
+            (self.project / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.project / name).write_text("x\n", encoding="utf-8")
+        self.assertEqual(parts_map.add_unmapped(self.project), ["src/store.spec.ts", "tests/test_store.py"])
+        data = plan.read_bytes()
+        self.assertNotIn(b"\n", data.replace(b"\r\n", b""))
+        self.assertIn(b"\r\nUnmapped: `src/store.spec.ts`, `tests/test_store.py`\r\n", data)
+        self.assertEqual(parts_map.add_unmapped(self.project), [])
+        self.assertEqual(plan.read_bytes(), data)
+        self.assertEqual(parts_map.read(self.project)["rows"][0]["files"], ["tests/test_app.py"])
+
+    def test_a_project_without_tests_has_no_suite_yet(self):
+        self.init()
+        self.assertEqual(parts_map.read(self.project)["unmapped"], [])
+        self.assertIn("Unmapped: none yet (no test suite)", read(self.project / "loc" / "TEST-PLAN.md"))
+
+
+class TextTest(unittest.TestCase):
+    def test_qa_follows_the_parts_map(self):
+        # AC-15, AC-35: one file per part, one e2e test per working scenario, qa-* skills read first.
+        skill = read(ROOT / "skills" / "loc-qa" / "SKILL.md")
+        self.assertIn("`references/parts.md`", skill)
+        parts = read(ROOT / "skills" / "loc-qa" / "references" / "parts.md")
+        for phrase in ("Never add a second file for the part", "One e2e test per PRD scenario",
+                       "each of its steps has a passing mapped part test", "Read the project's `qa-*` skills",
+                       "names it under `Left to`", "scripts/parts_map.py"):
+            self.assertIn(phrase, parts)
+
+    def test_templates_carry_the_map_and_the_rule(self):
+        plan = read(ROOT / "templates" / "loc" / "TEST-PLAN.md")
+        self.assertIn("## (f) Parts map", plan)
+        self.assertNotIn("does not\nedit it", plan)
+        self.assertIn("never cover what a project `qa-*` skill checks", init_project.overlap_rule())
+
+    def test_frame_asks_for_the_fast_tests_line(self):
+        frame = read(ROOT / "skills" / "loc-init" / "references" / "frame.md")
+        self.assertIn("`Fast tests: none yet`", frame)
+        self.assertIn("scripts/migrate.py` again", frame)
+
+
+if __name__ == "__main__":
+    unittest.main()
