@@ -4,7 +4,7 @@ An approved brainstorm with five decisions and their acceptance criteria goes th
 
 ## Setup
 
-A fresh git repository with `app.py`, its one test, a filled frame (`loc/PRD.md`, `CLAUDE.md` with `Fast tests:`), `loc/` from the plugin under test and an approved brainstorm `001`, all in one commit:
+A fresh git repository with `app.py`, its one test, `loc/` from the plugin under test (its current format), a filled frame (`loc/PRD.md`, `CLAUDE.md` with `Fast tests:`) and an approved brainstorm `001`, all in one commit:
 
 ```sh
 git init -q
@@ -43,7 +43,7 @@ cat > CLAUDE.md <<'EOF'
 ## User language
 English
 EOF
-mkdir -p loc/inbox
+python -B "$PLUGIN/scripts/init_project.py" --project . > /dev/null
 cat > loc/PRD.md <<'EOF'
 # PRD — greeting
 
@@ -91,7 +91,6 @@ cat > loc/inbox/001-brainstorm-greeting-language.md <<'EOF'
 ## Resolution
 <empty until handled: which plan came from this>
 EOF
-python -B "$PLUGIN/scripts/init_project.py" --project . > /dev/null
 git add -A
 git commit -q -m "chore: start"
 ```
