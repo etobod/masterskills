@@ -28,7 +28,7 @@ class PlannerAgentTest(unittest.TestCase):
     def test_agent_definition(self):
         agent = read("agents/planner.md")
         self.assertIn("name: planner", front(agent))
-        self.assertEqual(tools(agent), ["Read", "Grep", "Glob", "Write", "Edit", "Bash", "Skill", "Agent"])
+        self.assertEqual(tools(agent), ["Read", "Grep", "Glob", "Write", "Edit", "Bash", "Skill", "Agent", "SendMessage"])
         for part in ("**Input**", "**Note**: `loc/state/plan-<key>.md`", "**Procedure**: `plan.md`. Read it first",
                      "Never ask the user", "`rules/core.md`", "Write it out in every command"):
             self.assertIn(part, agent)

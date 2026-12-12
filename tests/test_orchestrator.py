@@ -28,6 +28,7 @@ class OrchestratorAgentTest(unittest.TestCase):
         agent = read("agents/orchestrator.md")
         self.assertIn("Agent", tools(agent))
         self.assertIn("TaskStop", tools(agent))  # rule 7 stops background commands
+        self.assertIn("SendMessage", tools(agent))  # rule 8: a lost report is asked for again from the same agent
         self.assertIn("Skill", tools(agent))
         for part in ("**Plan**", "**State**", "**Procedure**: `run.md`. Read it first",
                      "You implement every milestone yourself", "**Never ask the user.**",

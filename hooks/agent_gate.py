@@ -8,9 +8,12 @@ agent, a project's own `planner` included, passes untouched. Denies when:
   - `loc/` is in an older format than `scripts/migrate.py` `FORMAT`;
   - an open `PRD:` question waits in `loc/inbox/`: for the orchestrator any; for the planner one whose
     `**Source:**` names its input's inbox number, or, for a key that is no number (a PRD heading or plain
-    text), the key itself as a whole word;
-  - (planner) `loc/state/plan-<key>.md` lacks the line `PRD check: done <date>`. The key is the value of the
-    prompt's `Input:` line; a prompt without one counts as a missing record.
+    text), the `key <key>` that ends its Source;
+  - (planner) `loc/state/plan-<key>.md` lacks the line `PRD check: done <today>`: a record from an earlier
+    day is stale, the PRD may have changed since. The key is the value of the prompt's `Input:` line; a
+    prompt without one counts as a missing record.
+
+In OpenCode the plugin's agents carry no prefix, so a project agent of the same name is gated too.
 
 The gate stops a model that skipped a step of `loc-planning` or `loc-orchestrate`, not the user.
 Reads the hook input JSON from stdin. Prints a deny decision as JSON, or nothing when the call is
@@ -19,6 +22,7 @@ allowed. Always exits 0.
 
 import json
 import os
+from datetime import date
 import re
 import sys
 from pathlib import Path
@@ -32,7 +36,7 @@ from migrate import FORMAT, read_format  # noqa: E402
 
 GATED = ("masterskills:planner", "masterskills:orchestrator")
 INPUT = re.compile(r"(?m)^Input:[ \t]*([\w.-]+)[ \t]*$")
-RECORD = re.compile(r"(?m)^PRD check: done \d{4}-\d{2}-\d{2}")
+RECORD = re.compile(r"(?m)^PRD check: done (\d{4}-\d{2}-\d{2})")
 
 
 def deny(reason: str) -> None:
@@ -43,20 +47,21 @@ def deny(reason: str) -> None:
     }}))
 
 
-KEY_TOKEN = re.compile(r"(?<![\w-])key [\w-]+")
+KEY_TOKEN = re.compile(r"(?<![\w-])key ([\w-]+)\W*$")
 INBOX_FILE = re.compile(r"(?<![\w-])\d{3,}-[\w-]+\.md")
 
 
 def is_for(source: str, key: str) -> bool:
     """Whether a question with this `**Source:**` is about the input `key`: an inbox number among its
-    inputs, or a slug key (`loc-planning` writes `key <key>` into the Source) as a whole word, never inside a
-    file name. A Source with neither an inbox file nor a `key` token may be about any input: it counts."""
-    numbers = source_numbers(f"**Source:** {source}")
-    if key.isdigit():
-        return key in numbers
-    if INBOX_FILE.search(source) is None and KEY_TOKEN.search(source) is None:
+    inputs, or the `key <key>` that `loc-planning` writes at the end of the Source for a heading or text,
+    compared whole, never a word of the heading. A Source with neither an inbox file nor a closing `key`
+    token may be about any input: it counts."""
+    if key.isdigit() and key in source_numbers(f"**Source:** {source}"):
         return True
-    return re.search(rf"(?<![\w-]){re.escape(key)}(?![\w-])", source) is not None
+    token = KEY_TOKEN.search(source)
+    if token:
+        return token.group(1) == key
+    return not key.isdigit() and INBOX_FILE.search(source) is None
 
 
 def has_record(project: Path, key: str) -> bool:
@@ -64,7 +69,7 @@ def has_record(project: Path, key: str) -> bool:
         text = (project / "loc" / "state" / f"plan-{key}.md").read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return False
-    return RECORD.search(text) is not None
+    return date.today().isoformat() in RECORD.findall(text)
 
 
 def check(project: Path, agent: str, prompt: str):
@@ -85,7 +90,7 @@ def check(project: Path, agent: str, prompt: str):
                     f"the answer (core rule 8), then start the {agent} again.")
     if agent == "planner" and not (key and has_record(project, key)):
         where = f"loc/state/plan-{key}.md" if key else "the note named by the prompt's Input: line"
-        return (f"no 'PRD check: done <date>' line in {where}; run the PRD check of loc-planning first "
+        return (f"no 'PRD check: done {date.today().isoformat()}' line in {where}; run the PRD check of loc-planning first "
                 "(skills/loc-planning/SKILL.md), write that line, then start the planner with an Input: line.")
     return None
 

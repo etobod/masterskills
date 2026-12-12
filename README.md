@@ -232,7 +232,7 @@ Hooks apply wherever the plugin is enabled:
 - **The skills' own commands run without a prompt.** A `Bash` command that is exactly one of the plugin's scripts, `date +<format>`, a move of one file from `loc/inbox/` to `loc/inbox/done/`, the deletion of the planner's note, or the CI status check is allowed, and so are reads inside the plugin's own directory. Anything with `;`, `&&`, a pipe, a redirection or a `$` goes through the normal permission rules.
 - **Writes stay in the project.** `Write`, `Edit` and `NotebookEdit` outside the project directory are denied. For `Bash` and `PowerShell`, redirections, `tee` and the common PowerShell write cmdlets are checked.
 - **One CI check after a push.** In a project with `.github/workflows/`, the latest GitHub Actions run is checked once; a failed run becomes a `stuck` inbox file.
-- **Agents start only after their checks.** `agent_gate` denies the start of the `planner` or the `orchestrator` while the project's frame is missing, `loc/` is in an old format or a `PRD:` question for the work is open, and the `planner` until `loc-planning` has recorded its PRD check.
+- **Agents start only after their checks.** `agent_gate` denies the start of the `planner` or the `orchestrator` while the project's frame is missing, `loc/` is in an old format or a `PRD:` question for the work is open, and the `planner` until `loc-planning` has recorded its PRD check that day.
 - **No AI attribution in commits.** A `git commit` carrying a `Co-authored-by` line for Claude, "Generated with Claude Code", a session link or the Anthropic no-reply address is denied.
 
 A deny from a guard wins over an allow. A managed setting that allows only managed hooks (`allowManagedHooksOnly`) turns these off.

@@ -9,6 +9,8 @@ All notable changes to the `masterskills` plugin. Versions follow the `version` 
 - OpenCode: the planner gets `task` like the orchestrator, the gate runs on `task`, and a `SendMessage` resume is built as its fallback, a fresh agent.
 - A `Pick:` question for a `loc/PRD.md` heading or plain text names a command that works after the answer: `/masterskills:loc-planning` with the question's own number, its `**Source:**` carrying `key <key>` as `PRD:` questions do, and the resumed run takes that key, so it finds the same note and divergent log. Before, the command named an inbox number such an input does not have.
 - A `PRD:` question for a `loc/PRD.md` heading or plain text restricts that text in `--source` to one line without double quotes, dollar signs, backticks or backslashes, as `Pick:` questions do, so the shell leaves its `key <key>` intact and the start gate still tells inputs apart. Before, a quote or a dollar sign in the task text could cut the key off, and the open question then blocked every planner start.
+- The start gate compares a slug key only with the `key <key>` that ends a `PRD:` question's Source, never with a word of its heading, and takes only today's `PRD check: done` record, so a note kept from an earlier run no longer lets a later one skip the check. In OpenCode the plugin's agents have no prefix, so a project agent named `planner` or `orchestrator` is gated too.
+- The `planner` and `orchestrator` get `SendMessage`, so a worker's lost report can be asked for again from the same agent as their rules say.
 - Budgets: `loc-planning` `SKILL.md` 930, its `plan.md` 3150, its `prd.md` 900.
 
 ## 2.32.13 — 2026-12-10

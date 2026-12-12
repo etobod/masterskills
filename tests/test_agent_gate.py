@@ -1,6 +1,7 @@
 """Tests for hooks/agent_gate.py: the PreToolUse gate on starting the planner and orchestrator agents."""
 
 import json
+from datetime import date
 import os
 import shutil
 import subprocess
@@ -73,7 +74,7 @@ class AgentGateTest(unittest.TestCase):
             (project / "CLAUDE.md").write_text(CLAUDE, encoding="utf-8")
         for key in records:
             (project / "loc" / "state" / f"plan-{key}.md").write_text(
-                f"# Plan note {key}\n\nPRD check: done 2026-12-12\n", encoding="utf-8")
+                f"# Plan note {key}\n\nPRD check: done {date.today().isoformat()}\n", encoding="utf-8")
         return project
 
     def assert_denied(self, out: dict, *phrases: str) -> None:
@@ -93,6 +94,13 @@ class AgentGateTest(unittest.TestCase):
         with_record = self.project(records=("014",))
         no_input = agent_start("masterskills:planner", "Plan the CSV export from loc/inbox/014.\n")
         self.assert_denied(run_hook(with_record, no_input), "PRD check", "loc-planning")
+
+    def test_denies_a_check_from_an_earlier_day(self):
+        # A kept note's old record must not let a later run skip the PRD check (review of PR #44).
+        project = self.project(records=())
+        note = project / "loc" / "state" / "plan-014.md"
+        note.write_text("# Plan note 014\n\nPRD check: done 2026-01-01\n", encoding="utf-8")
+        self.assert_denied(run_hook(project, planner("014")), "PRD check")
 
     def test_denies_while_the_frame_is_missing(self):
         project = self.project(frame=False)
@@ -141,6 +149,21 @@ class AgentGateTest(unittest.TestCase):
             QUESTION.replace("021", "024").replace("loc/inbox/014-brainstorm-export.md", "loc/PRD.md ## Export key export"),
             encoding="utf-8")
         self.assert_denied(run_hook(project, planner("export")), "024-question-prd-csv.md")
+
+    def test_a_slug_key_is_compared_with_the_key_token_only(self):
+        # A word of the heading is no key, and prose with "key" inside a heading is no key token (review of PR #44).
+        project = self.project(records=("export", "import"))
+        inbox = project / "loc" / "inbox"
+        (inbox / "022-question-prd-import.md").write_text(
+            QUESTION.replace("021", "022").replace("loc/inbox/014-brainstorm-export.md", "loc/PRD.md ## Export settings, then key import"),
+            encoding="utf-8")
+        self.assertNotEqual(decision(run_hook(project, planner("export"))), "deny")
+        self.assert_denied(run_hook(project, planner("import")), "022-question-prd-import.md")
+        (inbox / "022-question-prd-import.md").unlink()
+        (inbox / "026-question-prd-keys.md").write_text(
+            QUESTION.replace("021", "026").replace("loc/inbox/014-brainstorm-export.md", "loc/PRD.md ## Primary key handling for exports"),
+            encoding="utf-8")
+        self.assert_denied(run_hook(project, planner("export")), "026-question-prd-keys.md")
 
     def test_ignores_other_agents_and_tools(self):
         project = self.project(frame=False, records=())

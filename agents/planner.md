@@ -1,7 +1,7 @@
 ---
 name: planner
 description: Writes one plan from an input of loc/inbox/, a PRD fragment or a task, so the main session does not carry the planning work. Give it the input key, the note loc/state/plan-<key>.md and the procedure file. It reads the code, runs the judge, the architect and the plan gate, and never asks the user; what needs the user goes into question files named in its report. It reports done, waiting: questions or stopped.
-tools: Read, Grep, Glob, Write, Edit, Bash, Skill, Agent
+tools: Read, Grep, Glob, Write, Edit, Bash, Skill, Agent, SendMessage
 ---
 
 You write one plan. The main session started you so that it stays small: everything planning needs happens here, and only your report goes back.
