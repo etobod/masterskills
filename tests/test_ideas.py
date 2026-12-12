@@ -434,9 +434,26 @@ class ProjectFrameTest(unittest.TestCase):
 
     def test_frame_reference_asks_three_ways(self):
         text = read("skills/loc-init/references/frame.md")
-        for part in ("AskUserQuestion", "**Accept**", "**Correct in my words**", "**Reject**", "Test command",
-                     "next_number.py --type brainstorm"):
+        for part in ("AskUserQuestion", "**Repair now**", "**Correct in my words**", "**No, stop**", "Test command",
+                     "next_number.py --type brainstorm", "**Invariants**", "**Limits**", "**User language**",
+                     "`- none`", 'args: "for <skill>"', "Migrate loc/ from format"):
             self.assertIn(part, text)
+
+    def test_repair_question_comes_before_anything_else(self):
+        # One blocking question before any work; "no" stops with nothing changed (brainstorm 022 B-15).
+        frame = read("skills/loc-init/references/frame.md")
+        self.assertIn("before anything else the skill does", frame)
+        self.assertIn("Write nothing, start no agent and no course", frame)
+        planning = read("skills/loc-planning/SKILL.md")
+        self.assertIn("The answer \"no\" stops: no note, no planner.", planning)
+        orchestrate = read("skills/loc-orchestrate/SKILL.md")
+        start = orchestrate.index("## 1. Start")
+        self.assertLess(orchestrate.index("scripts/frame.py", start), orchestrate.index("1. `$ARGUMENTS`", start))
+        self.assertIn("The answer \"no\" stops: no state file, no agent.", orchestrate)
+        director = read("skills/loc-director/SKILL.md")
+        self.assertIn("the frame first (§1 step 1); then with an open course", director)
+        self.assertLess(director.index("scripts/frame.py"), director.index("Show a table"))
+        self.assertIn('"no" stops, no course', director)
 
     def test_loc_init_takes_a_description_in_one_pass(self):
         init = read("skills/loc-init/SKILL.md")

@@ -19,7 +19,7 @@ from migrate import FORMAT  # noqa: E402  the current loc/ format the gate compa
 
 PRD = ("# PRD\n\n## Goal\nGreet.\n\n## Core idea\n- Fast.\n\n"
        "## Scenarios\n1. A visitor is greeted.\n")
-CLAUDE = "## Commands\n- Tests: `npm test`\n"
+CLAUDE = "## Commands\n- Tests: `npm test`\n\n## Invariants\n- none\n\n## Limits\n- none\n\n## User language\nEnglish\n"
 QUESTION_NAME = "021-question-prd-export.md"
 QUESTION = ("# 021 — PRD: does the export stay in scope?\n\n"
             "**Type:** question\n"

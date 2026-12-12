@@ -43,6 +43,9 @@ SUITE = """### M1 — test suite
 **Proof:** `python -m unittest -v` → `Ran 1 test`
 """
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+from migrate import FORMAT  # noqa: E402
+
 COMMANDS = """# app
 
 ## Commands
@@ -51,6 +54,12 @@ COMMANDS = """# app
 
 ## Invariants
 - two chains
+
+## Limits
+- none
+
+## User language
+English
 """
 
 def plan(milestones: str) -> str:
@@ -74,6 +83,7 @@ class CheckPlanTest(unittest.TestCase):
         if suite:
             (directory / "loc").mkdir()
             (directory / "loc" / "TEST-PLAN.md").write_text("# TEST-PLAN\n", encoding="utf-8")
+            (directory / "loc" / "VERSION").write_text(f"{FORMAT}\n", encoding="utf-8")
             (directory / "CLAUDE.md").write_text(COMMANDS.format(command="`python -m unittest`"),
                                                  encoding="utf-8")
             (directory / "loc" / "PRD.md").write_text(prd, encoding="utf-8")
