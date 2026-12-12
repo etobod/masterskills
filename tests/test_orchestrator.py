@@ -79,11 +79,11 @@ class OrchestratorAgentTest(unittest.TestCase):
         # Layers after every milestone ran a whole suite each time: minutes per milestone.
         tests = read("skills/loc-orchestrate/references/tests.md")
         self.assertIn("No layer of `loc/TEST-PLAN.md` section (a) runs after a milestone", tests)
-        self.assertNotIn("fast layers", tests + read("skills/loc-planning/SKILL.md"))
+        self.assertNotIn("fast layers", tests + read("skills/loc-planning/references/plan.md"))
         self.assertNotIn("after every", read("templates/loc/TEST-PLAN.md"))
         # The one exception, the same in both: a UI milestone checks its own pages.
         self.assertIn("except `ui_check.py` on a UI milestone's own pages", tests)
-        self.assertIn("A UI milestone adds `ui_check.py` on its own pages", read("skills/loc-planning/SKILL.md"))
+        self.assertIn("A UI milestone adds `ui_check.py` on its own pages", read("skills/loc-planning/references/plan.md"))
 
     def test_a_proof_runs_in_the_foreground(self):
         # A proof sent to the background and polled forever kept shells running into the final review.
@@ -97,10 +97,14 @@ class OrchestratorAgentTest(unittest.TestCase):
                      "Run it as **Long commands** above says.", "7. Stop your background commands (**Long commands**)"):
             self.assertIn(part, run)
 
-    def test_only_the_orchestrator_starts_agents(self):
-        # Two levels: the orchestrator and its workers; a worker never starts another agent.
+    def test_resume_ways(self):
+        agent = read("agents/orchestrator.md")
+        self.assertIn("A resume comes as a message to this same agent or as a fresh start from the state file", agent)
+
+    def test_only_the_orchestrator_and_the_planner_start_agents(self):
+        # Two levels: the orchestrator or the planner and its workers; a worker never starts another agent.
         for path in sorted((ROOT / "agents").glob("*.md")):
-            if path.name != "orchestrator.md":
+            if path.name not in ("orchestrator.md", "planner.md"):
                 self.assertFalse(tools(path.read_text(encoding="utf-8")) & {"Agent", "Task"}, path.name)
 
     def test_nothing_the_agent_reads_asks_the_user(self):
@@ -131,6 +135,16 @@ class OrchestratorAgentTest(unittest.TestCase):
             self.assertNotIn(moved, skill)
         # No compaction rule: the agent keeps the main session small (B-04).
         self.assertNotIn("compact", skill.lower())
+
+
+class OrchestrateSkillTest(unittest.TestCase):
+    def test_resume_the_same_agent(self):
+        # After the answers the same orchestrator goes on (D-02); a fresh one only when the resume fails.
+        questions = read("skills/loc-orchestrate/SKILL.md").split("## 3. Questions", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("resume the same `orchestrator` with `SendMessage`", questions)
+        self.assertIn("Only a `SendMessage` that fails (the agent is gone) starts one fresh orchestrator as in §2,"
+                      " from the state file", questions)
+        self.assertLess(questions.index("set `questions` to `[]`"), questions.index("`SendMessage`"))
 
 
 class QuestionsInStateTest(unittest.TestCase):

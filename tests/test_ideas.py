@@ -41,7 +41,10 @@ class PrdBeforePlanTest(unittest.TestCase):
         # Agents rejected work for a goal still waiting in an unanswered PRD question while planning went on.
         skill = read("skills/loc-planning/SKILL.md")
         step = skill.split("5. **What the team will read, before the plan.**", 1)[1].split("\n## ", 1)[0]
-        self.assertLess(skill.index("What the team will read, before the plan"), skill.index("## 5. Write the plan"))
+        # The check runs in the main session, before the planner agent that writes the plan (B-05).
+        self.assertLess(skill.index("What the team will read, before the plan"),
+                        skill.index('Agent(subagent_type: "masterskills:planner"'))
+        self.assertIn("## 5. Write the plan", read("skills/loc-planning/references/plan.md"))
         self.assertIn("write no plan until they answer", step)
         prd = read("skills/loc-planning/references/prd.md")
         self.assertIn("**Before the plan** (SKILL.md §2 step 5)", prd)
@@ -49,7 +52,7 @@ class PrdBeforePlanTest(unittest.TestCase):
         self.assertIn("before the plan, no plan is written", prd)
         self.assertIn("naming the refused point in `## Risks and decisions`", prd)
         # An unanswered question must not lose the input: it names it and how planning resumes.
-        self.assertIn('--source "<input file, or the plan after its gate>"', prd)
+        self.assertIn('--source "<input file, or the plan after its gate; a PRD heading or the task text, then key <key>>"', prd)
         self.assertIn("then /masterskills:loc-planning <input NNN>", prd)
         self.assertIn("An answered `PRD:` or `Pick:` question whose `**Source:**` is not a plan is planned from that input", skill)
         # A second run on the same input must not ask again: the director looped, one question per pass.
@@ -83,7 +86,8 @@ class DivergentFlowTest(unittest.TestCase):
     """Brainstorm 014: loc-planning makes a divergent choice before the plan; no milestone builds an unpicked one."""
 
     def test_planning_picks_before_the_plan(self):
-        text = read("skills/loc-planning/SKILL.md")
+        skill = read("skills/loc-planning/SKILL.md")
+        text = read("skills/loc-planning/references/plan.md")
         step = text.split("6. **Divergent choices, before the plan.**", 1)[1].split("\n", 1)[0]
         for phrase in ("A name, a text, a visual direction or a concept", "never identifiers in code",
                        "references/divergent.md", "No pick yet: write no plan", "An open `Pick:` question",
@@ -91,8 +95,8 @@ class DivergentFlowTest(unittest.TestCase):
             self.assertIn(phrase, step)
         self.assertIn("There is no divergent milestone", text)
         # Step 5 must not turn an undecided look into a bare PRD question, bypassing the variants (rubber-duck).
-        self.assertIn("an undecided name, text, look or concept is left to step 6", text.split("5. **What the team will read", 1)[1].split("\n", 1)[0])
-        self.assertIn("An answered `PRD:` or `Pick:` question", text)
+        self.assertIn("an undecided name, text, look or concept is left to step 6", skill.split("5. **What the team will read", 1)[1].split("\n", 1)[0])
+        self.assertIn("An answered `PRD:` or `Pick:` question", skill)
 
     def test_orchestrate_no_longer_runs_divergent_milestones(self):
         for path in ("skills/loc-orchestrate/references/run.md", "skills/loc-orchestrate/SKILL.md"):
@@ -107,7 +111,7 @@ class DivergentFlowTest(unittest.TestCase):
             self.assertIn(step, text)
         for phrase in ("seed.py visual|text|idea", "moves.py show --last 12", "`design-critic` agent in `divergent` mode",
                        "loc/state/divergent/<input NNN>-<slug>.md", "loc/tmp/design/sketches/<input NNN>/",
-                       "Ask with `AskUserQuestion`", "scripts/ui_check.py --detect` finds Playwright",
+                       "Never ask yourself: the `Pick:` question below", "scripts/ui_check.py --detect` finds Playwright",
                        "otherwise the critic judges the sketch's code", "the recommended one first", "moves.py add",
                        "At most one is the **safe** variant", "reworked once"):
             self.assertIn(phrase, text)
@@ -189,7 +193,7 @@ class TrackedInputsTest(unittest.TestCase):
     """A plan never gitignores a file its proofs, tests or manual checks need."""
 
     def test_planning_keeps_test_inputs_in_git(self):
-        text = (ROOT / "skills" / "loc-planning" / "SKILL.md").read_text(encoding="utf-8")
+        text = (ROOT / "skills" / "loc-planning" / "references" / "plan.md").read_text(encoding="utf-8")
         rule = [line for line in text.splitlines() if "`.gitignore`" in line and "proof" in line]
         self.assertTrue(rule, "no rule about test inputs in .gitignore")
         for part in ("test", "manual check", "in git", "made by the test"):
@@ -209,7 +213,7 @@ class LeanReviewTest(unittest.TestCase):
             self.assertIn("never a relaunch", text)
 
     def test_an_empty_agent_answer_is_a_lost_report(self):
-        gate = self.read("skills/loc-planning/SKILL.md").split("## 6. Gate", 1)[1].split("\n## ", 1)[0]
+        gate = self.read("skills/loc-planning/references/plan.md").split("## 6. Gate", 1)[1].split("\n## ", 1)[0]
         review = self.read("skills/loc-review/SKILL.md").split("## 2. Review, in parallel", 1)[1].split("\n## ", 1)[0]
         for text in (gate, review):
             self.assertIn("lost agent report is asked for again (core rule 6a)", text)
@@ -339,7 +343,7 @@ class PlanGateLoopTest(unittest.TestCase):
         self.assertIn("the stuck file stays open", gate)
         self.assertNotIn("**Ruling:**", gate)
         self.assertNotIn("stuck plan gate", read("agents/architect.md"))
-        self.assertIn("except a stuck `## plan gate` (`stuck.md`)", read("skills/loc-planning/SKILL.md"))
+        self.assertIn("except a stuck `## plan gate` (`stuck.md`)", read("skills/loc-planning/references/plan.md"))
 
     def test_a_plan_that_is_not_ready_goes_to_planning_without_the_architect(self):
         # A run asked the architect (Decide), which rewrote the proofs in place and used up the last gate round.
@@ -347,14 +351,14 @@ class PlanGateLoopTest(unittest.TestCase):
                       read("skills/loc-orchestrate/SKILL.md"))
 
     def test_proofs_are_single_commands(self):
-        planning = read("skills/loc-planning/SKILL.md")
+        planning = read("skills/loc-planning/references/plan.md")
         self.assertIn("one command each (never chained: `;`, `&&`, `if ($?)`)", planning)
         self.assertNotIn("exactly one `**Proof:**` line", planning)
         self.assertIn("run each `Proof` line exactly as written, one at a time", read("skills/loc-orchestrate/references/run.md"))
         self.assertIn("One command per `**Proof:**` line", read("templates/loc/inbox/plan.md"))
 
     def test_documents_are_proved_by_their_sections(self):
-        planning = read("skills/loc-planning/SKILL.md")
+        planning = read("skills/loc-planning/references/plan.md")
         self.assertIn("never a checking script it writes", planning)
         self.assertIn("A document goes into the milestone whose work it describes", planning)
         duck = read("agents/rubber-duck.md")
@@ -362,7 +366,7 @@ class PlanGateLoopTest(unittest.TestCase):
         self.assertIn("`${CLAUDE_PLUGIN_ROOT}` in a plan is filled in by whoever runs it, never a finding", duck)
 
     def test_a_dev_server_is_started_by_the_proof(self):
-        self.assertIn("a dev server started by its `--serve`", read("skills/loc-planning/SKILL.md"))
+        self.assertIn("a dev server started by its `--serve`", read("skills/loc-planning/references/plan.md"))
         self.assertIn('`--serve "<its start command>"`', read("skills/loc-orchestrate/references/design.md"))
 
 
@@ -375,7 +379,7 @@ class SearchMilestoneTest(unittest.TestCase):
                      "`searcher`", "`judge`", "Could go further", "`deferred`", "never stuck"):
             self.assertIn(part, reference)
         self.assertIn("references/search.md", read("skills/loc-orchestrate/references/run.md"))
-        planning = read("skills/loc-planning/SKILL.md")
+        planning = read("skills/loc-planning/references/plan.md")
         self.assertIn("references/search.md", planning)
         self.assertIn("never a way out of a hard proof", planning)
         self.assertIn("whether a measurement is needed at all", planning)
@@ -392,14 +396,14 @@ class SearchMilestoneTest(unittest.TestCase):
 
     def test_declined_screenshots_leave_only_the_tokens_check(self):
         # Without a browser, a proof with `--check` or `--out` exits 2 on every UI milestone.
-        self.assertIn("(with `Screenshots: declined`, `--tokens` only;", read("skills/loc-planning/SKILL.md"))
+        self.assertIn("(with `Screenshots: declined`, `--tokens` only;", read("skills/loc-planning/references/plan.md"))
         plan = read("templates/loc/TEST-PLAN.md")
         self.assertIn("(only this one with `Screenshots: declined`)", plan)
         self.assertIn("none with `Screenshots: declined`", plan)
         self.assertIn("None with `Screenshots: declined`.", read("skills/loc-orchestrate/references/design.md"))
 
     def test_kind_is_proof_or_search_never_traditional(self):
-        for rel in ("skills/loc-orchestrate/references/search.md", "skills/loc-planning/SKILL.md",
+        for rel in ("skills/loc-orchestrate/references/search.md", "skills/loc-planning/references/plan.md",
                     "agents/searcher.md", "agents/rubber-duck.md"):
             self.assertNotIn("traditional", read(rel).lower(), rel)
 
@@ -450,7 +454,7 @@ class StuckLadderTest(unittest.TestCase):
         stuck = read("skills/loc-orchestrate/references/stuck.md")
         self.assertIn("A plan whose `**Source:**` is a stuck file gets only **ask**", stuck)
         self.assertIn("after Triage (now only **ask**) the new plan", stuck)
-        self.assertIn("a `stuck` also gets `**Replanned:** <plan NNN>`", read("skills/loc-planning/SKILL.md"))
+        self.assertIn("a `stuck` also gets `**Replanned:** <plan NNN>`", read("skills/loc-planning/references/plan.md"))
 
     def test_architect_escalates_by_a_checkable_list(self):
         competence = read("agents/architect.md").split("## Competence", 1)[1].split("## Decide", 1)[0]

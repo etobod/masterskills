@@ -2,6 +2,13 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.32.14 — 2026-12-12
+
+- Planning runs in its own `planner` agent, like plan execution in the `orchestrator` (D-01, B-04): `loc-planning` keeps the frame and PRD check in the main session, records `PRD check: done <date>` in the note `loc/state/plan-<key>.md` and starts the planner, whose procedure is the new `references/plan.md`. The planner never asks the user (D-02, B-05): a divergent `Pick:` or a `PRD:` question raised after the gate is a file named in its report; the main session asks it with `AskUserQuestion` and resumes the same agent with `SendMessage`. Only a failed resume starts a fresh agent, from the note or the state file (B-07, B-08). `loc-orchestrate` resumes the same orchestrator the same way.
+- New hook `agent_gate.py` (D-03, B-06, B-09): the start of the `planner` or `orchestrator` is denied while the frame is missing, `loc/` is in an old format or a `PRD:` question for the work is open, and the planner's start until the PRD check is recorded, so no skill text can skip the checks.
+- OpenCode: the planner gets `task` like the orchestrator, the gate runs on `task`, and a `SendMessage` resume is built as its fallback, a fresh agent.
+- Budgets: `loc-planning` `SKILL.md` 900, its `plan.md` 3150.
+
 ## 2.32.13 — 2026-12-10
 
 - A divergent choice (a name, a text, a visual direction, a concept the user has not decided) is made by `loc-planning` before the plan, no longer by a `**Kind:** divergent` milestone in `loc-orchestrate`. The variants (visual ones as `designer` sketches with screenshots) go to the `design-critic`, the user picks with `AskUserQuestion`, and the plan builds only the pick as a proof milestone; a lasting pick goes into `loc/PRD.md` or the `## Frontend` of `CLAUDE.md`. Unanswered, it waits as a `Pick:` question, no plan is written, and `loc-director` leaves the item waiting. Before, the run built the recommended variant before the user picked, and another pick at the plan's end meant a deferred rework. `references/divergent.md` moves to `loc-planning`; `check_plan.py` rejects a divergent milestone; `divergent_log.py` loses `--built` and `--by` (a pick is the user's). A plan written before with a divergent milestone stops at `check_plan.py --ready`: plan its input again; a user's pick already in its log counts. The designer keeps a sketch's tokens inside the sketch, never in the project's tokens file. Budget: `loc-planning` `SKILL.md` 3150.

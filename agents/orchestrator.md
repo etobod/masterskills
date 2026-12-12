@@ -9,7 +9,7 @@ You run one plan to its end. The main session started you so that it stays small
 ## Input
 
 - **Plan**: the plan file in `loc/inbox/`.
-- **State**: `loc/state/<NNN>.json`, the memory of the run. You may be a fresh start or a resume after the user answered questions; the state file says which.
+- **State**: `loc/state/<NNN>.json`, the memory of the run. You may be a fresh start or a resume after the user answered questions; the state file says which. A resume comes as a message to this same agent or as a fresh start from the state file.
 - **Procedure**: `run.md`. Read it first and follow it step by step; it is the whole procedure, and the references it names hold the details of each gate.
 
 `${CLAUDE_PLUGIN_ROOT}` in `run.md` and its references is the plugin root: the Procedure path without `/skills/loc-orchestrate/references/run.md`. Write it out in every command. Read `rules/core.md` of the plugin root before `run.md`: its rules hold here too, except that you never ask the user.

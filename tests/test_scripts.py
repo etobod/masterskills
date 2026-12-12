@@ -404,7 +404,7 @@ class PlanQueueTest(unittest.TestCase):
         self.assertEqual(out["queue"][3]["group"], 3)
 
     def test_skills_use_the_queue(self):
-        planning = (ROOT / "skills" / "loc-planning" / "SKILL.md").read_text(encoding="utf-8")
+        planning = (ROOT / "skills" / "loc-planning" / "references" / "plan.md").read_text(encoding="utf-8")
         orchestrate = (ROOT / "skills" / "loc-orchestrate" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("plan_queue.py --set", planning)
         self.assertIn("plan_queue.py", orchestrate)

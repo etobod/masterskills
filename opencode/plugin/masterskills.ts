@@ -40,6 +40,8 @@ function claudeCall(tool: string, args: any): { name: string; input: any }[] {
       return [{ name: "Glob", input: { pattern: args.pattern, path: args.path } }]
     case "grep":
       return [{ name: "Grep", input: { pattern: args.pattern, path: args.path } }]
+    case "task": // the plugin's agents carry Claude Code's prefix, so the agent gate knows them
+      return [{ name: "Agent", input: { subagent_type: `masterskills:${args.subagent_type}`, prompt: args.prompt } }]
     case "patch":
     case "apply_patch": {
       const text = String(args.patchText ?? args.patch ?? "")

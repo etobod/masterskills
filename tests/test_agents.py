@@ -54,7 +54,7 @@ class DecisionSkillsTest(unittest.TestCase):
         self.assertIn("`architect`", read("skills/loc-orchestrate/references/stuck.md"))
 
     def test_planning_cites_and_records_decisions(self):
-        skill = read("skills/loc-planning/SKILL.md")
+        skill = read("skills/loc-planning/references/plan.md")
         self.assertIn("D-01", skill)
         self.assertRegex(skill, r"rubber-duck.*D-")
         prd = read("skills/loc-planning/references/prd.md")
@@ -174,7 +174,7 @@ class ArchitectFirstTest(unittest.TestCase):
         self.assertGreaterEqual(found, 4)
 
     def test_skills_call_the_architect_before_a_question(self):
-        planning = read("skills/loc-planning/SKILL.md").split("## 4.")[1].split("## 5.")[0]
+        planning = read("skills/loc-planning/references/plan.md").split("## 4.")[1].split("## 5.")[0]
         self.assertIn("Decide", planning)
         orchestrate = read("skills/loc-orchestrate/references/run.md")
         rule4 = orchestrate.split("**Rule 4**")[1].splitlines()[0]
@@ -211,7 +211,7 @@ class StuckInPlanTest(unittest.TestCase):
 
 class PlanGateTriageTest(unittest.TestCase):
     def test_failed_plan_gate_goes_to_triage(self):
-        planning = read("skills/loc-planning/SKILL.md").split("## 6.")[1].split("## 7.")[0]
+        planning = read("skills/loc-planning/references/plan.md").split("## 6.")[1].split("## 7.")[0]
         for marker in ("`architect`", "Triage", "## Plan gate"):
             self.assertIn(marker, planning)
         gate = read("skills/loc-orchestrate/references/stuck.md").split("## Plan gate")[1].split("\n## ")[0]
@@ -251,7 +251,7 @@ class PmTest(unittest.TestCase):
         self.assertIn("edit: deny", head)
 
     def test_skills_call_the_pm(self):
-        planning = read("skills/loc-planning/SKILL.md")
+        planning = read("skills/loc-planning/references/plan.md")
         self.assertIn("`pm`", planning)
         self.assertIn("--set", planning)
         init = read("skills/loc-init/SKILL.md")

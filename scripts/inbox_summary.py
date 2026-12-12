@@ -24,6 +24,7 @@ from pathlib import Path
 NAME = re.compile(r"^(\d{3,})-(?:(U)-)?([a-z]+)[-.]")
 HTML_TITLE = re.compile(r"<title>\s*\d+\s*[—-]+\s*(.*?)\s*</title>", re.S)
 TITLE = re.compile(r"^#\s+\d+\s*[—-]+\s*(.+?)\s*$")
+SOURCE = re.compile(r"(?m)^\*\*Source:\*\*[ \t]*(.*)$")
 PLACEHOLDER = re.compile(r"^<(?!!--)[^\n]*>$", re.M)  # a template comment is no placeholder
 TEMPLATES = Path(__file__).resolve().parent.parent / "templates" / "loc" / "inbox"
 
@@ -53,6 +54,26 @@ def read_title(path: Path) -> str:
     except (OSError, UnicodeDecodeError):
         pass
     return ""
+
+
+def open_prd_questions(project: Path) -> list:
+    """Open `question` files (never `loc/inbox/done/`) whose title starts `PRD:`.
+
+    Each is `{"path": <relative path>, "source": <its **Source:** value, "" when none>}`: while one is open,
+    plans would be made and judged against stale guidelines.
+    """
+    found = []
+    for path in sorted((project / "loc" / "inbox").glob("*.md")):
+        match = NAME.match(path.name)
+        if not match or match.group(3) != "question" or not read_title(path).startswith("PRD:"):
+            continue
+        try:
+            source = SOURCE.search(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError):
+            source = None
+        found.append({"path": path.relative_to(project).as_posix(),
+                      "source": source.group(1).strip() if source else ""})
+    return found
 
 
 def finished(path: Path) -> bool:

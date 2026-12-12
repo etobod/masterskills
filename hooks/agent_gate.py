@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""PreToolUse hook: the planner and orchestrator agents start only after their skill's checks.
+
+Acts on an `Agent` (or `Task`) call whose `subagent_type` is `masterskills:planner` or
+`masterskills:orchestrator` (the OpenCode plugin adds the prefix to its `task` calls); every other tool and
+agent, a project's own `planner` included, passes untouched. Denies when:
+  - the frame is not ok (`scripts/frame.py`);
+  - `loc/` is in an older format than `scripts/migrate.py` `FORMAT`;
+  - an open `PRD:` question waits in `loc/inbox/`: for the orchestrator any; for the planner one whose
+    `**Source:**` names its input's inbox number, or, for a key that is no number (a PRD heading or plain
+    text), the key itself as a whole word;
+  - (planner) `loc/state/plan-<key>.md` lacks the line `PRD check: done <date>`. The key is the value of the
+    prompt's `Input:` line; a prompt without one counts as a missing record.
+
+The gate stops a model that skipped a step of `loc-planning` or `loc-orchestrate`, not the user.
+Reads the hook input JSON from stdin. Prints a deny decision as JSON, or nothing when the call is
+allowed. Always exits 0.
+"""
+
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+import frame  # noqa: E402
+from check_plan import source_numbers  # noqa: E402
+from inbox_summary import open_prd_questions  # noqa: E402
+from migrate import FORMAT, read_format  # noqa: E402
+
+GATED = ("masterskills:planner", "masterskills:orchestrator")
+INPUT = re.compile(r"(?m)^Input:[ \t]*([\w.-]+)[ \t]*$")
+RECORD = re.compile(r"(?m)^PRD check: done \d{4}-\d{2}-\d{2}")
+
+
+def deny(reason: str) -> None:
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": "masterskills: " + reason,
+    }}))
+
+
+KEY_TOKEN = re.compile(r"(?<![\w-])key [\w-]+")
+INBOX_FILE = re.compile(r"(?<![\w-])\d{3,}-[\w-]+\.md")
+
+
+def is_for(source: str, key: str) -> bool:
+    """Whether a question with this `**Source:**` is about the input `key`: an inbox number among its
+    inputs, or a slug key (`loc-planning` writes `key <key>` into the Source) as a whole word, never inside a
+    file name. A Source with neither an inbox file nor a `key` token may be about any input: it counts."""
+    numbers = source_numbers(f"**Source:** {source}")
+    if key.isdigit():
+        return key in numbers
+    if INBOX_FILE.search(source) is None and KEY_TOKEN.search(source) is None:
+        return True
+    return re.search(rf"(?<![\w-]){re.escape(key)}(?![\w-])", source) is not None
+
+
+def has_record(project: Path, key: str) -> bool:
+    try:
+        text = (project / "loc" / "state" / f"plan-{key}.md").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    return RECORD.search(text) is not None
+
+
+def check(project: Path, agent: str, prompt: str):
+    """The reason to deny this start, or None."""
+    gaps = frame.missing(project)
+    if gaps:
+        return (f"the project's frame is not ok ({', '.join(gaps)}); fill it first with the frame step of "
+                f"/masterskills:loc-init (skills/loc-init/references/frame.md), then start the {agent} again.")
+    version = read_format(project / "loc")
+    if version is not None and version < FORMAT:
+        return (f"loc/ is in format {version}; run /masterskills:loc-init to migrate it to format {FORMAT}, "
+                f"then start the {agent} again.")
+    match = INPUT.search(prompt or "")
+    key = match.group(1) if match else None
+    for question in open_prd_questions(project):
+        if agent == "orchestrator" or (key and is_for(question["source"], key)):
+            return (f"the PRD question {question['path']} is still open; ask it with AskUserQuestion, record "
+                    f"the answer (core rule 8), then start the {agent} again.")
+    if agent == "planner" and not (key and has_record(project, key)):
+        where = f"loc/state/plan-{key}.md" if key else "the note named by the prompt's Input: line"
+        return (f"no 'PRD check: done <date>' line in {where}; run the PRD check of loc-planning first "
+                "(skills/loc-planning/SKILL.md), write that line, then start the planner with an Input: line.")
+    return None
+
+
+def main() -> int:
+    try:
+        data = json.load(sys.stdin)
+    except (ValueError, OSError):
+        return 0
+    if data.get("tool_name") not in ("Agent", "Task"):
+        return 0
+    args = data.get("tool_input") or {}
+    if args.get("subagent_type") not in GATED:
+        return 0
+    agent = args["subagent_type"].removeprefix("masterskills:")
+    project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd())
+    reason = check(project, agent, str(args.get("prompt") or ""))
+    if reason:
+        deny(reason)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

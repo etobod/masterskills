@@ -10,11 +10,13 @@ The Claude Code plugin is the source; this script only translates it:
 - `agents/<name>.md`: `mode: subagent`, and `tools:` turned into `permission:`;
   `opencode/agents/` adds agents for what Claude Code has built in (`code-review`),
   and a `Skill(skill: "code-review", ...)` call becomes a call of that agent; an
-  agent with the `Agent` tool (the orchestrator) gets `task`, and an
-  `Agent(subagent_type: ...)` call becomes `task(subagent_type: ...)`;
+  agent with the `Agent` tool (the orchestrator and the planner) gets `task`, and an
+  `Agent(subagent_type: ...)` call becomes `task(subagent_type: ...)`; OpenCode
+  cannot resume an agent with `SendMessage`, so that resume becomes its fallback,
+  a fresh agent from the note or the state file;
 - `plugins/masterskills.ts`: runs the Python hooks from OpenCode's plugin hooks
-  (write and commit guards, core rules and inbox in the system prompt, the CI
-  check after a push);
+  (write and commit guards, the agent gate on `task`, core rules and inbox in the
+  system prompt, the CI check after a push);
 - `masterskills/`: scripts, hooks, rules and templates, with `VERSION` and
   `MANIFEST` (every file this build wrote, so the next one removes only those).
 
@@ -57,6 +59,8 @@ SCRIPT = re.compile(r'sh "\$\{CLAUDE_PLUGIN_ROOT\}/scripts/py\.sh" (\S+\.py)')
 CODE_REVIEW = re.compile(r'Skill\(skill: "code-review", args: ("[^"]*")\)')
 DATE = re.compile(r'\bdate "\+([%A-Za-z: -]+)"')
 PYTHONS = ("python3", "python", "py")
+# "resume the same <agent> with `SendMessage`: ... Only a `SendMessage` that fails (...) starts " up to the fallback.
+RESUME = re.compile(r"resume the same \S+ with `SendMessage`: [^\n]*?Only a `SendMessage` that fails \(the agent is gone\) starts ")
 
 
 @functools.lru_cache(maxsize=None)
@@ -99,6 +103,8 @@ def translate(text: str, out: Path) -> str:
     text = DATE.sub(lambda m: f'{find_python()} -c "import time; print(time.strftime(\'{m.group(1)}\'))"', text)
     # OpenCode starts an agent with its `task` tool.
     text = text.replace("Agent(subagent_type: ", "task(subagent_type: ")
+    # OpenCode has no `SendMessage`: the resume becomes its fallback, a fresh agent from the note or state file.
+    text = RESUME.sub("start ", text)
     # OpenCode's tool for a multiple-choice question is called `question`.
     text = text.replace("`AskUserQuestion`", "the `question` tool")
     return re.sub(r"\bmasterskills:(?=[a-z])", "", text)
@@ -131,7 +137,7 @@ TOOL_PERMISSIONS = {
     "Skill": ("skill",),
     "WebFetch": ("webfetch",),
     "WebSearch": ("websearch",),
-    # Only the orchestrator starts agents; every other agent has `task` denied, so workers stay one level.
+    # Only the orchestrator and the planner start agents; every other agent has `task` denied, so workers stay one level.
     "Agent": ("task",),
 }
 

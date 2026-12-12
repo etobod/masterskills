@@ -122,7 +122,7 @@ class SkillsUseTheSheetTest(unittest.TestCase):
             self.assertIn(part, step6)
         self.assertNotIn("--type deferred", step6)
         self.assertIn("checks.py --list", self.read("skills/loc-qa/SKILL.md"))
-        self.assertIn("checks sheet", self.read("skills/loc-planning/SKILL.md"))
+        self.assertIn("checks sheet", self.read("skills/loc-planning/references/plan.md"))
         self.assertIn("checks.py --rate", self.read("rules/core.md").split("8. ")[1].split("\n9. ")[0])
         director = self.read("skills/loc-director/SKILL.md")
         self.assertIn("checks.py --list", director.split("## 3. Stop rules")[1].split("## 4.")[0])
