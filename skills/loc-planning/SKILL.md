@@ -16,11 +16,11 @@ Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`
 
 `$ARGUMENTS` is one of:
 
-- **An inbox number or file**: `brainstorm`, `review`, `deferred`, `stuck`, or a `question` that already has an answer under `## Resolution`. The number is enough; find the file in `loc/inbox/`.
+- **An inbox number or file**: `brainstorm`, `review`, `deferred`, `stuck`, or a `question` that already has an answer under `## Resolution`. The number is enough; find the file in `loc/inbox/`, an answered question in `loc/inbox/done/`.
 - **A fragment of `loc/PRD.md`**, named by its heading.
 - **Plain text**: the task itself; `fix N`: the N-th `enough` line of the last report.
 
-An answered `PRD:` or `Pick:` question whose `**Source:**` is not a plan is planned from that input. No argument: if `loc/inbox/` has exactly one `brainstorm`, use it; otherwise ask what to plan. An open `question` is not an input.
+An answered `PRD:` or `Pick:` question whose `**Source:**` is not a plan is planned from that input. Its key is the `key <key>` its `**Source:**` names, else the number of that input, never the question's own. No argument: if `loc/inbox/` has exactly one `brainstorm`, use it; otherwise ask what to plan. An open `question` is not an input.
 
 The **key** names the run: the inbox number (`014`), else a short slug of the PRD heading or the text (`csv-export`). The note is `loc/state/plan-<key>.md`; when it exists, an earlier run left it: keep it.
 

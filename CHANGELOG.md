@@ -7,7 +7,8 @@ All notable changes to the `masterskills` plugin. Versions follow the `version` 
 - Planning runs in its own `planner` agent, like plan execution in the `orchestrator` (D-01, B-04): `loc-planning` keeps the frame and PRD check in the main session, records `PRD check: done <date>` in the note `loc/state/plan-<key>.md` and starts the planner, whose procedure is the new `references/plan.md`. The planner never asks the user (D-02, B-05): a divergent `Pick:` or a `PRD:` question raised after the gate is a file named in its report; the main session asks it with `AskUserQuestion` and resumes the same agent with `SendMessage`. Only a failed resume starts a fresh agent, from the note or the state file (B-07, B-08). `loc-orchestrate` resumes the same orchestrator the same way.
 - New hook `agent_gate.py` (D-03, B-06, B-09): the start of the `planner` or `orchestrator` is denied while the frame is missing, `loc/` is in an old format or a `PRD:` question for the work is open, and the planner's start until the PRD check is recorded, so no skill text can skip the checks.
 - OpenCode: the planner gets `task` like the orchestrator, the gate runs on `task`, and a `SendMessage` resume is built as its fallback, a fresh agent.
-- Budgets: `loc-planning` `SKILL.md` 900, its `plan.md` 3150.
+- A `Pick:` question for a `loc/PRD.md` heading or plain text names a command that works after the answer: `/masterskills:loc-planning` with the question's own number, its `**Source:**` carrying `key <key>` as `PRD:` questions do, and the resumed run takes that key, so it finds the same note and divergent log. Before, the command named an inbox number such an input does not have.
+- Budgets: `loc-planning` `SKILL.md` 930, its `plan.md` 3150.
 
 ## 2.32.13 — 2026-12-10
 

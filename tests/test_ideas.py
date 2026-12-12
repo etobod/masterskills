@@ -110,18 +110,25 @@ class DivergentFlowTest(unittest.TestCase):
         for step in ("1. **Default.**", "2. **Start.**", "3. **Variants.**", "4. **Critic.**", "5. **Pick.**"):
             self.assertIn(step, text)
         for phrase in ("seed.py visual|text|idea", "moves.py show --last 12", "`design-critic` agent in `divergent` mode",
-                       "loc/state/divergent/<input NNN>-<slug>.md", "loc/tmp/design/sketches/<input NNN>/",
+                       "loc/state/divergent/<key>-<slug>.md", "loc/tmp/design/sketches/<key>/",
+                       "loc/tmp/design/shots/<key>", 'moves.py add "<its move>" --plan <key>',
                        "Never ask yourself: the `Pick:` question below", "scripts/ui_check.py --detect` finds Playwright",
                        "otherwise the critic judges the sketch's code", "the recommended one first", "moves.py add",
                        "At most one is the **safe** variant", "reworked once"):
             self.assertIn(phrase, text)
+        # A heading or text input has no number: the files of a resumed run are named by the key (017 #1).
+        self.assertNotIn("<input NNN>-<slug>", text)
         for gone in ("--by interim", "--built", "deferred"):
             self.assertNotIn(gone, text)
         answer = text.split("## The user's answer", 1)[1]
         for phrase in ("**A variant**: the plan builds it", "`loc/PRD.md` `## Decisions`",
                        "**None of them** (`--name none`): new variants once",
-                       "title starting `Pick:`", "`After the answer: /masterskills:loc-planning <input NNN>`, which records the pick", "No plan is written."):
+                       "title starting `Pick:`",
+                       "`After the answer: /masterskills:loc-planning <input NNN> (a heading or text: this question's NNN)`, which records the pick",
+                       "No plan is written."):
             self.assertIn(phrase, answer)
+        # A heading or text input has no inbox number: the question names its own, and keeps the key (017 #1).
+        self.assertIn('--source "<input file; a PRD heading or the task text (one line, without double quotes, dollar signs, backticks or backslashes), then key <key>>"', answer)
 
     def test_the_director_waits_on_a_pick_question(self):
         self.assertIn("stopped on a `PRD:` or `Pick:` question wrote no plan", read("skills/loc-director/SKILL.md"))

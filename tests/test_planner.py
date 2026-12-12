@@ -106,6 +106,19 @@ class PlannerStarterTest(unittest.TestCase):
                       read("skills/loc-planning/references/plan.md"))
 
 
+    def test_a_resumed_question_keeps_its_key(self):
+        # A run from an answered question must find the note and divergent log of the first run (017 #1).
+        skill = self.skill()
+        planned = "An answered `PRD:` or `Pick:` question whose `**Source:**` is not a plan is planned from that input."
+        self.assertIn(planned, skill)
+        after = skill.split(planned, 1)[1]
+        self.assertTrue(after.startswith(" Its key is the `key <key>` its `**Source:**` names, else the number of that input, never the question's own."))
+        # An ordinary answered question keeps its own number as the key: only the resumed PRD:/Pick: case loses it (final review).
+        self.assertIn("The **key** names the run: the inbox number (`014`), else a short slug of the PRD heading or the text (`csv-export`).", skill)
+        # The resume command names an answered question, which core rule 8 moved to loc/inbox/done/ (M1 review).
+        self.assertIn("find the file in `loc/inbox/`, an answered question in `loc/inbox/done/`.", skill)
+
+
 class PlannerProcedureTest(unittest.TestCase):
     def test_procedure_sections(self):
         plan = read("skills/loc-planning/references/plan.md")
