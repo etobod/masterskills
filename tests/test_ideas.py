@@ -232,7 +232,7 @@ class LeanReviewTest(unittest.TestCase):
 
     def test_a_bare_review_asks_what_to_cover(self):
         review = self.read("skills/loc-review/SKILL.md")
-        for part in ("**Standalone with no range, paths or requirements**", "`AskUserQuestion`",
+        for part in ("**No range, paths or requirements**", "`AskUserQuestion`",
                      "`Recent changes` (recommended)", "`Whole product`: `--from empty --exclude <test paths>`",
                      "`Whole test suite`: `--from empty --paths <test paths>`", "can it fail on wrong code",
                      "first says how many files `files` holds", "`**/tests/`",
@@ -244,10 +244,10 @@ class LeanReviewTest(unittest.TestCase):
     def test_tests_are_reviewed_as_tests(self):
         # A review of a real project found tests comparing with literals copied from the source and
         # tests the test plan never ran: neither reviewer asked about the quality of a test.
-        ask = ("in a test file, at any level, a test that cannot fail on wrong code: it compares with values copied "
+        ask = ("a test that cannot fail on wrong code: it compares with values copied "
                "from the source instead of taken from it, matches part of a value where the whole is meant, compares "
                "numbers as text, or re-implements a helper the code exports")
-        self.assertIn(ask, self.read("skills/loc-orchestrate/references/gates.md"))
+        self.assertIn(ask, self.read("skills/loc-orchestrate/references/qa.md"))
         self.assertIn(ask, self.read("skills/loc-review/SKILL.md"))
         duck = self.read("agents/rubber-duck.md")
         for part in ("- **Tests.**", "it fails on wrong code", "not a copy of it",
@@ -257,41 +257,29 @@ class LeanReviewTest(unittest.TestCase):
         self.assertIn("a test that cannot fail on the wrong result it guards", self.read("skills/loc-orchestrate/references/gates.md"))
         judge = self.read("agents/judge.md")
         self.assertIn("or cannot fail on wrong code (copied values, a partial match", judge)
-        self.assertIn("a failing proof or test, a test that cannot fail,", judge)
-        for path in ("skills/loc-orchestrate/references/tests.md", "skills/loc-qa/SKILL.md"):
+        for path in ("skills/loc-orchestrate/references/qa.md", "skills/loc-qa/SKILL.md"):
             self.assertIn("never copied from the code", self.read(path))
-        self.assertIn("never a part of a value where the whole is stated", self.read("agents/test-author.md"))
         self.assertIn("Report it at every level, as `high`.", self.read("opencode/agents/code-review.md"))
 
-    def test_a_milestone_gets_a_quick_review_and_the_end_a_full_one(self):
-        # Brainstorm 011: quick review per milestone (B-01, B-02), the end as before 2.30.0 (B-03).
-        review = self.read("skills/loc-review/SKILL.md").split("## 2. Review, in parallel", 1)[1].split("\n## ", 1)[0]
-        self.assertIn("Orchestrated, the whole plan's diff: the milestone gates fixed only Blocking findings and kept the Non-blocking ones in `pending`.", review)
+    def test_no_review_per_milestone_one_at_the_end(self):
+        # Brainstorm 022: the quick milestone review (011 B-01) and the final review gave way to one QA step (B-02).
         steps = self.read("skills/loc-orchestrate/references/run.md").split("## 2. Each milestone", 1)[1].split("\n## ", 1)[0]
-        for part in ("**Quick code-review gate** (`M<n>/code-review`", "code-review `low`",
-                     "only Blocking findings fixed, the judge only when there is one, no rubber-duck", "`pending`"):
-            self.assertIn(part, steps)
-        self.assertNotIn("reviewed once, at the end", steps)
-        run = self.read("skills/loc-orchestrate/references/run.md")
-        self.assertNotIn("review the whole plan once", run)
-        self.assertIn('a state file without it (a run before 2.32) skips it', run)
-        self.assertNotIn("one review of the whole plan", self.read("skills/loc-orchestrate/SKILL.md"))
-        self.assertNotIn("reviewed with the plan, in the final review", self.read("skills/loc-orchestrate/references/search.md"))
-        gates = self.read("skills/loc-orchestrate/references/gates.md")
-        milestone = gates.split("## The milestone gate", 1)[1].split("\n## ", 1)[0]
-        for part in ('args: "<changed files> low', "**never `ultra`**", "no rubber-duck", "Only a round with Blocking findings not `rejected` calls the `judge`",
-                     '"is it really blocking?"', "a Blocking one the judge called `enough`",
-                     '`"pending"`', "the final review's judge gets it",
-                     "gate `M<n> code-review`", "**stuck**", "No changed files: record", "<category>: <finding>",
-                     "A `challenges D-NN` follows", "leaves nothing the judge marked `fix`"):
-            self.assertIn(part, milestone)
+        self.assertIn("No review here: the QA step reviews the whole plan once.", steps)
+        self.assertNotIn("code-review", steps)
+        self.assertNotIn("## The milestone gate", self.read("skills/loc-orchestrate/references/gates.md"))
+        review = self.read("skills/loc-review/SKILL.md")
+        self.assertNotIn("Orchestrated", review)
+        self.assertIn("A plan run reviews itself in its QA step", review)
+        qa = self.read("skills/loc-orchestrate/references/qa.md")
+        for part in ("`rubber-duck`", "code-review", "`design-critic`", "`judge`", "**never `ultra`**"):
+            self.assertIn(part, qa)
 
     def test_the_final_judge_weighs_blocking_and_non_blocking(self):
         gates = self.read("skills/loc-orchestrate/references/gates.md")
         for part in ("a wrong result", "data lost or distorted", "a crash or a hang", "a failing proof or test",
                      "a broken `## Invariants` entry", "Nothing else is blocking.",
                      "the `judge` gets the Blocking and Non-blocking findings not `rejected`",
-                     "in round 1 also every milestone gate's `pending` finding", "## Rounds 2 and 3",
+                     "## Rounds 2 and 3",
                      "**A challenged decision.**"):
             self.assertIn(part, gates)
         final = gates.split("## The judge", 1)[1]
@@ -300,13 +288,8 @@ class LeanReviewTest(unittest.TestCase):
         for gone in ("Repeated non-blocking",
                      "Non-blocking findings never go to the judge"):
             self.assertNotIn(gone, gates)
-        review = self.read("skills/loc-review/SKILL.md").split("## 4. Orchestrated mode", 1)[1].split("\n## ", 1)[0]
-        for part in ("give the Blocking and Non-blocking findings to the `judge` agent",
-                     "with the milestone gates' `pending` findings", "Rounds 2 and 3 review only the fixes' diff"):
-            self.assertIn(part, review)
-        self.assertIn("A milestone's quick review gives you only Blocking findings", self.read("agents/judge.md"))
-        self.assertIn("This replaces steps 2 and 3 below", self.read("agents/judge.md"))
-        self.assertIn("the fix, the proof and step 5 again", self.read("skills/loc-orchestrate/references/run.md"))
+        self.assertIn("`judge`", self.read("skills/loc-orchestrate/references/qa.md"))
+        self.assertNotIn("quick review", self.read("agents/judge.md"))
         agent = self.read("opencode/agents/code-review.md")  # low is the quickest level, as in Claude Code
         self.assertIn("- `low`: report only findings you are sure of", agent)
 

@@ -62,7 +62,7 @@ Then a note per reference, `loc/tmp/design/references/ref-<k>.md`: its address, 
 
 ## End of the plan
 
-1. **Full review**: the final review (`loc-review`) runs the `design-critic` agent in `full` mode, with the last screenshots of every changed screen, the references and the light notes. Its findings to fix go to the `designer`; after each round the checks and screenshots run again, within the final review's 3 rounds.
+1. **Full review**: the QA step (`references/qa.md`) runs the `design-critic` agent in `full` mode, with the last screenshots of every changed screen, the references and the light notes. Its findings to fix go to the `designer`; after each round the checks and screenshots run again, within the QA step's 3 rounds.
 2. **Checks sheet**: one point per changed screen, with its screenshots and a reference beside them:
 
    ```sh

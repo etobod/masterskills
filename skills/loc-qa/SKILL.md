@@ -1,6 +1,6 @@
 ---
 name: loc-qa
-description: Use when the user asks for a QA verdict on a plan or a change ("loc-qa", "loc-qa 018", "is plan 018 tested enough?"), and when loc-orchestrate has finished a plan's milestones. Runs the full test suite once, compares the tests with the plan's baseline copy, writes missing tests for the plan's criteria, runs the project's matching qa-* skills and ends with APPROVED or NOT APPROVED. Changes tests only.
+description: Use when the user asks for a QA verdict on a plan or a change ("loc-qa", "loc-qa 018", "is plan 018 tested enough?"), and in the QA step at a plan's end (loc-orchestrate). Writes the tests of the plan's acceptance criteria, runs the full test suite once, compares the tests with the plan's baseline copy, runs the project's matching qa-* skills and ends with APPROVED or NOT APPROVED. Changes tests and loc/TEST-PLAN.md only.
 argument-hint: "[plan <NNN> | <NNN>] [model]"
 context: fork
 agent: masterskills:qa
@@ -8,7 +8,7 @@ agent: masterskills:qa
 
 # loc-qa
 
-A quality verdict for a plan: are its criteria really tested, did any test get weaker, does the whole suite pass? **Change test files only**: never production code, never `loc/TEST-PLAN.md`.
+A quality verdict for a plan: does a test prove each acceptance criterion, did any test get weaker, does the whole suite pass? In a plan run this is steps 2–3 of the QA step (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/qa.md`); the orchestrator reviews, judges and fixes the code. **Change test files and `loc/TEST-PLAN.md` only**: never production code.
 
 Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`, so the plugin's permissions cover it.
 
@@ -29,6 +29,8 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/review_diff.py --from <start or
 Without a plan, `--out loc/state/qa.diff`.
 
 Read `loc/TEST-PLAN.md` and the project's `CLAUDE.md` (`Commands`). No TEST-PLAN: the test command from `Commands` is the only layer, a gate.
+
+**No test suite yet** (no test command in `Commands`, no `loc/TEST-PLAN.md`): set it up first, in the plan's first QA step: the framework (the language's built-in runner when nothing is obvious: `node --test`, `python -m unittest`), the test directory, the test command and a `Fast tests:` line added to `CLAUDE.md` `Commands` (the one edit outside tests you make), and `loc/TEST-PLAN.md` copied from `${CLAUDE_PLUGIN_ROOT}/templates/loc/TEST-PLAN.md` with sections (a) and (e) filled in.
 
 ## 2. Full suite, once
 
@@ -57,15 +59,15 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/test_baseline.py --plan <NNN> -
 
 For each `changed` or `removed` file, compare it with `loc/state/<NNN>/baseline/files/<path>`. A removed or loosened assertion, a new skip or expected-failure marker, or a deleted test is **FAIL** unless a deviation in the state file or the plan's `## Resolution` gives the reason. Added tests are fine. No copy: **INFO** "no baseline".
 
-## 4. Criteria have tests
+## 4. Acceptance criteria have tests
 
-For every criterion ``- K<n>: … → `<test>` `` in the plan:
+For every line `- AC-NN: …` of the plan's `## Acceptance criteria`, `(added in run)` ones included:
 
-1. The named test exists and passed in step 2 → **PASS**.
-2. It is missing → write it, following TEST-PLAN (e), with expected values from the criterion or the project's data, never copied from the code, and whole values matched; run it. At most 3 rounds for all missing tests together. It passes → **PASS** ("written by loc-qa"). It fails on its assertion → **FAIL**: the code does not meet the criterion; do not touch the code. Still broken after round 3 → **FAIL**.
-3. `→ manual` → **INFO** with the performer. For `user (deferrable)` the milestone's `**Manual check:**` must be a point of the checks sheet (`checks.py --list`, or rated in `loc/inbox/done/`); if none is, add it (`loc-orchestrate` step 6) and list it.
+1. A test that proves it exists (a test you wrote in an earlier round, or one of the project's) and passed in step 2 → **PASS** with its name.
+2. None → write it, following TEST-PLAN (e), with expected values from the criterion and `loc/PRD.md`, never copied from the code, and whole values matched; extend the test file of the code it covers before adding a new one; run it. At most 3 rounds for all new tests together. It passes → **PASS** ("written by loc-qa"). It fails on its assertion → **FAIL**: the code does not meet the criterion; do not touch the code. Still broken after round 3 → **FAIL**.
+3. A criterion no test can check (a look, a feel, a real device) → **INFO** "by review" or, with a user performer, the milestone's `**Manual check:**`, which must be a point of the checks sheet (`checks.py --list`, or rated in `loc/inbox/done/`); if none is, add it (`loc-orchestrate` step 5) and list it.
 
-A milestone that changed code without `**Criteria:**` → **INFO**. A gap in TEST-PLAN itself (section (b) says what to extend and nothing was) → a `deferred` file, never an edit:
+When the plan adds something new to the product, extend section (b) of `loc/TEST-PLAN.md` to match. A gap in a test layer you cannot fill in this plan → a `deferred` file:
 
 ```sh
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type deferred --slug "<few words>" --title "<title>" --source "loc-qa <NNN>" --what "<the work, with the milestone>" --why "<reason>" --when "<when to return>" --by loc-qa
@@ -109,7 +111,7 @@ Write the QA file in English:
 | Check | Status | Proof or reason |
 |---|---|---|
 | layer unit: `python -m pytest -q` | PASS | `42 passed` |
-| K2 → `tests/test_export.py::test_empty` | FAIL | `AssertionError: …` |
+| AC-02 → `tests/test_export.py::test_empty` | FAIL | `AssertionError: …` |
 | qa-docs | INFO | available, not run |
 ```
 

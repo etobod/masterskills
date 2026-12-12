@@ -1,6 +1,6 @@
 ---
 name: loc-orchestrate
-description: Use when the user asks to execute a plan from loc/inbox/ (e.g. "loc-orchestrate 018", "execute plan 018"), or to resume one that has a state file in loc/state/. Checks the plan, starts the orchestrator agent that builds it milestone by milestone with a proof and a quick code review per milestone and a final review of the whole plan, and asks the user its questions in one round.
+description: Use when the user asks to execute a plan from loc/inbox/ (e.g. "loc-orchestrate 018", "execute plan 018"), or to resume one that has a state file in loc/state/. Checks the plan, starts the orchestrator agent that builds it milestone by milestone with a proof per milestone and one QA step at the end, and asks the user its questions in one round.
 argument-hint: "<plan number or file>"
 ---
 
@@ -17,7 +17,7 @@ Before anything else, the frame: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scrip
 1. `$ARGUMENTS` is a plan number or file in `loc/inbox/`. No argument: if `loc/state/` holds a file whose `phase` is not `done`, resume it; otherwise the first plan in `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/plan_queue.py` not `blocked`; no open plan: say so.
 2. If `loc/state/<NNN>.json` exists, this is a **resume**: validate it (`sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/check_state.py loc/state/<NNN>.json`, exit `0` or fix it). `phase` `done`: the plan is finished, say so and stop. Otherwise, with `questions` left go to §3, else to step 3, then §2.
 3. Run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/check_plan.py --ready <plan>`. If it exits non-zero, the plan's status says the gate failed, or `loc/inbox/` has an open `PRD:` `question`, **stop**: say why, point to `/masterskills:loc-planning`; no architect, no edits to the plan.
-4. Create the state file with `"mode": "agent"` and `"review": "milestone"` (`references/state.md`, Start value).
+4. Create the state file with `"mode": "agent"` (`references/state.md`, Start value).
 5. Copy the tests: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/test_baseline.py --plan <NNN>`.
 
 ## 2. Run the agent
@@ -48,4 +48,4 @@ In a `loc-director` course the director goes on after the answers: never ask to 
 
 ## 4. Report
 
-The agent's report, in the user's language and briefly: the commit, milestones with proof results, gates that went stuck, deviations, new inbox files, the checks sheet with its open points, QA verdict, final review result, the cost line. Then **"Judge: enough"**: its numbered `enough` lines, grouped by PRD point; "fix 2" goes to `loc-planning`. Questions the agent left at the end (`questions` not empty) are asked first, in one round, and recorded as in §3 without the resume, then `questions` set to `[]`; the plan is done, so never back to §2.
+The agent's report, in the user's language and briefly: the commit, milestones with proof results, gates that went stuck, deviations, new inbox files, the checks sheet with its open points, the QA verdict with each acceptance criterion met or not, every criterion `added in run`, the cost line. Then **"Judge: enough"**: its numbered `enough` lines, grouped by PRD point; "fix 2" goes to `loc-planning`. The user rejecting an `added in run` criterion: a `deferred` file (`next_number.py --type deferred … --by loc-orchestrate`) with that criterion and their reason. Questions the agent left at the end (`questions` not empty) are asked first, in one round, and recorded as in §3 without the resume, then `questions` set to `[]`; the plan is done, so never back to §2.

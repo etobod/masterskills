@@ -33,6 +33,7 @@ Every reply in which something new was said updates the file **before** you answ
 - **`## Topic`**: what the conversation is about, one paragraph. Keep it current.
 - **`## Notes`**: what the user said and what you found (facts from the code with `file:line`). Append; no length limit. Record substance, not a transcript.
 - **`## Decisions`**: each decision the user made, numbered `B-01`, `B-02`… in order, one line each with the reason. Numbers are never reused. A decision the user changes is struck through (`~~B-02 …~~ → replaced by B-04`) and the new one gets the next number, so plans can refer to them safely.
+- **`## Acceptance criteria`**: for each decision that changes something, `- AC-NN (B-NN): <a check that can be seen as met or not>` (`AC-03 (B-02): an empty list gives the message "nothing to export", no error`), numbered in order, never reused; a struck decision strikes its criteria. The user accepts them with the decisions; the plan copies them and QA tests them at its end.
 - **`## Open`**: what is still undecided, each with your recommendation when you have one. Remove an item when it becomes a decision.
 
 Record only what the user decided as a decision. Your suggestion stays in `## Open` until they agree.

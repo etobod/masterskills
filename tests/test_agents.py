@@ -76,7 +76,9 @@ class DecisionSkillsTest(unittest.TestCase):
         for part in ("printed by a command", "20 tries", "Never for a finding without such a number",
                      "never for a plan gate"):
             self.assertIn(part, search)
-        self.assertIn("After round 6, or when told QA has run: only **plan**, **search**, **let go** or **ask**.", architect)
+        self.assertIn("After round 6, or for `## Stuck gates` when told QA has run: only **plan**, **search**, **let go** or **ask**.", architect)
+        # A stuck QA step may still get one retry (022 B-33).
+        self.assertIn("`## qa` section (the QA step at a plan's end) may get **retry** once", architect)
         self.assertIn("got stuck again: only **ask**; never a second **plan**", architect)
         stuck = read("skills/loc-orchestrate/references/stuck.md")
         self.assertIn("## Triage", stuck)
@@ -90,7 +92,7 @@ class DecisionSkillsTest(unittest.TestCase):
         self.assertIn("--type deferred", stuck)
         self.assertIn("--type question", stuck)
         self.assertIn("`triage`", read("skills/loc-orchestrate/references/run.md"))
-        self.assertIn("`retry`", read("skills/loc-review/SKILL.md"))
+        self.assertIn("`retry`", read("skills/loc-orchestrate/references/qa.md"))
 
     def test_every_inbox_file_names_its_author(self):
         found = 0
@@ -106,7 +108,7 @@ class DecisionSkillsTest(unittest.TestCase):
 
     def test_stuck_records_the_verdict_on_top(self):
         stuck = read("skills/loc-orchestrate/references/stuck.md")
-        self.assertIn('--source "<gate, e.g. final-review> of <plan path>"', stuck)
+        self.assertIn('--source "<gate, e.g. qa> of <plan path>"', stuck)
         for marker in ("**Stuck gates:**", "**Architect (Triage):**", "**Next:**"):
             self.assertIn(marker, stuck)
 
@@ -190,13 +192,13 @@ class ArchitectFirstTest(unittest.TestCase):
 class StuckInPlanTest(unittest.TestCase):
     def test_milestone_and_qa_record_in_the_plan(self):
         stuck = read("skills/loc-orchestrate/references/stuck.md")
-        milestone = stuck.split("## Stuck milestone or QA gate")[1].split("\n## ")[0]
+        milestone = stuck.split("## Stuck milestone gate")[1].split("\n## ")[0]
         for marker in ("## Stuck gates", "**Remains:**", "**Continued with:**", '`"plan"`'):
             self.assertIn(marker, milestone)
         self.assertNotIn("next_number.py", milestone)
         self.assertNotIn("Challenge", milestone)
         triage = stuck.split("## Triage")[1]
-        self.assertIn("even though the final review passed", triage)
+        self.assertIn("even though QA passed", triage)
         orchestrate = read("skills/loc-orchestrate/references/run.md")
         self.assertIn("## Stuck gates", orchestrate)
         self.assertNotIn("single `stuck` file", orchestrate)
@@ -219,7 +221,7 @@ class PlanGateTriageTest(unittest.TestCase):
             self.assertIn(verdict, gate)
 
     def test_review_file_waits_for_the_director(self):
-        standalone = read("skills/loc-review/SKILL.md").split("## 5.")[1].split("## 6.")[0]
+        standalone = read("skills/loc-review/SKILL.md").split("## 4.")[1].split("## 5.")[0]
         self.assertNotIn("the user decides", standalone)
         for marker in ("`judge`", "no `U`", "escalat"):
             self.assertIn(marker, standalone)
@@ -263,7 +265,7 @@ class EmptyReviewTest(unittest.TestCase):
     def test_an_empty_diff_passes_the_gate_without_rounds(self):
         skill = read("skills/loc-review/SKILL.md")
         self.assertIn("only `loc/` changed", skill)
-        self.assertIn("`rounds: 0, passed: true`", skill)
+        self.assertIn("`rounds: 0, passed: true`", read("skills/loc-orchestrate/references/qa.md"))
 
 
 if __name__ == "__main__":

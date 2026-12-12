@@ -33,11 +33,21 @@ Step 4 -> 5 (one manual checks sheet):
     `## What was deferred` as what to look at, the plan from `**Source:**`;
   - the file moves to `loc/inbox/done/` with `## Resolution` naming the sheet and point.
 
+Step 5 -> 6 (lighter plan runs: acceptance criteria, one QA step at the end):
+  - every open plan (`loc/inbox/NNN-plan-*.md` not done or closed) gets
+    `**Status:** needs rework (format 6)`: its milestone criteria and per-milestone
+    tests belong to the old flow; `loc-planning <NNN>` reworks it, and
+    `check_plan.py --ready` refuses it until then;
+  - a run in progress (`loc/state/NNN.json` whose `phase` is not `done`) is stopped:
+    the file is renamed `NNN.format5.json`, kept for reference, so no run resumes
+    with gates format 6 no longer has.
+
 `regroup` is true while an open plan, not running, has no group: the model asks
 the `pm` agent to order the queue.
 
 Prints JSON: {"project", "from", "to", "renamed": [[old, new], ...], "changed": [...], "translate": [...],
-"harvest": bool, "deferred": [[old, new], ...], "checks": [[file, point], ...], "regroup": bool}
+"harvest": bool, "deferred": [[old, new], ...], "checks": [[file, point], ...], "rework": [...],
+"stopped": [[old, new], ...], "regroup": bool}
 `from` is null when the project has no `loc/`.
 """
 
@@ -49,7 +59,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-FORMAT = 5
+FORMAT = 6
 
 TYPES = {"pytanie": "question", "odlozone": "deferred", "przeglad": "review", "utknelo": "stuck"}
 OLD_NAME = re.compile(r"^(\d{3,})-(" + "|".join(TYPES) + r")-(.+)$")
@@ -356,14 +366,51 @@ def step_4_to_5(project: Path, report: dict) -> None:
         report["checks"].append([path.name, result["point"]])
 
 
-STEPS = {1: step_1_to_2, 2: step_2_to_3, 3: step_3_to_4, 4: step_4_to_5}
+REWORK = "needs rework (format 6)"
+OPEN_PLAN = re.compile(r"^\d{3,}-plan-.*\.md$")
+FINISHED = re.compile(r"^(done|closed)\b", re.I)
+
+
+def step_5_to_6(project: Path, report: dict) -> None:
+    inbox = project / "loc" / "inbox"
+    for path in sorted(inbox.glob("*.md")) if inbox.is_dir() else []:
+        if not OPEN_PLAN.match(path.name):
+            continue
+        text = path.read_bytes().decode("utf-8", errors="surrogateescape")
+        status = re.search(r"(?m)^\*\*Status:\*\*[ \t]*([^\r\n]*)", text)
+        if status and (FINISHED.match(status.group(1)) or status.group(1).startswith("needs rework")):
+            continue
+        if status:
+            text = text[:status.start()] + f"**Status:** {REWORK}" + text[status.end():]
+        else:
+            nl = "\r\n" if "\r\n" in text else "\n"
+            head, _, rest = text.partition(nl)
+            text = head + nl + nl + f"**Status:** {REWORK}" + nl + rest
+        path.write_bytes(text.encode("utf-8", errors="surrogateescape"))
+        report["rework"].append(path.name)
+    state = project / "loc" / "state"
+    for path in sorted(state.glob("*.json")) if state.is_dir() else []:
+        if not re.fullmatch(r"\d{3,}\.json", path.name):
+            continue
+        try:
+            phase = json.loads(path.read_text(encoding="utf-8")).get("phase")
+        except (OSError, ValueError, AttributeError):
+            phase = None
+        if phase != "done":
+            new = path.with_name(path.stem + ".format5.json")
+            path.rename(new)
+            report["stopped"].append([path.name, new.name])
+
+
+STEPS = {1: step_1_to_2, 2: step_2_to_3, 3: step_3_to_4, 4: step_4_to_5, 5: step_5_to_6}
 
 
 def migrate(project: Path) -> dict:
     loc = project / "loc"
     start = read_format(loc)
     report = {"project": project.as_posix(), "from": start, "to": start, "renamed": [], "changed": [],
-              "translate": [], "harvest": False, "deferred": [], "checks": [], "regroup": False}
+              "translate": [], "harvest": False, "deferred": [], "checks": [], "rework": [], "stopped": [],
+              "regroup": False}
     if start is None:
         return report
     version = start

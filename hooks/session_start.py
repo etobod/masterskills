@@ -116,9 +116,12 @@ def frame_section(project: Path) -> str:
     if not (project / "loc" / "inbox").is_dir():
         return ""
     gaps = frame.missing(project)
+    plans = frame.rework(project)
+    rework = ("## Plans to rework\n" + ", ".join(plans) + ": written for an older loc/ format; no run takes them. "
+              "Rework each with `/masterskills:loc-planning <NNN>` before running it.\n\n") if plans else ""
     if not gaps:
-        return ""
-    return ("## Project frame missing\n" + ", ".join(f"`{gap}`" for gap in gaps) + ". The frame first, before "
+        return rework
+    return rework + ("## Project frame missing\n" + ", ".join(f"`{gap}`" for gap in gaps) + ". The frame first, before "
             "any plan or other work: one repair question to the user, as `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/"
             "references/frame.md` says.\n\n")
 

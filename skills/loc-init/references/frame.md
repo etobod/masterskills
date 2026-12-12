@@ -6,7 +6,7 @@ No goal, no work. Every plan and review is weighed against the **frame**: `loc/P
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py
 ```
 
-`ok: true`: go on, read no further. Otherwise `missing` lists what is wrong. Do this in the main session, before anything else the skill does (no input read, no note, no state file, no course table, no agent): an agent cannot ask the user, and work on a broken frame is worthless.
+`ok: true` without `rework`: go on, read no further. Otherwise `missing` lists what is wrong, and `rework` the open plans written for an older format (`**Status:** needs rework (format 6)`), which no run takes until `loc-planning` reworks them. Do this in the main session, before anything else the skill does (no input read, no note, no state file, no course table, no agent): an agent cannot ask the user, and work on a broken frame is worthless.
 
 ## 1. Draft
 
@@ -31,10 +31,12 @@ Never invent a fact the sources do not give. An `Invariants` or `Limits` section
 Show the repair as numbered steps, each exactly what will change, with the drafted text in full:
 
 ```
-1. Migrate loc/ from format 1 to 5 (loc-init: renames files, translates headings).
+1. Migrate loc/ from format 5 to 6 (loc-init: marks open plans for rework, stops old runs).
 2. loc/PRD.md ## Goal: "<draft>"
 3. CLAUDE.md ## Invariants (new section): "<draft>"
 ```
+
+Then the plans to rework, by number, each with its command (`012: /masterskills:loc-planning 012`); after a migration, those its report lists under `rework`. `ok: true` with only `rework`: show them in one line and go on; a skill about to run one of them stops there.
 
 Then one blocking `AskUserQuestion`, in the user's language, its options naming the steps:
 

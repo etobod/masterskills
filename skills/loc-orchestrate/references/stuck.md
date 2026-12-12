@@ -1,6 +1,6 @@
 # Stuck gates and closing what the plan resolved
 
-## Stuck milestone or QA gate
+## Stuck milestone gate
 
 Do not start a fourth round, and **change no more code**: a fix after the last round is never reviewed. No inbox file and no architect now: the record goes into the plan, and the architect weighs it once, in the triage at the end. Add the plan's section `## Stuck gates` above `## Resolution` if it has none, then one subsection per gate:
 
@@ -16,17 +16,17 @@ Do not start a fourth round, and **change no more code**: a fix after the last r
 **Architect (Triage):** <filled at the end>
 ```
 
-The heading is `### M<n> <gate>` or `### qa`. Set the gate's `stuck` to `"plan"` and the milestone to `stuck`, then go on with the next milestone. A later milestone may fix a point; it is checked against the code after the final review.
+The heading is `### M<n> <gate>`. Set the gate's `stuck` to `"plan"` and the milestone to `stuck`, then go on with the next milestone. A later milestone may fix a point; it is checked against the code after the QA step.
 
-## Stuck final review or plan gate
+## Stuck QA step or plan gate
 
-The final review (`loc-review`) and the plan gate (`loc-planning`) still write a `stuck` file: their record must outlive the plan. One per plan run; the first creates it, a later one adds its section:
+The QA step (`references/qa.md`) and the plan gate (`loc-planning`) write a `stuck` file: their record must outlive the plan. One per plan run; the first creates it, a later one adds its section:
 
 ```sh
-sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type stuck --slug "<plan topic>" --title "<plan> — stuck gates" --source "<gate, e.g. final-review> of <plan path>" --by "<the skill running: loc-review or loc-planning>"
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type stuck --slug "<plan topic>" --title "<plan> — stuck gates" --source "<gate, e.g. qa> of <plan path>" --by "<who runs it: loc-orchestrate or loc-planning>"
 ```
 
-Per gate, add it to `**Stuck gates:**` and write one section (`## final-review`, `## plan gate`) in the template's order: `**Gate:**`, `**Architect (Triage):**`, `**Next:**`, then `### What remains` with `file:line`, each round's verbatim output, what changed and the result, and whether the rounds went in circles. `**Category:**` is the most serious finding left in the file (a failing proof, red or QA gate is `blocking`). Record the path in the gate's `stuck`.
+Per gate, add it to `**Stuck gates:**` and write one section (`## qa`, `## plan gate`) in the template's order: `**Gate:**`, `**Architect (Triage):**`, `**Next:**`, then `### What remains` with `file:line`, each round's verbatim output, what changed and the result, and whether the rounds went in circles. `**Category:**` is the most serious finding left in the file (a failing proof or acceptance criterion is `blocking`). Record the path in the gate's `stuck`.
 
 ## Plan gate
 
@@ -40,13 +40,13 @@ Per gate, add it to `**Stuck gates:**` and write one section (`## final-review`,
 
 ## Closing what the plan resolved
 
-After the final review, check each point of `**Remains:**` in the plan's `## Stuck gates` against the code as it is now: a later milestone may have fixed it. Mark a fixed one `- ✅ resolved in M3: <file:line>`. For an older run whose milestone gate made a `stuck` file, do the same with its `### What remains`; when every point is resolved, write `resolved in plan <NNN>` under its `## Resolution`, set `**Status:** closed <date>` and `mv` it to `loc/inbox/done/`.
+After the QA step, check each point of `**Remains:**` in the plan's `## Stuck gates` against the code as it is now: a later milestone may have fixed it. Mark a fixed one `- ✅ resolved in M3: <file:line>`. For an older run whose milestone gate made a `stuck` file, do the same with its `### What remains`; when every point is resolved, write `resolved in plan <NNN>` under its `## Resolution`, set `**Status:** closed <date>` and `mv` it to `loc/inbox/done/`.
 
 ## Triage
 
-Triage runs when the final review went stuck, right after it and before QA, **or** a point of `## Stuck gates` is still open after the closing check, which comes after QA, even though the final review passed. Right after a stuck final review the architect gets only the stuck file's `## final-review` section; `## Stuck gates` is weighed once, after QA, telling the architect that QA has run, so no `retry`: it would change code after the full suite. Call the `architect` agent in Triage mode with the plan's `## Stuck gates`, the stuck file's `## final-review` section if any, the plan path, `loc/PRD.md` and `CLAUDE.md`. A plan whose `**Source:**` is a stuck file gets only **ask**: one replan per stuck file. Append its verdict to the `final-review` gate's `triage` list and write it with its reason in each `**Architect (Triage):**`, then:
+Triage runs when the QA step went stuck, right after it, **or** a point of `## Stuck gates` is still open after the closing check, even though QA passed. Right after a stuck QA the architect gets only the stuck file's `## qa` section; `## Stuck gates` is weighed once, after QA has passed or a triage ended it, telling the architect that QA has run, so no `retry` then: it would change code after the full suite. Call the `architect` agent in Triage mode with the plan's `## Stuck gates`, the stuck file's `## qa` section if any, the plan path, `loc/PRD.md` and `CLAUDE.md`. A plan whose `**Source:**` is a stuck file gets only **ask**: one replan per stuck file. Append its verdict to the `qa` gate's `triage` list and write it with its reason in each `**Architect (Triage):**`, then:
 
-- **retry**: call `loc-review` again for rounds 4–6 (once per plan), with the open points as findings to fix. It adds a `## final-review (rounds 4–6)` section; when that fails too, call the architect again: now only `plan`, `search`, `let go` or `ask`.
+- **retry**: the QA step again for rounds 4–6 (once per plan), with the open points as findings to fix. A failure adds a `## qa (rounds 4–6)` section; when that fails too, call the architect again: now only `plan`, `search`, `let go` or `ask`.
 - **plan**: the open points become work for the next planning:
   `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type deferred --slug "<plan topic> leftovers" --title "<plan> — leftovers" --source "<plan path>" --what "<each point with file:line>" --why "<the architect's reason>" --when "the next loc-planning" --by "loc-orchestrate (architect: plan)"`
 - **search**: as plan, `--slug "<plan topic> search"`, `--by "loc-orchestrate (architect: search)"`, and `--what` is a search milestone draft (`references/search.md`): `**Kind:** search`, the architect's metric command and target, `**May change:**` its files, `**Budget:** 20`.

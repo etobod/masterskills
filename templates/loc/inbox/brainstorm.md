@@ -16,6 +16,10 @@
 ## Decisions
 - B-01 — <the decision and briefly why>
 
+## Acceptance criteria
+- AC-01 (B-01): <a check that can be seen as met or not, once the decision is built>
+<!-- One per decision that changes something; the plan copies them with the same number. -->
+
 ## Open
 <what is not decided yet; each item with a recommendation, when there is one>
 

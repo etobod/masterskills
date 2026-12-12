@@ -330,16 +330,26 @@ class SessionStartTest(unittest.TestCase):
                                                 "## Scenarios\n1. A visitor is greeted.\n", encoding="utf-8")
         (project / "CLAUDE.md").write_text("## Commands\n- Tests: `npm test`\n\n## Invariants\n- none\n\n"
                                            "## Limits\n- none\n\n## User language\nEnglish\n", encoding="utf-8")
-        (project / "loc" / "VERSION").write_text("5\n", encoding="utf-8")
+        (project / "loc" / "VERSION").write_text("6\n", encoding="utf-8")
         self.assertNotIn("frame missing", self.context(project))
         bare = scratch_dir(self)
         self.assertNotIn("frame missing", self.context(bare))
 
+    def test_session_start_lists_plans_to_rework(self):
+        # The format 6 migration marks old plans; nothing runs them until loc-planning reworks them (022 B-47).
+        project = scratch_dir(self)
+        (project / "loc" / "inbox").mkdir(parents=True)
+        (project / "loc" / "inbox" / "012-plan-1-easy-x.md").write_text(
+            "# 012 — X\n\n**Type:** plan\n**Status:** needs rework (format 6)\n", encoding="utf-8")
+        text = self.context(project)
+        self.assertIn("## Plans to rework\n012:", text)
+        self.assertIn("/masterskills:loc-planning <NNN>", text)
+
     def test_session_start_asks_for_migration(self):
         project = scratch_dir(self)
         (project / "loc" / "inbox").mkdir(parents=True)
-        self.assertIn("/masterskills:loc-init to migrate loc/ to format 5", self.context(project))
-        (project / "loc" / "VERSION").write_text("5\n", encoding="utf-8")
+        self.assertIn("/masterskills:loc-init to migrate loc/ to format 6", self.context(project))
+        (project / "loc" / "VERSION").write_text("6\n", encoding="utf-8")
         self.assertNotIn("migrate", self.context(project))
 
     def test_session_start_asks_for_the_overview_on_a_new_plugin_version(self):
@@ -396,7 +406,7 @@ class SessionStartTest(unittest.TestCase):
         (project / "loc" / "inbox").mkdir(parents=True)
         out = run_hook("session_start.py", {"cwd": str(project)}, {"CLAUDE_PROJECT_DIR": str(project)})
         self.assertIn("/masterskills:loc-init", out.get("systemMessage", ""))
-        (project / "loc" / "VERSION").write_text("5\n", encoding="utf-8")
+        (project / "loc" / "VERSION").write_text("6\n", encoding="utf-8")
         out = run_hook("session_start.py", {"cwd": str(project)}, {"CLAUDE_PROJECT_DIR": str(project)})
         self.assertNotIn("systemMessage", out)
 

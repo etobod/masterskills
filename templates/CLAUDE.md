@@ -1,5 +1,6 @@
 ## Commands
 <!-- Exact build, test, lint and run commands. Skills use these and never guess. -->
+<!-- `Fast tests: <command>`: the fast layer of the suite, run in every code milestone's proof; the full suite runs once, in the plan's QA step. -->
 
 ## Invariants
 <!-- Correctness rules that every review checks. -->

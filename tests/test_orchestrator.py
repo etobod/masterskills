@@ -36,7 +36,8 @@ class OrchestratorAgentTest(unittest.TestCase):
                      "Write it out in every command", "`rules/core.md`", "**No forgotten shells.**",
                      "follow **Long commands** in `run.md`", "only with a deadline", "stopped (`TaskStop`)"):
             self.assertIn(part, agent)
-        for worker in ("test-author", "designer", "design-critic", "searcher", "researcher", "rubber-duck", "judge", "architect"):
+        self.assertNotIn("test-author", agent)  # no tests before the code since loc/ format 6 (022 B-04)
+        for worker in ("designer", "design-critic", "searcher", "researcher", "rubber-duck", "judge", "architect"):
             self.assertIn(f"`{worker}`", agent)
 
     def test_redundant_tests_are_removed_by_the_plugin(self):
@@ -44,47 +45,45 @@ class OrchestratorAgentTest(unittest.TestCase):
         duck = read("agents/rubber-duck.md")
         self.assertIn("a new test that repeats what an existing test or layer checks, or checks the exact wording "
                       "of text the user reads, Non-blocking, fixed by removing it", duck)
-        self.assertIn("A test a review finding removes (a duplicate, a wording check) goes the same way",
-                      read("skills/loc-orchestrate/references/tests.md"))
         review = read("skills/loc-review/SKILL.md")
-        for part in ("- **`tests`** → standalone, scope `Whole test suite` below, without asking.",
+        for part in ("- **`tests`**: scope `Whole test suite` below, without asking.",
                      "start its own browser or page load", "suite_size.py --reviewed",
                      "called as `tests`, ask nothing: one review per top-level test directory"):
             self.assertIn(part, review)
         qa = read("skills/loc-qa/SKILL.md")
         self.assertIn("suite_size.py --record <NNN or ->", qa)
         self.assertIn("`due: true` → row **INFO** `suite review due`", qa)
-        self.assertIn('when QA reported `suite review due`, `Skill(skill: "masterskills:loc-review", args: "tests")`',
-                      read("skills/loc-orchestrate/references/run.md"))
+        self.assertIn('When QA reported `suite review due`, then `Skill(skill: "masterskills:loc-review", args: "tests")`',
+                      read("skills/loc-orchestrate/references/qa.md"))
         template = read("templates/loc/TEST-PLAN.md")
         self.assertIn("is removed, not extended", template)
         self.assertIn("one browser per run, each page loaded once per width", template)
 
-    def test_qa_runs_after_the_final_review(self):
-        # The final review's fixes were the last code changes, and the full suite ran before them.
-        end = read("skills/loc-orchestrate/references/run.md").split("## 5. At the end", 1)[1].split("\n## ", 1)[0]
-        self.assertLess(end.index("1. `phase: final-review`"), end.index("2. **QA gate**"))
-        self.assertIn("its fixes are the last code changes, and the full suite must run after them", end)
-        # A triage retry fixes code too: a stuck final review is triaged before QA, the rest after it without retry.
-        self.assertLess(end.index("so a `retry` also comes before QA"), end.index("2. **QA gate**"))
-        self.assertLess(end.index("2. **QA gate**"), end.index("3. **Close what the plan resolved**"))
-        self.assertIn("a stuck `qa` included", end)
+    def test_one_qa_step_ends_the_plan(self):
+        # Every check ran twice or three times: red gate, milestone review, final review, QA (022 B-02).
+        run = read("skills/loc-orchestrate/references/run.md")
+        end = run.split("## 5. At the end", 1)[1].split("\n## ", 1)[0]
+        self.assertLess(end.index("1. **The QA step**"), end.index("2. **Close what the plan resolved**"))
+        self.assertIn("Its fixes are the last code changes", end)
         self.assertIn("no `retry` now, it would change code after QA", end)
+        for gone in ("final-review", "red gate", "test-author", "M<n>/code-review"):
+            self.assertNotIn(gone, run)
         stuck = read("skills/loc-orchestrate/references/stuck.md")
         self.assertIn("telling the architect that QA has run, so no `retry`", stuck)
-        self.assertIn("the architect gets only the stuck file's `## final-review` section", stuck)
-        self.assertIn("After round 6, or when told QA has run: only **plan**", read("agents/architect.md"))
-        self.assertIn("then `final-review`, `qa` (plans with `**Criteria:**`)", read("skills/loc-orchestrate/references/state.md"))
+        self.assertIn("the architect gets only the stuck file's `## qa` section", stuck)
+        self.assertIn("then `qa`, `journal`, `done`", read("skills/loc-orchestrate/references/state.md"))
+        self.assertFalse((ROOT / "skills" / "loc-orchestrate" / "references" / "tests.md").exists())
+        self.assertFalse((ROOT / "agents" / "test-author.md").exists())
 
-    def test_a_milestone_runs_only_its_proof(self):
-        # Layers after every milestone ran a whole suite each time: minutes per milestone.
-        tests = read("skills/loc-orchestrate/references/tests.md")
-        self.assertIn("No layer of `loc/TEST-PLAN.md` section (a) runs after a milestone", tests)
-        self.assertNotIn("fast layers", tests + read("skills/loc-planning/references/plan.md"))
+    def test_a_milestone_runs_its_proof_and_the_fast_tests(self):
+        # The full suite runs once, in the QA step; a code milestone runs the fast layer (022 B-03).
+        run = read("skills/loc-orchestrate/references/run.md")
+        self.assertIn("a code milestone's proofs include the project's `Fast tests:` command", run)
+        plan = read("skills/loc-planning/references/plan.md")
+        self.assertIn("A milestone that changes code runs the project's `Fast tests:` command", plan)
+        self.assertIn("Never the full suite: QA runs it once at the end.", plan)
         self.assertNotIn("after every", read("templates/loc/TEST-PLAN.md"))
-        # The one exception, the same in both: a UI milestone checks its own pages.
-        self.assertIn("except `ui_check.py` on a UI milestone's own pages", tests)
-        self.assertIn("A UI milestone adds `ui_check.py` on its own pages", read("skills/loc-planning/references/plan.md"))
+        self.assertIn("runs `ui_check.py` on the pages it changes", plan)
 
     def test_a_proof_runs_in_the_foreground(self):
         # A proof sent to the background and polled forever kept shells running into the final review.
@@ -94,8 +93,8 @@ class OrchestratorAgentTest(unittest.TestCase):
                      "A foreground run the timeout kills is no failure", "never with `&` or a detached start",
                      "No fourth round or code change: stop your background commands", "killed included, never an endless `until` loop",
                      "count the round as failed, cause `exceeds the time limit`, never a code fix",
-                     "Before a milestone becomes `done` or `stuck`, before the final review, the QA gate and every stop or report",
-                     "Run it as **Long commands** above says.", "7. Stop your background commands (**Long commands**)"):
+                     "Before a milestone becomes `done` or `stuck`, before the QA step and every stop or report",
+                     "Run it as **Long commands** above says.", "6. Stop your background commands (**Long commands**)"):
             self.assertIn(part, run)
 
     def test_resume_ways(self):
@@ -116,8 +115,8 @@ class OrchestratorAgentTest(unittest.TestCase):
     def test_run_md_holds_the_milestone_and_the_end(self):
         run = read("skills/loc-orchestrate/references/run.md")
         for part in ("## 2. Each milestone", "**Snapshot** `--point start`", "**Implement**", "**Proof gate**",
-                     "**Manual check**", "## 3. Deviations from the plan", "## 5. At the end", "**QA gate**",
-                     'Skill(skill: "masterskills:loc-review", args: "plan <NNN>")', "**Journal.**", "**Commit**",
+                     "**Manual check**", "## 3. Deviations from the plan", "## 5. At the end", "**The QA step**",
+                     "`references/qa.md`", "**Journal.**", "**Commit**",
                      "Status: done | waiting: questions | stopped: permissions"):
             self.assertIn(part, run)
         self.assertNotIn("*inline*", run)

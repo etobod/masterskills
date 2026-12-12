@@ -11,7 +11,10 @@ agent, a project's own `planner` included, passes untouched. Denies when:
     text), the `key <key>` that ends its Source;
   - (planner) `loc/state/plan-<key>.md` lacks the line `PRD check: done <today>`: a record from an earlier
     day is stale, the PRD may have changed since. The key is the value of the prompt's `Input:` line; a
-    prompt without one counts as a missing record.
+    prompt without one counts as a missing record;
+  - (planner) the key is no number (a PRD heading or plain text) and the note lacks a line
+    `Criteria: accepted <date>`: the user accepts the acceptance criteria of such an input before the plan.
+    A `fix N` input, whose `Task:` line is an `enough` line, derives them from the finding and needs none.
 
 In OpenCode the plugin's agents carry no prefix, so a project agent of the same name is gated too.
 
@@ -37,6 +40,8 @@ from migrate import FORMAT, read_format  # noqa: E402
 GATED = ("masterskills:planner", "masterskills:orchestrator")
 INPUT = re.compile(r"(?m)^Input:[ \t]*([\w.-]+)[ \t]*$")
 RECORD = re.compile(r"(?m)^PRD check: done (\d{4}-\d{2}-\d{2})")
+CRITERIA = re.compile(r"(?m)^Criteria: accepted \d{4}-\d{2}-\d{2}")
+FIX_TASK = re.compile(r"(?m)^Task:\W*enough \(")
 
 
 def deny(reason: str) -> None:
@@ -64,12 +69,23 @@ def is_for(source: str, key: str) -> bool:
     return not key.isdigit() and INBOX_FILE.search(source) is None
 
 
-def has_record(project: Path, key: str) -> bool:
+def note(project: Path, key: str) -> str:
     try:
-        text = (project / "loc" / "state" / f"plan-{key}.md").read_text(encoding="utf-8")
+        return (project / "loc" / "state" / f"plan-{key}.md").read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def has_record(project: Path, key: str) -> bool:
+    return date.today().isoformat() in RECORD.findall(note(project, key))
+
+
+def needs_criteria(project: Path, key: str) -> bool:
+    """A PRD heading or plain text whose criteria the user has not accepted yet."""
+    if key.isdigit():
         return False
-    return date.today().isoformat() in RECORD.findall(text)
+    text = note(project, key)
+    return not CRITERIA.search(text) and not FIX_TASK.search(text)
 
 
 def check(project: Path, agent: str, prompt: str):
@@ -92,6 +108,9 @@ def check(project: Path, agent: str, prompt: str):
         where = f"loc/state/plan-{key}.md" if key else "the note named by the prompt's Input: line"
         return (f"no 'PRD check: done {date.today().isoformat()}' line in {where}; run the PRD check of loc-planning first "
                 "(skills/loc-planning/SKILL.md), write that line, then start the planner with an Input: line.")
+    if agent == "planner" and needs_criteria(project, key):
+        return (f"no 'Criteria: accepted <date>' line in loc/state/plan-{key}.md; draft the acceptance criteria, ask "
+                "the user to accept them (skills/loc-planning/SKILL.md), write that line, then start the planner.")
     return None
 
 
