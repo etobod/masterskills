@@ -7,6 +7,7 @@ Allows exactly these `Bash` commands, each run on its own:
   `scripts/<name>.py` is one of the plugin's scripts;
 - `date +<format>`;
 - `mv` or `git mv` of one file from `loc/inbox/` to `loc/inbox/done/`;
+- `rm loc/state/plan-<key>.md`, the planner's note, deleted when the plan is written;
 - `gh run list --branch <branch> --limit 1 --json status,conclusion,url`, the
   CI check that `after_push.py` asks for.
 
@@ -39,6 +40,7 @@ ROOTS = [PLUGIN_ROOT] + ([Path(os.environ["CLAUDE_PLUGIN_ROOT"])] if os.environ.
 OPERATORS = set(";&|<>()$`\n\r*?[{")  # outside quotes; the last four expand to file names
 INBOX_FILE = re.compile(r"loc/inbox/[^/\\]+")
 DONE_FILE = re.compile(r"loc/inbox/done/[^/\\]*")
+PLAN_NOTE = re.compile(r"loc/state/plan-[\w.-]+\.md")
 BRANCH = re.compile(r"[A-Za-z0-9._/][A-Za-z0-9._/-]*")
 REASON = "masterskills: the plugin's own command"
 
@@ -108,6 +110,8 @@ def allowed(words: list) -> bool:
                 and words[5:] == ["--limit", "1", "--json", "status,conclusion,url"])
     if words[0] == "date":
         return len(words) > 1 and all(word.startswith("+") for word in words[1:])
+    if words[0] == "rm":
+        return len(words) == 2 and ".." not in words[1] and PLAN_NOTE.fullmatch(words[1]) is not None
     move = words[2:] if words[:2] == ["git", "mv"] else words[1:] if words[0] == "mv" else None
     if move is None or len(move) != 2 or any(".." in path for path in move):
         return False

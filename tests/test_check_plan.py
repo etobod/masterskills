@@ -593,7 +593,7 @@ class PlanNameTest(unittest.TestCase):
         self.assertNotIn("file name", self.problems(out))
 
     def test_planning_names_the_difficulty(self):
-        text = (ROOT / "skills" / "loc-planning" / "SKILL.md").read_text(encoding="utf-8")
+        text = (ROOT / "skills" / "loc-planning" / "references" / "plan.md").read_text(encoding="utf-8")
         self.assertIn('--slug "<group>-<difficulty>-<topic>"', text)
 
 
@@ -714,7 +714,7 @@ class MilestoneLimitTest(unittest.TestCase):
         self.assertFalse(self.over("hard", 8, ready=True))
 
     def test_planning_states_the_limits(self):
-        text = (ROOT / "skills" / "loc-planning" / "SKILL.md").read_text(encoding="utf-8")
+        text = (ROOT / "skills" / "loc-planning" / "references" / "plan.md").read_text(encoding="utf-8")
         self.assertIn("`easy` 12, `medium` 8, `hard` 6", text)
         self.assertIn("One input goes to one plan", text)
         self.assertIn("a plan has no minimum size", text)

@@ -54,7 +54,7 @@ class FrontendSectionTest(unittest.TestCase):
 
 class PlanningUiTest(unittest.TestCase):
     def test_planning_puts_the_ui_layer_in_the_proof(self):
-        text = read("skills/loc-planning/SKILL.md")
+        text = read("skills/loc-planning/references/plan.md")
         rule = re.search(r"[^\n]*## Frontend[^\n]*", text).group(0)
         self.assertIn("**Proof:**", rule)
         self.assertIn("TEST-PLAN.md", rule)
@@ -93,13 +93,13 @@ class DesignFlowTest(unittest.TestCase):
             self.assertIn(part, text)
 
     def test_skills_point_to_the_reference(self):
-        for rel in ("skills/loc-orchestrate/references/run.md", "skills/loc-planning/SKILL.md", "skills/loc-review/SKILL.md",
+        for rel in ("skills/loc-orchestrate/references/run.md", "skills/loc-planning/references/plan.md", "skills/loc-review/SKILL.md",
                     "skills/loc-brainstorm/SKILL.md", "skills/loc-init/SKILL.md"):
             self.assertIn("references/design.md", read(rel), rel)
         orchestrate = read("skills/loc-orchestrate/references/run.md")
         self.assertIn("`designer` agent", orchestrate)
         self.assertIn("`design-critic` gate", orchestrate)
-        self.assertIn("ui_check.py", read("skills/loc-planning/SKILL.md"))
+        self.assertIn("ui_check.py", read("skills/loc-planning/references/plan.md"))
         self.assertIn("ui_check.py", read("templates/CLAUDE.md"))
 
     def test_init_fills_the_section_itself(self):

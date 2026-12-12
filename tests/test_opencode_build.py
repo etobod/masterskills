@@ -107,24 +107,53 @@ class OpenCodeBuildTest(unittest.TestCase):
             if "Skill" not in front(path.read_text(encoding="utf-8")):  # qa and orchestrator run skills
                 self.assertIn("Never read the plugin's skills", path.read_text(encoding="utf-8"), path.name)
 
-    def test_only_the_orchestrator_starts_agents(self):
-        # The orchestrator runs workers with `task`; code-review is one of them, so no third level.
+    def test_only_the_orchestrator_and_planner_start_agents(self):
+        # The orchestrator and the planner run workers with `task`; code-review is one of them, so no third level.
         out = self.scratch()
         self.run_build("--out", str(out))
-        orchestrator = front((out / "agents" / "orchestrator.md").read_text(encoding="utf-8")).splitlines()
-        self.assertIn("mode: subagent", orchestrator)
-        self.assertIn("  task: allow", orchestrator)
+        for name in ("orchestrator.md", "planner.md"):
+            lines = front((out / "agents" / name).read_text(encoding="utf-8")).splitlines()
+            self.assertIn("mode: subagent", lines)
+            self.assertIn("  task: allow", lines, name)
         body = (out / "agents" / "orchestrator.md").read_text(encoding="utf-8")
         self.assertNotIn("`code-review`, `loc-review`", body)  # code-review is an agent here, not a skill
         self.assertIn("`code-review` you run as the procedure calls it", body)
         for path in (out / "agents").glob("*.md"):
-            if path.name != "orchestrator.md":
+            if path.name not in ("orchestrator.md", "planner.md"):
                 self.assertNotIn("  task: allow", front(path.read_text(encoding="utf-8")).splitlines(), path.name)
         skill = (out / "skills" / "loc-orchestrate" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn('task(subagent_type: "orchestrator"', skill)
         self.assertNotIn("Agent(", skill)
         review = (out / "skills" / "loc-review" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn('task(subagent_type: "code-review"', review)
+
+    def test_resume_is_a_fresh_task(self):
+        # OpenCode has no SendMessage: the answers go on in a fresh agent from the note or the state file.
+        out = self.scratch()
+        self.run_build("--out", str(out))
+        planning = (out / "skills" / "loc-planning" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn('task(subagent_type: "planner"', planning)
+        self.assertIn("Otherwise start one fresh planner with the same prompt as §3: it goes on from the note.", planning)
+        orchestrate = (out / "skills" / "loc-orchestrate" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("and start one fresh orchestrator as in §2, from the state file. Its report goes back to §2's list",
+                      orchestrate)
+        self.assertIn("it goes on from the note. Its report goes back to §3's list", planning)
+        for path in out.rglob("*.md"):
+            self.assertNotIn("SendMessage", path.read_text(encoding="utf-8"), path.name)
+
+    def test_agent_gate_in_opencode(self):
+        # The agent gate sees OpenCode's `task` as Claude Code's `Agent`, so it guards both.
+        out = self.scratch()
+        self.run_build("--out", str(out))
+        plugin = (out / "plugins" / "masterskills.ts").read_text(encoding="utf-8")
+        self.assertIn('return [{ name: "Agent", input: { subagent_type: `masterskills:${args.subagent_type}`, '
+                      'prompt: args.prompt } }]', plugin)
+        self.assertIn('case "task":', plugin)
+        hooks = json.loads((out / "masterskills" / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+        groups = [group for group in hooks["hooks"]["PreToolUse"]
+                  if any("hooks/agent_gate.py" in hook["command"] for hook in group["hooks"])]
+        self.assertEqual(len(groups), 1)
+        self.assertTrue(re.fullmatch(groups[0]["matcher"], "Agent"))
 
     def test_date_runs_in_powershell_too(self):
         # OpenCode on Windows runs commands in PowerShell, where `date "+%Y-%m-%d"` fails.

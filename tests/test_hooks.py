@@ -52,6 +52,8 @@ class PluginCommandsTest(unittest.TestCase):
             "mv loc/inbox/001-question-a.md loc/inbox/done/001-question-a.md",
             "gh run list --branch main --limit 1 --json status,conclusion,url",
             "gh run list --branch feature/ci-check --limit 1 --json status,conclusion,url",
+            "rm loc/state/plan-014.md",
+            "rm loc/state/plan-csv-export.md",
         ):
             with self.subTest(command=command):
                 self.assertEqual(self.check(command), "allow")
@@ -72,6 +74,10 @@ class PluginCommandsTest(unittest.TestCase):
             "gh run list --branch main --limit 1 --json status,conclusion,url,logs",
             "gh run list --branch -R --limit 1 --json status,conclusion,url",
             "gh run rerun 123",
+            "rm loc/state/016.json",
+            "rm -rf loc/state/plan-014.md",
+            "rm loc/state/plan-014.md loc/PRD.md",
+            "rm loc/state/plan-../../x.md",
         ):
             with self.subTest(command=command):
                 self.assertEqual(self.check(command), "")

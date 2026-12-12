@@ -61,7 +61,7 @@ To update later: `/plugin marketplace update masterskills`, then run `/masterski
 ```text
 /masterskills:loc-init                     set up loc/ and CLAUDE.md; in a new project, talk it through
 /masterskills:loc-brainstorm               turn a conversation into numbered decisions
-/masterskills:loc-planning 001             make a plan from brainstorm 001
+/masterskills:loc-planning 001             check PRD.md, then the planner agent makes a plan from brainstorm 001
 /masterskills:loc-orchestrate 002          execute plan 002, milestone by milestone
 /masterskills:loc-director until 21:00     or let the team run a course on its own
 /masterskills:loc-debug <what fails>       fix a bug outside a plan, cause first
@@ -71,10 +71,14 @@ To update later: `/plugin marketplace update masterskills`, then run `/masterski
 
 ```mermaid
 flowchart TD
-    A["<b>loc-brainstorm</b><br/>conversation → decisions"] --> B["<b>loc-planning</b><br/>first asks what PRD · CLAUDE.md lack<br/>and which variant you pick<br/>milestones, criteria, proofs"]
-    B --> G{"plan gate<br/>rubber-duck · plan check"}
-    G --> F{"frame<br/>goal · scenarios · test command"}
-    F --> M
+    A["<b>loc-brainstorm</b><br/>conversation → decisions"] --> B["<b>loc-planning</b><br/>first asks what PRD · CLAUDE.md lack"]
+    B --> PL
+    subgraph PL["planner agent"]
+        direction LR
+        V["variants<br/>you pick"] --> W["milestones, criteria, proofs"] --> G{"plan gate<br/>rubber-duck · plan check"}
+    end
+    PL --> F
+    F{"frame<br/>goal · scenarios · test command"} --> M
     subgraph M["orchestrator agent · every milestone"]
         direction LR
         T["test-author<br/>tests first"] --> R{"red gate"}
@@ -108,7 +112,7 @@ Measuring stays in proportion to the work: a result the project already has is t
 
 A search also follows a stuck gate: when what a gate could not fix in its rounds is a number short of its target (a proof threshold, a time, a pass rate), the `architect` can order a search plan of 20 tries instead of asking you.
 
-A **divergent choice** is no milestone: a name, a tagline, a visual direction or a concept you have not decided, where the risk is the first answer everyone gives. `loc-planning` makes it before the plan. It writes the default answer down so it can be avoided, makes two to four variants that differ in kind (each with its reason from a project fact, at most one safe; a visual one as a `designer` sketch with screenshots), and has the `design-critic` judge them: would it fit another project, would most people make it first, is it only the default's opposite, does it repeat a move from `loc/moves.md`. Then it asks you to pick, the recommended variant first, and the plan builds only your pick, so no work is redone after a later answer. A pick later plans must follow (the project's name, its look) goes into `loc/PRD.md` or the `## Frontend` of `CLAUDE.md`. Not answered in the session, it waits as a `Pick:` question and no plan is written. `seed.py` gives a random start when the project offers no facts, and `divergent_log.py` keeps the log.
+A **divergent choice** is no milestone: a name, a tagline, a visual direction or a concept you have not decided, where the risk is the first answer everyone gives. The `planner` makes it before the plan. It writes the default answer down so it can be avoided, makes two to four variants that differ in kind (each with its reason from a project fact, at most one safe; a visual one as a `designer` sketch with screenshots), and has the `design-critic` judge them: would it fit another project, would most people make it first, is it only the default's opposite, does it repeat a move from `loc/moves.md`. Then your session asks you to pick, the recommended variant first, and the plan builds only your pick, so no work is redone after a later answer. A pick later plans must follow (the project's name, its look) goes into `loc/PRD.md` or the `## Frontend` of `CLAUDE.md`. Not answered in the session, it waits as a `Pick:` question and no plan is written. `seed.py` gives a random start when the project offers no facts, and `divergent_log.py` keeps the log.
 
 Everything the workflow writes stays in `loc/`, ignored by git with one line:
 
@@ -137,7 +141,8 @@ Agents are spawned with a clean context and narrow tools, so each one judges onl
 
 | | Role | Agent | What it does | Limits |
 |---|---|---|---|---|
-| 🎼 | **Orchestrator** | `orchestrator` | Runs one plan to its end: builds every milestone, proves it, runs the gates and the workers, resumes from the state file | never asks you; leaves its questions in the state file for one round |
+| 🗺️ | **Planner** | `planner` | Makes the plan after the main session's PRD check: reads the code, makes the divergent variants, writes milestones with criteria and proofs, runs the plan gate | never asks you; returns its questions, and the main session resumes the same agent after your answers |
+| 🎼 | **Orchestrator** | `orchestrator` | Runs one plan to its end: builds every milestone, proves it, runs the gates and the workers, resumes from the state file | never asks you; leaves its questions in the state file for one round, then the same agent goes on |
 | 🏛️ | **Architect** | `architect` | Decides what you need not: settles a choice a skill would ask you, challenges recorded decisions, decides what follows a stuck gate, proposes decisions from finished plans | read-only |
 | ⚖️ | **Judge** | `judge` | Weighs the final review's blocking and non-blocking findings against the project's goal: `fix`, `enough` or `challenges D-NN`, each with a reason | read-only, adds no findings |
 | 📋 | **PM** | `pm` | Orders open plans and deferred, stuck and review work into one queue, so a plan is not first only because it is new | read-only |
@@ -158,8 +163,8 @@ In Claude Code the code reviewer is its built-in `code-review` skill; the OpenCo
 |---|---|
 | `loc-init` | set up or update `loc/` and `CLAUDE.md`; fill the project's goal from a brainstorm |
 | `loc-brainstorm` | keep the notes and decisions of a design conversation in one file; "grill me" to be questioned about an idea |
-| `loc-planning` | turn a brainstorm into plans whose milestones have criteria, tests and proofs; first asks you to add to `loc/PRD.md` and `CLAUDE.md` what the agents will judge the work by |
-| `loc-orchestrate` | execute a plan in the `orchestrator` agent: tests first, code, proof, a quick review per milestone, a final review, commit |
+| `loc-planning` | turn a brainstorm into plans whose milestones have criteria, tests and proofs; first asks you to add to `loc/PRD.md` and `CLAUDE.md` what the agents will judge the work by, then the `planner` agent writes the plan; your session asks its questions and resumes the same agent |
+| `loc-orchestrate` | execute a plan in the `orchestrator` agent: tests first, code, proof, a quick review per milestone, a final review, commit; your session asks its questions and resumes the same agent |
 | `loc-qa` | get a QA verdict on a plan or a change, at any time |
 | `loc-review` | review a diff at the level you choose |
 | `loc-journal` | record what was learned after work outside a plan |
@@ -224,16 +229,17 @@ An external design plugin is optional: name it in `Design plugin` and its review
 
 Hooks apply wherever the plugin is enabled:
 
-- **The skills' own commands run without a prompt.** A `Bash` command that is exactly one of the plugin's scripts, `date +<format>`, a move of one file from `loc/inbox/` to `loc/inbox/done/`, or the CI status check is allowed, and so are reads inside the plugin's own directory. Anything with `;`, `&&`, a pipe, a redirection or a `$` goes through the normal permission rules.
+- **The skills' own commands run without a prompt.** A `Bash` command that is exactly one of the plugin's scripts, `date +<format>`, a move of one file from `loc/inbox/` to `loc/inbox/done/`, the deletion of the planner's note, or the CI status check is allowed, and so are reads inside the plugin's own directory. Anything with `;`, `&&`, a pipe, a redirection or a `$` goes through the normal permission rules.
 - **Writes stay in the project.** `Write`, `Edit` and `NotebookEdit` outside the project directory are denied. For `Bash` and `PowerShell`, redirections, `tee` and the common PowerShell write cmdlets are checked.
 - **One CI check after a push.** In a project with `.github/workflows/`, the latest GitHub Actions run is checked once; a failed run becomes a `stuck` inbox file.
+- **Agents start only after their checks.** `agent_gate` denies the start of the `planner` or the `orchestrator` while the project's frame is missing, `loc/` is in an old format or a `PRD:` question for the work is open, and the `planner` until `loc-planning` has recorded its PRD check that day.
 - **No AI attribution in commits.** A `git commit` carrying a `Co-authored-by` line for Claude, "Generated with Claude Code", a session link or the Anthropic no-reply address is denied.
 
 A deny from a guard wins over an allow. A managed setting that allows only managed hooks (`allowManagedHooksOnly`) turns these off.
 
 ## OpenCode
 
-`opencode/build.py` translates the plugin for [OpenCode](https://opencode.ai) at install time: skills, a command per skill, agents with permissions, and the hooks as an OpenCode plugin (OpenCode has no Stop event, so the director's course is kept going when the main session goes idle). On Windows, clone the repository and run `opencode-install.bat`; elsewhere run `python opencode/build.py --install`. Restart OpenCode afterwards.
+`opencode/build.py` translates the plugin for [OpenCode](https://opencode.ai) at install time: skills, a command per skill, agents with permissions, and the hooks as an OpenCode plugin (OpenCode has no Stop event, so the director's course is kept going when the main session goes idle). The agent gate runs on OpenCode's `task` too; OpenCode cannot resume an agent, so after your answers a fresh `planner` or `orchestrator` goes on from the note or the state file. On Windows, clone the repository and run `opencode-install.bat`; elsewhere run `python opencode/build.py --install`. Restart OpenCode afterwards.
 
 **Slow models: raise the request timeout.** OpenCode cuts a single model request after 5 minutes by default. A reasoning model can think longer than that inside a review agent; the agent then returns an empty answer, and the gate counts it as a lost report and asks again. Give the provider you use a longer timeout in `~/.config/opencode/opencode.json` (milliseconds; `false` turns it off), then restart OpenCode:
 

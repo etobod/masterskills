@@ -41,10 +41,10 @@ Do not do the plan's work here, and do not read its diffs: the state file and th
 
 The state file's `questions` lists each matter, `{"file", "ask"}`. Read each file and ask every matter in one `AskUserQuestion` round: a `question` file's `### ` choices with their options, the recommended option first, named by file, letter and content (`088 A: finish the entry`); the checks sheet (`NNN-U-checks.html`): its path, and ask for the ratings by number ("3 ok, 5 fix: …").
 
-Record each answer as core rule 8 says: under `## Resolution` and the file moved to `loc/inbox/done/`, a rating with `checks.py --rate`, an answer other than the interim option also as a `deferred` file. Then set `questions` to `[]` and `next_action` to what follows the answers, and go back to §2: the agent resumes from the state file.
+Record each answer as core rule 8 says: under `## Resolution` and the file moved to `loc/inbox/done/`, a rating with `checks.py --rate`, an answer other than the interim option also as a `deferred` file. Then set `questions` to `[]` and `next_action` to what follows the answers, and resume the same `orchestrator` with `SendMessage`: the answered files, and "continue from the state file". Only a `SendMessage` that fails (the agent is gone) starts one fresh orchestrator as in §2, from the state file. Its report goes back to §2's list, a lost one handled there.
 
 In a `loc-director` course the director goes on after the answers: never ask to continue.
 
 ## 4. Report
 
-The agent's report, in the user's language and briefly: the commit, milestones with proof results, gates that went stuck, deviations, new inbox files, the checks sheet with its open points, QA verdict, final review result, the cost line. Then **"Judge: enough"**: its numbered `enough` lines, grouped by PRD point; "fix 2" goes to `loc-planning`. Questions the agent left at the end (`questions` not empty) are asked first, in one round, and recorded as in §3, then `questions` set to `[]`; the plan is done, so never back to §2.
+The agent's report, in the user's language and briefly: the commit, milestones with proof results, gates that went stuck, deviations, new inbox files, the checks sheet with its open points, QA verdict, final review result, the cost line. Then **"Judge: enough"**: its numbered `enough` lines, grouped by PRD point; "fix 2" goes to `loc-planning`. Questions the agent left at the end (`questions` not empty) are asked first, in one round, and recorded as in §3 without the resume, then `questions` set to `[]`; the plan is done, so never back to §2.
