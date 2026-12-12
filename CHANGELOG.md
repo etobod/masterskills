@@ -8,7 +8,8 @@ All notable changes to the `masterskills` plugin. Versions follow the `version` 
 - New hook `agent_gate.py` (D-03, B-06, B-09): the start of the `planner` or `orchestrator` is denied while the frame is missing, `loc/` is in an old format or a `PRD:` question for the work is open, and the planner's start until the PRD check is recorded, so no skill text can skip the checks.
 - OpenCode: the planner gets `task` like the orchestrator, the gate runs on `task`, and a `SendMessage` resume is built as its fallback, a fresh agent.
 - A `Pick:` question for a `loc/PRD.md` heading or plain text names a command that works after the answer: `/masterskills:loc-planning` with the question's own number, its `**Source:**` carrying `key <key>` as `PRD:` questions do, and the resumed run takes that key, so it finds the same note and divergent log. Before, the command named an inbox number such an input does not have.
-- Budgets: `loc-planning` `SKILL.md` 930, its `plan.md` 3150.
+- A `PRD:` question for a `loc/PRD.md` heading or plain text restricts that text in `--source` to one line without double quotes, dollar signs, backticks or backslashes, as `Pick:` questions do, so the shell leaves its `key <key>` intact and the start gate still tells inputs apart. Before, a quote or a dollar sign in the task text could cut the key off, and the open question then blocked every planner start.
+- Budgets: `loc-planning` `SKILL.md` 930, its `plan.md` 3150, its `prd.md` 900.
 
 ## 2.32.13 — 2026-12-10
 

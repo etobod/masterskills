@@ -52,7 +52,7 @@ class PrdBeforePlanTest(unittest.TestCase):
         self.assertIn("before the plan, no plan is written", prd)
         self.assertIn("naming the refused point in `## Risks and decisions`", prd)
         # An unanswered question must not lose the input: it names it and how planning resumes.
-        self.assertIn('--source "<input file, or the plan after its gate; a PRD heading or the task text, then key <key>>"', prd)
+        self.assertIn('--source "<input file, or the plan after its gate; a PRD heading or the task text (one line, without double quotes, dollar signs, backticks or backslashes), then key <key>>"', prd)
         self.assertIn("then /masterskills:loc-planning <input NNN>", prd)
         self.assertIn("An answered `PRD:` or `Pick:` question whose `**Source:**` is not a plan is planned from that input", skill)
         # A second run on the same input must not ask again: the director looped, one question per pass.
