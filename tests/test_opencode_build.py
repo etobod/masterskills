@@ -174,7 +174,7 @@ class OpenCodeBuildTest(unittest.TestCase):
         self.run_build("--out", str(out))
         for path in out.rglob("*.md"):
             self.assertNotIn('Skill(skill: "code-review"', path.read_text(encoding="utf-8"), path)
-        for rel, args in (("skills/loc-orchestrate/references/gates.md", '"<changed files> low'),
+        for rel, args in (("skills/loc-orchestrate/references/qa.md", '"<changed files> medium'),
                           ("skills/loc-review/SKILL.md", '"<changed files> <level> —')):
             text = (out / rel).read_text(encoding="utf-8")
             self.assertIn('task(subagent_type: "code-review", prompt: ' + args, text, rel)

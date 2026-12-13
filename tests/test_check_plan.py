@@ -21,6 +21,9 @@ HEAD = """# 007 — Plan: powitania
 ## Goal
 Powitanie w wybranym języku.
 
+## Acceptance criteria
+- AC-01: `greet("Ann", "pl")` zwraca `"Cześć, Ann"`
+
 ## Out of scope
 Tłumaczeń spoza listy.
 
@@ -84,7 +87,7 @@ class CheckPlanTest(unittest.TestCase):
             (directory / "loc").mkdir()
             (directory / "loc" / "TEST-PLAN.md").write_text("# TEST-PLAN\n", encoding="utf-8")
             (directory / "loc" / "VERSION").write_text(f"{FORMAT}\n", encoding="utf-8")
-            (directory / "CLAUDE.md").write_text(COMMANDS.format(command="`python -m unittest`"),
+            (directory / "CLAUDE.md").write_text(COMMANDS.format(command="`python -m unittest`\n- Fast tests: none yet"),
                                                  encoding="utf-8")
             (directory / "loc" / "PRD.md").write_text(prd, encoding="utf-8")
         for rel in files:
@@ -170,30 +173,60 @@ class CheckPlanTest(unittest.TestCase):
         code, out = self.run_check(text)
         self.assertEqual(code, 0, out)
 
-    def test_criteria_with_tests_pass(self):
+    def test_criteria_in_a_milestone_are_an_older_format(self):
+        # loc/ format 6: no test is written before the code, QA tests the acceptance criteria at the end (B-23).
         code, out = self.run_check(plan(
             "### M1 — powitanie po polsku\n"
-            "Funkcja `greet`.\n"
             "**Criteria:**\n"
             "- K1: `greet(\"Ann\", \"pl\")` zwraca `\"Cześć, Ann\"` → `test_app.py::test_polish`\n"
-            "- K2 (behaviour): nieznany język daje angielskie powitanie → `test_app.py::test_unknown`\n"
-            "**Performer:** auto\n"
             "**Proof:** `python -m unittest test_app` → `OK`\n"))
+        self.assertEqual(code, 1)
+        self.assertIn("M1: loc/ format 6 has no **Criteria:** in a milestone", self.problems(out))
+
+    def test_a_code_milestone_needs_no_tests_of_its_own(self):
+        code, out = self.run_check(plan("### M1 — powitanie\nFunkcja `greet`.\n"
+                                        "**Proof:** `python -m unittest test_app` → `OK`\n"), suite=False)
         self.assertEqual(code, 0, out)
 
-    def test_criterion_without_test_fails_naming_the_milestone(self):
-        code, out = self.run_check(plan(
-            "### M1 — test suite\n"
-            "Smoke test i `loc/TEST-PLAN.md`.\n"
-            "**Proof:** `python -m unittest` → `OK`\n\n"
-            "### M2 — powitanie\n"
-            "**Criteria:**\n"
-            "- K1: `greet(\"Ann\", \"pl\")` zwraca `\"Cześć, Ann\"`\n"
-            "**Performer:** auto\n"
-            "**Proof:** `python -m unittest` → `OK`\n"))
+    def test_acceptance_criteria_are_required_and_well_formed(self):
+        body = plan("### M1 — opis\n**No tests:** tylko dokumenty\n**Proof:** `grep x` → `1`\n")
+        section = "## Acceptance criteria\n- AC-01: `greet(\"Ann\", \"pl\")` zwraca `\"Cześć, Ann\"`\n\n"
+        code, out = self.run_check(body.replace(section, ""))
         self.assertEqual(code, 1)
-        self.assertIn("M2: criterion K1 has no test", self.problems(out))
-        self.assertNotIn("M1:", self.problems(out))
+        self.assertIn("missing section: ## Acceptance criteria", self.problems(out))
+        for lines, problem in (("", "lists no criterion"),
+                               ("- K1: greet works\n", "each line reads '- AC-NN"),
+                               ("- AC-01: one\n- AC-01: two\n", "AC-01 twice")):
+            with self.subTest(lines=lines):
+                code, out = self.run_check(body.replace(section, f"## Acceptance criteria\n{lines}\n"))
+                self.assertEqual(code, 1)
+                self.assertIn(problem, self.problems(out))
+        ok = "## Acceptance criteria\n- AC-01 (B-02): one\n<!-- note -->\n- AC-02 (added in run): two\n\n"
+        code, out = self.run_check(body.replace(section, ok))
+        self.assertEqual(code, 0, out)
+
+    def test_a_proof_may_name_an_acceptance_criterion(self):
+        milestone = "### M1 — powitanie\n**Proof:** `python -m unittest` → `OK`\n**Proof:** {id}\n"
+        code, out = self.run_check(plan(milestone.format(id="AC-01")))
+        self.assertEqual(code, 0, out)
+        code, out = self.run_check(plan(milestone.format(id="AC-09")))
+        self.assertEqual(code, 1)
+        self.assertIn("M1: the proof names AC-09, which is not in ## Acceptance criteria", self.problems(out))
+
+    def test_a_code_milestone_runs_the_fast_tests(self):
+        claude = COMMANDS.format(command="- Tests: `python -m unittest`\n- Fast tests: `python -m unittest tests.fast`")
+        code_milestone = "### M1 — powitanie\n**Proof:** {proof} → `OK`\n"
+        code, out = self.run_check(plan(code_milestone.format(proof="`python -m unittest test_app`")), claude=claude)
+        self.assertEqual(code, 1)
+        self.assertIn("M1: a milestone that changes code runs the project's fast tests", self.problems(out))
+        code, out = self.run_check(plan(code_milestone.format(proof="`python -m  unittest tests.fast`")), claude=claude)
+        self.assertEqual(code, 0, out)
+        docs = "### M1 — opis\n**No tests:** tylko dokumenty\n**Proof:** `grep x` → `1`\n"
+        self.assertEqual(self.run_check(plan(docs), claude=claude)[0], 0)
+        self.assertEqual(self.run_check(self.search(), claude=claude)[0], 0)
+        none_yet = COMMANDS.format(command="- Tests: `python -m unittest`\n- Fast tests: none yet")
+        code, out = self.run_check(plan(code_milestone.format(proof="`python -m unittest test_app`")), claude=none_yet)
+        self.assertEqual(code, 0, out)
 
     def test_user_performer_without_flag_fails(self):
         code, out = self.run_check(plan(
@@ -203,45 +236,9 @@ class CheckPlanTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("M1: performer must be", self.problems(out))
 
-    def test_manual_criterion_allowed_only_for_the_user(self):
-        milestone = ("### M1 — wygląd strony\n"
-                     "**Criteria:**\n"
-                     "- K1: `layout()` daje jedną kolumnę poniżej 600 px → `test_app.py::test_narrow`\n"
-                     "- K2: przycisk jest widoczny na telefonie → manual\n"
-                     "**Performer:** {performer}\n"
-                     "{manual}"
-                     "**Proof:** `python -m unittest test_app` → `OK`\n")
-        manual = "**Manual check:** przycisk widoczny na telefonie\n"
-        code, out = self.run_check(plan(milestone.format(performer="user (deferrable)", manual=manual)))
-        self.assertEqual(code, 0, out)
-        code, out = self.run_check(plan(milestone.format(performer="auto", manual="")))
-        self.assertEqual(code, 1)
-        self.assertIn("M1: criterion K2 has no test", self.problems(out))
-
-    def test_user_performer_still_needs_tests(self):
-        """A weak model sent every check to the user; the user checks after the model's own tests."""
-        code, out = self.run_check(plan(
-            "### M1 — wygląd strony\n"
-            "**Criteria:**\n"
-            "- K1: przycisk jest widoczny na telefonie → manual\n"
-            "**Performer:** user (deferrable)\n"
-            "**Manual check:** przycisk widoczny na telefonie\n"
-            "**Proof:** `python -m unittest test_app` → `OK`\n"))
-        self.assertEqual(code, 1)
-        self.assertIn("M1: the user checks after your tests", self.problems(out))
-        code, out = self.run_check(plan(
-            "### M1 — wygląd strony\n"
-            "**Performer:** user (blocking)\n"
-            "**Manual check:** przycisk widoczny na telefonie\n"
-            "**Proof:** `python -m unittest test_app` → `OK`\n"))
-        self.assertEqual(code, 1)
-        self.assertIn("M1: no **Criteria:**", self.problems(out))
-
     def test_user_proof_must_be_a_command(self):
         code, out = self.run_check(plan(
             "### M1 — wygląd strony\n"
-            "**Criteria:**\n"
-            "- K1: `layout()` daje jedną kolumnę poniżej 600 px → `test_app.py::test_narrow`\n"
             "**Performer:** user (deferrable)\n"
             "**Manual check:** układ na telefonie\n"
             "**Proof:** użytkownik otwiera stronę na telefonie → `ok, <data>`\n"))
@@ -250,8 +247,6 @@ class CheckPlanTest(unittest.TestCase):
 
     def test_manual_check_and_user_performer_go_together(self):
         milestone = ("### M1 — wygląd strony\n"
-                     "**Criteria:**\n"
-                     "- K1: `layout()` daje jedną kolumnę poniżej 600 px → `test_app.py::test_narrow`\n"
                      "**Performer:** {performer}\n"
                      "{manual}"
                      "**Proof:** `python -m unittest test_app` → `OK`\n")
@@ -265,9 +260,6 @@ class CheckPlanTest(unittest.TestCase):
     def test_combined_check_passes(self):
         code, out = self.run_check(plan(
             "### M1 — epicykle\n"
-            "**Criteria:**\n"
-            "- K1: `computeFourier([])` zwraca pustą listę bez błędu → `tests/fourier.test.js::empty input`\n"
-            "- K2: epicykle rysują kształt płynnie → manual\n"
             "**Performer:** user (deferrable)\n"
             "**Manual check:** epicykle płynnie rysują kształt\n"
             "**Proof:** `node --test` → `pass 1`\n"))
@@ -283,55 +275,6 @@ class CheckPlanTest(unittest.TestCase):
         code, out = self.run_check(plan(milestone.format(line="**No tests:**\n")))
         self.assertEqual(code, 1)
         self.assertIn("M1: **No tests:** needs a reason", self.problems(out))
-        code, out = self.run_check(plan(milestone.format(line="")))
-        self.assertEqual(code, 1)
-        self.assertIn("M1: no **Criteria:**", self.problems(out))
-
-    def test_project_without_suite_starts_with_it(self):
-        feature = ("### M{n} — powitanie\n"
-                   "**Criteria:**\n"
-                   "- K1: `greet(\"Ann\", \"pl\")` zwraca `\"Cześć, Ann\"` → `test_app.py::test_polish`\n"
-                   "**Proof:** `python -m unittest test_app` → `OK`\n")
-        code, out = self.run_check(plan(feature.format(n=1)), suite=False)
-        self.assertEqual(code, 1)
-        self.assertIn("M1 must set up the test suite", self.problems(out))
-        setup = SUITE.format(path="${CLAUDE_PLUGIN_ROOT}/templates/loc/TEST-PLAN.md")
-        code, out = self.run_check(plan(setup + "\n" + feature.format(n=2)), suite=False)
-        self.assertEqual(code, 0, out)
-        code, out = self.run_check(plan(feature.format(n=1)), suite=True)
-        self.assertEqual(code, 0, out)
-
-    def test_suite_needs_a_test_command(self):
-        feature = ("### M1 — powitanie\n"
-                   "**Criteria:**\n"
-                   "- K1: `greet(\"Ann\", \"pl\")` zwraca `\"Cześć, Ann\"` → `test_app.py::test_polish`\n"
-                   "**Proof:** `python -m unittest test_app` → `OK`\n")
-        stub = ("loc/TEST-PLAN.md",)
-        for command in ("", "`open fourier.html`"):
-            with self.subTest(command=command):
-                code, out = self.run_check(plan(feature), suite=False, files=stub,
-                                           claude=COMMANDS.format(command=command))
-                self.assertEqual(code, 1)
-                self.assertIn("M1 must set up the test suite", self.problems(out))
-                self.assertIn("do not create loc/TEST-PLAN.md while planning", self.problems(out))
-        code, out = self.run_check(plan(feature), suite=False, files=stub,
-                                   claude=COMMANDS.format(command="`python -m unittest`"))
-        self.assertEqual(code, 0, out)
-
-
-    def test_shell_check_is_not_a_test(self):
-        milestone = ("### M1 — kolor krzywej\n"
-                     "**Criteria:**\n"
-                     "- K1: krzywa jest łososiowa → {test}\n"
-                     "**Proof:** `node --test` → `pass 1`\n")
-        for test in ('`grep "salmon" fourier.html`', "`test -f parse_svg.html && open parse_svg.html`",
-                     "`open butterfly.html`", "`node --test | grep pass`"):
-            with self.subTest(test=test):
-                code, out = self.run_check(plan(milestone.format(test=test)))
-                self.assertEqual(code, 1)
-                self.assertIn("is a shell check, not a test", self.problems(out))
-        code, out = self.run_check(plan(milestone.format(test="`tests/curve.test.js::kolor łososiowy`")))
-        self.assertEqual(code, 0, out)
 
     def test_automatic_proof_must_be_checkable(self):
         milestone = ("### M1 — pusta animacja\n"
@@ -356,19 +299,6 @@ class CheckPlanTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("found: 'znaleziono definicję'", self.problems(out))
         self.assertIn("`<command>` → `<exact output>`", self.problems(out))
-
-    def test_criterion_must_name_a_test(self):
-        milestone = ("### M1 — dwa łańcuchy\n"
-                     "**Criteria:**\n"
-                     "- K1 (behaviour): x i y z osobnych FFT → {test}\n"
-                     "**Proof:** `node --test` → `pass 1`\n")
-        code, out = self.run_check(plan(milestone.format(test="`fourier.html`")))
-        self.assertEqual(code, 1)
-        self.assertIn("M1: criterion K1: `fourier.html` names no test", self.problems(out))
-        for test in ("`tests/fft.test.js::rms`", "`parse_test.go::TestParse`", "`spec/app_spec.rb`"):
-            with self.subTest(test=test):
-                code, out = self.run_check(plan(milestone.format(test=test)))
-                self.assertEqual(code, 0, out)
 
     def ready_plan(self, record: str) -> str:
         return (plan("### M1 — opis\n**No tests:** tylko dokumenty\n**Proof:** `grep x` → `1`\n")
@@ -464,6 +394,27 @@ class CheckPlanTest(unittest.TestCase):
                 if not ok:
                     self.assertIn("names no decision of 001-brainstorm-fourier.md", self.problems(out))
 
+    def test_a_plan_from_a_brainstorm_copies_its_criteria(self):
+        brainstorm = ("# 001 — Fourier\n\n## Decisions\n- B-01 — FFT first.\n- B-02 — Windowing.\n\n"
+                      "## Acceptance criteria\n- AC-07 (B-01): the FFT of a sine has one peak\n"
+                      "- AC-08 (B-02, B-05): the window is Hann\n\n## Open\n")
+        files = {"loc/inbox/001-brainstorm-fourier.md": brainstorm}
+        base = plan("### M1 — x\n**No tests:** documents only\n**Proof:** `python -m unittest` → `OK`\n")
+        base = base.replace("**Status:** open", "**Status:** open\n**Source:** loc/inbox/001-brainstorm-fourier.md B-01")
+        code, out = self.run_check(base, contents=files)
+        self.assertEqual(code, 1)
+        self.assertIn("AC-07 of 001-brainstorm-fourier.md belongs to a decision this plan covers", self.problems(out))
+        self.assertNotIn("AC-08", self.problems(out))
+        copied = base.replace("- AC-01:", "- AC-07 (B-01): the FFT of a sine has one peak\n- AC-01:")
+        code, out = self.run_check(copied, contents=files)
+        self.assertEqual(code, 0, out)
+
+    def test_ready_refuses_a_plan_that_needs_rework(self):
+        text = self.ready_plan("- round 1: ok\n").replace("**Status:** open", "**Status:** needs rework (format 6)")
+        code, out = self.run_check(text, ready=True)
+        self.assertEqual(code, 1)
+        self.assertIn("rework it first: /masterskills:loc-planning", self.problems(out))
+
     def test_a_second_plan_from_a_stuck_file_needs_the_user(self):
         # poe: stuck 017 became plan 024, which got stuck again; the ladder allows one new plan.
         stuck = "# 017 — x — stuck gates\n\n**Type:** stuck\n**Replanned:** 024\n\n## final-review\n"
@@ -557,6 +508,9 @@ REVIEWED_PLAN = """# 004 — Fix the review
 
 ## Goal
 The review findings are fixed.
+
+## Acceptance criteria
+- AC-01: `two_chains()` keeps x and y apart
 
 ## Out of scope
 - Input findings without a fix verdict: ## Review notes.
@@ -697,35 +651,29 @@ class DecisionQuestionTest(unittest.TestCase):
 class MilestoneLimitTest(unittest.TestCase):
     run_check = CheckPlanTest.run_check
     problems = CheckPlanTest.problems
-    SUITE = ("### M1 — test suite\nFramework, command, smoke test, `loc/TEST-PLAN.md`.\n"
-             "**Proof:** `python -m unittest` → `OK`\n")
 
     def milestones(self, count: int, first: int = 1) -> str:
         return "".join(f"### M{n} — part {n}\n**No tests:** documents only\n**Proof:** `python -m unittest` → `OK`\n"
                        for n in range(first, first + count))
 
-    def over(self, difficulty: str, count: int, suite: bool = False, ready: bool = False) -> bool:
-        body = (self.SUITE + self.milestones(count, 2)) if suite else self.milestones(count)
+    def over(self, difficulty: str, count: int, ready: bool = False) -> bool:
+        body = self.milestones(count)
         code, out = self.run_check(plan(body), name=f"007-plan-1-{difficulty}-x.md", ready=ready)
         return "milestones, the limit" in self.problems(out)
 
     def test_limit_follows_the_difficulty(self):
-        # poe: 3 milestones a plan on average, each plan paid its gate, review and journal (B-19).
-        for difficulty, count, over in (("hard", 7, True), ("hard", 6, False), ("easy", 12, False),
-                                        ("easy", 13, True), ("medium", 9, True), ("medium", 8, False)):
+        # Milestones cost no review of their own since loc/ format 6, so a plan may hold more (022 B-15).
+        for difficulty, count, over in (("hard", 13, True), ("hard", 12, False), ("easy", 24, False),
+                                        ("easy", 25, True), ("medium", 17, True), ("medium", 16, False)):
             with self.subTest(difficulty=difficulty, count=count):
                 self.assertEqual(self.over(difficulty, count), over)
 
-    def test_suite_milestone_is_not_counted(self):
-        self.assertFalse(self.over("hard", 6, suite=True))
-        self.assertTrue(self.over("hard", 7, suite=True))
-
     def test_ready_skips_the_limit(self):
-        self.assertFalse(self.over("hard", 8, ready=True))
+        self.assertFalse(self.over("hard", 14, ready=True))
 
     def test_planning_states_the_limits(self):
         text = (ROOT / "skills" / "loc-planning" / "references" / "plan.md").read_text(encoding="utf-8")
-        self.assertIn("`easy` 12, `medium` 8, `hard` 6", text)
+        self.assertIn("`easy` 24, `medium` 16, `hard` 12", text)
         self.assertIn("One input goes to one plan", text)
         self.assertIn("a plan has no minimum size", text)
         self.assertIn("A `join` note", text)

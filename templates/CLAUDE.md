@@ -1,5 +1,10 @@
 ## Commands
 <!-- Exact build, test, lint and run commands. Skills use these and never guess. -->
+<!-- `Fast tests: <command>`: the fast layer of the suite, run in every code milestone's proof; the full suite runs once, in the plan's QA step. -->
+
+## Tests
+<!-- How the plugin's tests relate to the project's own checks. -->
+- The plugin's part and e2e tests (the parts map of `loc/TEST-PLAN.md`) never cover what a project `qa-*` skill checks: two tests of one thing cost twice and drift apart.
 
 ## Invariants
 <!-- Correctness rules that every review checks. -->

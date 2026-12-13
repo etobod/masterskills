@@ -54,16 +54,19 @@ class InitProjectTest(unittest.TestCase):
 
     def test_new_loc_gets_the_current_format_and_an_old_one_does_not(self):
         run("init_project.py", "--project", ".", cwd=self.project)
-        self.assertEqual((self.project / "loc" / "VERSION").read_text(encoding="utf-8").strip(), "5")
+        self.assertEqual((self.project / "loc" / "VERSION").read_text(encoding="utf-8").strip(), "7")
         old = scratch_dir(self)
         subprocess.run(["git", "init", "-q"], cwd=old, check=True)
         (old / "loc" / "inbox").mkdir(parents=True)
         run("init_project.py", "--project", ".", cwd=old)
         self.assertFalse((old / "loc" / "VERSION").exists())
 
-    def test_test_plan_comes_only_from_a_plan(self):
+    def test_test_plan_comes_with_an_empty_parts_map(self):
+        # Format 7 (022 B-48): the parts map exists from the start; loc-qa fills it.
         run("init_project.py", "--project", ".", cwd=self.project)
-        self.assertFalse((self.project / "loc" / "TEST-PLAN.md").exists())
+        plan = (self.project / "loc" / "TEST-PLAN.md").read_text(encoding="utf-8")
+        self.assertIn("## (f) Parts map", plan)
+        self.assertIn("\nUnmapped: none yet (no test suite)\n", plan)
         self.assertIn("## Project-specific workflow", (self.project / "CLAUDE.md").read_text(encoding="utf-8"))
 
     def test_diagrams_have_a_kept_and_a_tmp_directory(self):
@@ -303,10 +306,11 @@ class LauncherTest(unittest.TestCase):
         self.assertIn("claude.bat", report["created"])
         self.assertIn("open-code.bat", report["created"])
         self.assertIn(f'call "{ROOT / "opencode-install.bat"}"', (self.project / "open-code.bat").read_text(encoding="utf-8"))
-        own = b"@opencode\r\n"
-        (self.project / "open-code.bat").write_bytes(own)
-        self.assertIn("open-code.bat", self.init("--session", self.SESSION)["existing"])
-        self.assertEqual((self.project / "open-code.bat").read_bytes(), own)
+        # Any other open-code.bat is rewritten: it must update from origin/main (format 7, P7-11).
+        (self.project / "open-code.bat").write_bytes(b"@git pull\r\n@opencode\r\n")
+        report = self.init("--session", self.SESSION)
+        self.assertIn("open-code.bat", [item["path"] for item in report["updated"]])
+        self.assertIn(f'call "{ROOT / "opencode-install.bat"}"', (self.project / "open-code.bat").read_text(encoding="utf-8"))
         source.write_text(str(self.config) + "\n", encoding="utf-8")  # no installer there
         (self.project / "open-code.bat").unlink()
         self.assertNotIn("open-code.bat", self.init("--session", self.SESSION)["created"])

@@ -19,6 +19,7 @@ Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`
 - **An inbox number or file**: `brainstorm`, `review`, `deferred`, `stuck`, or a `question` that already has an answer under `## Resolution`. The number is enough; find the file in `loc/inbox/`, an answered question in `loc/inbox/done/`.
 - **A fragment of `loc/PRD.md`**, named by its heading.
 - **Plain text**: the task itself; `fix N`: the N-th `enough` line of the last report.
+- **A plan marked `**Status:** needs rework (format 6)`** (written for an older `loc/` format; `check_plan.py --ready` refuses it): the plan's number. The planner reworks it into a new plan and closes the old one.
 
 An answered `PRD:` or `Pick:` question whose `**Source:**` is not a plan is planned from that input. Its key is the `key <key>` its `**Source:**` names, else the number of that input, never the question's own. No argument: if `loc/inbox/` has exactly one `brainstorm`, use it; otherwise ask what to plan. An open `question` is not an input.
 
@@ -26,12 +27,14 @@ The **key** names the run: the inbox number (`014`), else a short slug of the PR
 
 ## 2. Before the planner
 
-Steps 1–3 and 6 of this section are the planner's (`references/plan.md` §2). Here, in this session:
+Steps 1–3 and 6 of `references/plan.md` §2 are the planner's. Here, in this session:
 
 4. The frame first, before anything else: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`; not `ok`: the one repair question of `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md`. The answer "no" stops: no note, no planner.
 5. **What the team will read, before the plan.** Read the input, `loc/PRD.md` and the project's `CLAUDE.md`. The `architect`, `judge`, `pm` and the critics weigh work against `loc/PRD.md` and `CLAUDE.md`, never against the input. Compare the input with them: a goal, scenario, lasting decision (a brainstorm's `B-NN` later plans must follow becomes a `D-NN`), invariant, limit or visual direction it settles or relies on that is missing there or contradicted; an undecided name, text, look or concept is left to step 6 of `references/plan.md` §2. Any found: stop, ask the user now (`references/prd.md`, "Before the plan") and write no plan until they answer, so no agent rejects work for a point still waiting in a question. An open `PRD:` question with this input as `**Source:**` already asks it: unanswered, point to it; answered under `## Resolution`, apply the answer (`references/prd.md`), then plan.
 
 Then write the record, with the date from `date "+%Y-%m-%d"`: the line `PRD check: done <date>` in the note, replacing an older one, created with the heading `# Planning note <key>` when missing; for plain text or `fix N`, also `Task:` with the text or the chosen `enough` line. An unanswered `PRD:` question for this input: no record, no planner; a hook refuses the start without them.
+
+6. **Acceptance criteria, for a PRD heading or plain text** (not `fix N`): draft them, one per thing the input changes, each a check that can be seen as met or not (`` `greet("Ann", "de")` returns `"Hallo, Ann"` ``), and ask the user in one blocking `AskUserQuestion`: `Accept` (recommended), `Change` (their words). Write the accepted list in the note under `## Acceptance criteria` as `- AC-NN: …`, and the line `Criteria: accepted <date>`. A hook refuses the planner without it. In a `loc-director` course the item waits for the answer like a `PRD:` question. Other inputs bring their own (`references/plan.md`, "Acceptance criteria").
 
 ## 3. Run the planner
 
@@ -57,6 +60,6 @@ A `PRD:` or `Pick:` question left unanswered: no resume; report it; its file say
 
 ## 5. Report
 
-The agent's report, in the user's language and briefly: the plan's path and milestones, the `Not defended against` list for the user to accept, the queue order with the `pm` agent's reasons, the gate result, new `question` files, the judge's numbered `enough` lines ("fix 2" goes back to `loc-planning`), what moved to `loc/inbox/done/` and what changed in `loc/PRD.md`.
+The agent's report, in the user's language and briefly: the plan's path and milestones, its acceptance criteria, the `Not defended against` list for the user to accept, the queue order with the `pm` agent's reasons (none for the only open plan), the gate result, new `question` files, the judge's numbered `enough` lines ("fix 2" goes back to `loc-planning`), what moved to `loc/inbox/done/` and what changed in `loc/PRD.md`.
 
 End with the next step: `/masterskills:loc-orchestrate <NNN>` when the user decides. Do not start it. In a `loc-director` course the director goes on: never ask to continue.

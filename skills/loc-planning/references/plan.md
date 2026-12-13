@@ -6,7 +6,9 @@ The procedure of the `planner` agent. `loc-planning` has found the input and its
 
 ## 1. Input
 
-The key is the input `loc-planning` §1 found: an inbox number (the file in `loc/inbox/`), a `loc/PRD.md` heading, plain text or `fix N`, whose text is the note's `Task:` line. The note holds what an earlier run on it found: a resume after answers continues from there, reading the files the main session names as answered; a fresh planner reads the `question` files the note lists, answered ones in `loc/inbox/done/`.
+The key is the input `loc-planning` §1 found: an inbox number (the file in `loc/inbox/`), a `loc/PRD.md` heading, plain text or `fix N`, whose text is the note's `Task:` line, or a plan marked `**Status:** needs rework (format 6)`. The note holds what an earlier run on it found: a resume after answers continues from there, reading the files the main session names as answered; a fresh planner reads the `question` files the note lists, answered ones in `loc/inbox/done/`.
+
+**Rework of an old plan** (written for an older `loc/` format): the new plan keeps its Goal, Out of scope, Not defended against and the milestones not yet done (a run in progress: those after the last committed one in `loc/state/<NNN>.format5.json`); each milestone's `**Criteria:**` move to `## Acceptance criteria`, its test-author and code-review steps drop out, and its proofs follow §5. §3 does not apply. §7 closes the old plan as an input file, with `→ reworked into <new NNN> (<date>)`.
 
 ## 2. Read the code, not documents about it
 
@@ -19,7 +21,7 @@ The key is the input `loc-planning` §1 found: an inbox number (the file in `loc
 
 ## 3. The judge decides which findings become work
 
-**Required** when the input holds review findings: a `review`; a `stuck` section `## M<n> code-review` or `## final-review`; and every `deferred`, whatever it holds (review findings, observations from a manual check, or a `fix` deferred earlier: the PRD may have changed since). A `## plan gate` or `## qa` section of a `stuck` is planned as usual. A plan that takes every leftover finding ends in the same stuck gates. The judge decides what is worth a plan, not the user and not you. For a plan from a `review`, `check_plan.py` fails every finding that is neither in a milestone nor in `## Review notes`.
+**Required** when the input holds review findings: a `review`; a `stuck` section `## qa` (older runs: `## M<n> code-review`, `## final-review`); and every `deferred`, whatever it holds (review findings, observations from a manual check, or a `fix` deferred earlier: the PRD may have changed since). A `## plan gate` or `## M<n>` section of a `stuck` is planned as usual. A plan that takes every leftover finding ends in the same stuck gates. The judge decides what is worth a plan, not the user and not you. For a plan from a `review`, `check_plan.py` fails every finding that is neither in a milestone nor in `## Review notes`.
 
 1. Number the findings: `<input NNN> #<n>`, in the order of the lines under the input's `## Findings` (`003 #1`, `003 #2`…). List each with `file:line` and category. Check each against the code as it is now; one already fixed gets one line under the input's `## Resolution` (`- 003 #4 already fixed: app.py:40`), never in the plan.
 2. **Suggestions** (no change in behaviour: duplicated constants, docstrings, double parsing, dead code, speed) and **Unrealistic** findings (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/gates.md`) do not go to the judge and never into a milestone. Speed comes back only when the user reports that something is noticeably slow. An observation from a manual check has no category: it was seen in real use, so it is never a suggestion or unrealistic; it goes to the judge as Non-blocking, with the `file:line` it names, if any.
@@ -52,66 +54,56 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type plan --sl
 
 Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`, so the plugin's permissions cover it.
 
-`<difficulty>` tells the user which model can run the plan: `easy` (each milestone a local change to existing code, no new file, interface or data model), `hard` (a new component, a changed interface or data model, or a risky change to code many callers rely on), otherwise `medium`. Milestone limit: `easy` 12, `medium` 8, `hard` 6, not counting an M1 that sets up the test suite. Never merge milestones to fit. One input goes to one plan: split only over the limit or where one part must run first; a plan has no minimum size.
+`<difficulty>` tells the user which model can run the plan: `easy` (each milestone a local change to existing code, no new file, interface or data model), `hard` (a new component, a changed interface or data model, or a risky change to code many callers rely on), otherwise `medium`. Milestone limit: `easy` 24, `medium` 16, `hard` 12: a milestone costs no review of its own, the plan is reviewed once, at its end. Never merge milestones to fit. One input goes to one plan: split only over the limit or where one part must run first; a plan has no minimum size.
 
 `<group>`: the highest group in the queue of open plans (`sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/plan_queue.py`) + 1, an empty queue gives `1`; the `pm` agent sets its real place in step 7. Several plans from one input: create them in dependency order.
 
 The file comes from the template with all sections. Fill them in English:
 
 - **Goal**: what works afterwards, in terms the user can check.
+- **Acceptance criteria**: what QA checks at the plan's end (below).
 - **Out of scope**: what is deliberately out of scope.
 - **Not defended against**: who produces inputs the code deliberately does not defend against, with the reason (e.g. an administrator who could disable the tool anyway). Never a foreseeable user mistake. `- none` when nothing. Reviews call such inputs Unrealistic.
 - **Code context**: the files and `file:line` the plan relies on, as read now.
-- **Milestones**: `### M1 — <name>`, `### M2 …`. Each is a working, reviewable piece with `**Proof:**` lines, one command each (never chained: `;`, `&&`, `if ($?)`) with its expected result; together they **fail if the milestone is not done**. Optional `**Manual check:**` for what only a person can see (below). Code and its tests go in the same milestone (below). A milestone's product is never a decision, an audit or a question.
+- **Milestones**: `### M1 — <name>`, `### M2 …`. Each is a working, reviewable piece with `**Proof:**` lines, one command each (never chained: `;`, `&&`, `if ($?)`) with its expected result; together they **fail if the milestone is not done**. Optional `**Manual check:**` for what only a person can see (below). A milestone that changes code runs the project's fast tests (below). A milestone's product is never a decision, an audit or a question.
 - **Risks and decisions**: references to brainstorm decisions (`B-01`…), decisions of `loc/PRD.md` (`D-01`…, cited, never restated) and `question` files, and what each risk would cost. A lasting choice later plans must follow: `references/prd.md`.
 
 ### Search milestones
 
 A milestone is a **proof** milestone unless the requirement is a number to improve with an unknown ceiling (a pass rate, a speed), or the user or brainstorm asked for a search; never a way out of a hard proof. Unsure: the `architect` (Decide). First ask whether a measurement is needed at all: a result that already exists is the baseline. A search milestone (`**Kind:** search`, its fields, the budget, `**Leads:**` from the `researcher`): `${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/search.md`. There is no divergent milestone: that choice comes before the plan (§2 step 6).
 
-### Tests in the plan
+### Acceptance criteria
 
-A milestone that changes only documents or configuration has no criteria: it says so with the reason, `**No tests:** documents only`. Its proofs check each document's sections (`grep -c "^## Commands" CLAUDE.md` → `1`), never a checking script it writes. A document goes into the milestone whose work it describes. Every milestone that changes code has acceptance criteria. `check_plan.py` rejects a milestone with neither line.
+`## Acceptance criteria` lists what the plan must achieve, one line each, `- AC-NN: <a check that can be seen as met or not>`, numbered from `AC-01`: what the code must do (`greet("Ann", "de")` returns `"Hallo, Ann"`; an unknown language gives the English greeting, no error), never "a test exists" or "it works". At the plan's end the QA step (`loc-qa`) writes a test for each and runs the whole suite once; the review there weighs findings against them, and a real defect no criterion covers joins them as `- AC-NN (added in run): …`. Where they come from depends on the input:
 
-What gets tested: the behaviour the plan changes (its criteria); regression (`loc-qa` runs the whole suite once at the end); fixed contracts (the project's `qa-*` skills, run by `loc-qa`); an explicit manual list from `Manual verification / UAT`.
+- **A brainstorm** with `## Acceptance criteria`: copy those of the decisions the plan covers, with the same number and source (`- AC-03 (B-02): …`); `check_plan.py` fails one left out. A brainstorm split into several plans: each takes those of its decisions. An older brainstorm without them: drafted, as for a PRD heading.
+- **A PRD heading or plain text**: drafted and accepted by the user in the main session (`loc-planning` §2) before you start; the note's `Criteria: accepted <date>` line holds them: copy them.
+- **A `review`, `deferred` or `stuck`**: derived from the `fix` findings, one per finding (`- AC-02 (003 #1): …`). A `deferred` the user caused (a rejected criterion, an answer other than the interim option) and its criteria went back to them: name it in your report as a question. A `stuck` replanned: keep the original plan's criteria that are not met yet, with their numbers.
+- **An answered question or `fix N`**: derived from the answer or the `enough` line, no question.
+- **A plan marked `needs rework`**: its criteria: each `K<n>` of its milestones becomes an `AC-NN`, no question.
 
-A criterion says **what the code must do**, never "a test exists" or "it works":
+### Proofs
 
-```
-**Criteria:**
-- K1: `greet("Ann", "de")` returns `"Hallo, Ann"` → `test_app.py::test_german`
-- K2 (behaviour): an unknown language gives the English greeting, no error → `test_app.py::test_unknown_language`
-**Performer:** auto
-**Proof:** `python -m unittest test_app` → `OK`
-```
+A milestone's `**Proof:**` lines say it is done, run after it is built:
 
-- Each criterion names its test in inline code: file and test name, or the id the framework runs directly (`test_app.TestGreet.test_german`). `loc-orchestrate` writes it **before** the code.
-- The proof runs only this milestone's tests, **never the full suite or a whole layer of `loc/TEST-PLAN.md` (a)**: it runs in every round of its gate. A UI milestone adds `ui_check.py` on its own pages (below).
-- `(behaviour)` marks behaviour seen from outside (a user-visible result, an error path, a contract), not an internal detail; a separate test author who has not seen the implementation writes those.
-- A test may be weakened later only openly, with the reason in the execution report. Say so in `## Risks and decisions` when a criterion is likely to change.
-- A criterion's test is never a shell check (`grep`, `test -f`, `open`): those prove a word or a file exists, not behaviour.
-- A test runs the project's code, never its own copy of it: a copy passes whatever the code does. Code inside a page is tested by loading the page's `<script>` (Node: `readFileSync` and `vm`), not by pasting functions into the test.
+- `` `<command>` → `<exact output>` ``: one command each (never chained: `;`, `&&`, `if ($?)`). A milestone that changes code runs the project's `Fast tests:` command (`CLAUDE.md` `Commands`), the fast layer of the whole suite: `` `python -m unittest discover -s tests -k fast` → `OK` ``. Never the full suite: QA runs it once at the end.
+- `AC-NN`: a criterion checked by QA at the plan's end, when no command can show it now.
 
-**No test suite yet** (no test command in `CLAUDE.md` `Commands`, no `loc/TEST-PLAN.md`): the plan starts with **M1 — test suite**: the framework, the test directory and the command, added to `Commands`; one smoke test, proof: the command → `1 passed` (or the framework's equivalent); `loc/TEST-PLAN.md` copied from `${CLAUDE_PLUGIN_ROOT}/templates/loc/TEST-PLAN.md` with sections (a) and (e) filled in. Write that path unexpanded. Read the template there; never search the disk. M1 needs no `**Criteria:**`. Planning writes only the plan and inbox files: never create `loc/TEST-PLAN.md` or a test to satisfy the gate. No obvious framework (one HTML page, a script, "zero dependencies"): keep the logic in pure functions and test them with the language's built-in runner (`node --test`, `python -m unittest`); what can only be seen gets a user performer.
+A milestone that changes only documents or configuration says so with the reason, `**No tests:** documents only`; its proofs check each document's sections (`grep -c "^## Commands" CLAUDE.md` → `1`), never a checking script it writes. A document goes into the milestone whose work it describes.
 
-`loc/TEST-PLAN.md` is the project's test contract and changes only through a milestone: when the plan adds something new to the product, one milestone extends section (b) (tests only).
+`Fast tests: none yet` or no test suite yet: no milestone sets one up; the QA step of the first plan sets up the suite (framework, test command, `Fast tests:` line, sections (a) and (e) of `loc/TEST-PLAN.md`). Until then a code milestone's proof is a command the plan can run (the script itself on a sample input) or `AC-NN`. No obvious framework (one HTML page, a script, "zero dependencies"): keep the logic in pure functions, testable with the language's built-in runner.
 
-**The user checks after your tests, never instead of them.** So every milestone that changes code has criteria with tests and a command proof, also when a person must look at the result; the user gets only what no command can see: the look, the feel, a real device, per `Manual verification / UAT`. A canvas animation has testable logic (the math, the empty input), tested first. With a user interface (`## Frontend` in `CLAUDE.md`), a milestone that changes what the user sees runs `ui_check.py` on the pages it changes, the command of the `ui` layer of `loc/TEST-PLAN.md` (a) (with `Screenshots: declined`, `--tokens` only; a dev server started by its `--serve`) in its `**Proof:**`; the first such plan starts with a milestone filling `## Frontend` and the tokens file (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/design.md`); only the look stays a `**Manual check:**`. A file a proof, test or manual check needs is in git or made by the test; never in `.gitignore`.
+**The user checks after the tests, never instead of them**: the user gets only what no command can see, the look, the feel, a real device, per `Manual verification / UAT`. With a user interface (`## Frontend` in `CLAUDE.md`), a milestone that changes what the user sees runs `ui_check.py` on the pages it changes, the command of the `ui` layer of `loc/TEST-PLAN.md` (a) (with `Screenshots: declined`, `--tokens` only; a dev server started by its `--serve`) in its `**Proof:**`; the first such plan starts with a milestone filling `## Frontend` and the tokens file (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/design.md`); only the look stays a `**Manual check:**`. A file a proof, test or manual check needs is in git or made by the test; never in `.gitignore`.
 
-**Performer** (`**Performer:**`): `auto`, the proof command run by `loc-orchestrate` (default); `agent`, a check an agent performs and records; `user (blocking)` or `user (deferrable)`: after the proof and the code review pass, the user does the milestone's `**Manual check:**` and gives their word with a date. A user performer and a `**Manual check:**` line go together; a criterion may point to `manual` only next to criteria with tests:
+**Performer** (`**Performer:**`): `auto`, the proof command run by `loc-orchestrate` (default); `agent`, a check an agent performs and records; `user (blocking)` or `user (deferrable)`: after the proof passes, the user does the milestone's `**Manual check:**` and gives their word with a date. A user performer and a `**Manual check:**` line go together:
 
 ```
-**Criteria:**
-- K1: `computeFourier([])` returns an empty list, no error → `tests/fourier.test.js::empty input`
-- K2: the epicycles draw the shape smoothly → manual
 **Performer:** user (deferrable)
 **Manual check:** open `index.html`, click Start; the epicycles draw the shape smoothly
-**Proof:** `node --test` → `pass 1`
+**Proof:** `node --test` → `pass 4`
 ```
 
 `loc-orchestrate` puts each check on the checks sheet after the proof: write the steps (open, click) and what to look at.
-
-Fixtures committed to git are written by hand. Data recorded from real runs goes only to a directory the project ignores, named in `loc/TEST-PLAN.md` (e).
 
 ## 6. Gate: at most 3 rounds
 
@@ -145,7 +137,7 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/memory_index.py --type Planning
 
 Then `references/prd.md` when a PRD fragment is stale, or the plan changes `Goal`, `Core idea`, `Scenarios` or `Decisions`.
 
-**Queue.** The `pm` agent orders the whole queue anew: give it the new plan numbers, and "urgent" only when the user said so, never on your own judgement. Run the `plan_queue.py --set NNN=G …` command it returns exactly (`sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/plan_queue.py --set …`); the plan's name changes with its group.
+**Queue.** With this plan the only open one, no `pm`: its group stays. Otherwise the `pm` agent orders the whole queue anew: give it the new plan numbers, and "urgent" only when the user said so, never on your own judgement. Run the `plan_queue.py --set NNN=G …` command it returns exactly (`sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/plan_queue.py --set …`); the plan's name changes with its group.
 
 **The note.** Last, when your report names no question you must act on after its answer, delete the note with `rm loc/state/plan-<key>.md`: the plan holds what it found.
 
@@ -161,7 +153,8 @@ Then, briefly:
 
 - the plan's path and its milestones, one line each;
 - the `Not defended against` list, for the user to accept before execution;
-- the queue order with the `pm` agent's reasons;
+- the queue order with the `pm` agent's reasons (none when the plan is the only one);
+- the plan's acceptance criteria;
 - the gate result (rounds, "scan clean, critic has no blocking notes", or what remains and the `stuck` file);
 - new `question` files, each with its question in one line;
 - the judge's `enough` lines, numbered;

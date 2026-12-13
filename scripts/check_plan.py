@@ -2,9 +2,14 @@
 """Mechanical gate for a plan file: no open questions, every milestone has a proof.
 
 Checks, in order:
-  - the required sections exist (Goal, Out of scope, Not defended against,
-    Code context, Milestones, Risks and decisions), and `Not defended against`
-    has at least one `- ` line (`- none` when the code defends against everything);
+  - the required sections exist (Goal, Acceptance criteria, Out of scope, Not
+    defended against, Code context, Milestones, Risks and decisions), and `Not
+    defended against` has at least one `- ` line (`- none` when the code defends
+    against everything);
+  - `## Acceptance criteria` lists at least one criterion, each
+    `- AC-NN[ (<source>)]: <a check that can be seen as done or not>`; QA tests
+    them at the plan's end (loc/ format 6: no tests are planned or written
+    before the code, so a milestone has no `**Criteria:**`);
   - no forbidden phrase that marks an undecided plan ("do ustalenia", "TODO"...),
     outside inline code and outside the `## Plan gate`, `## Review notes`, `## PRD fragment`
     and `## Resolution` sections, which record history rather than instructions;
@@ -13,17 +18,12 @@ Checks, in order:
     lines are both counted, and every milestone has at least one proof; each proof
     line is one command, run on its own: no `&&`, `||`, `;`, `$?` or `$LASTEXITCODE`
     chain (a PowerShell `; if ($?)` runs the next step after a failure);
-  - in a milestone with `**Criteria:**`, every criterion
-    `- K<n>[ (behaviour)]: <what the code must do> → <test>` names its test in
-    inline code, or `manual` when the performer is the user and another
-    criterion names a test: the user checks after the tests, not instead;
-  - every milestone has `**Criteria:**` or `**No tests:** <reason>`, unless it
-    sets up the test suite (names `TEST-PLAN.md`);
+  - a proof is a direct command, `` `<command>` → `<output>` ``, or names an
+    acceptance criterion of the plan, `**Proof:** AC-NN`;
+  - when `CLAUDE.md` `## Commands` ($CLAUDE_PROJECT_DIR, else the current
+    directory) has a `Fast tests:` line, every milestone that changes code (no
+    `**No tests:** <reason>`, not a search) runs that command in a proof;
   - `**Performer:** user (...)` and `**Manual check:**` go together;
-  - in a project without a test suite ($CLAUDE_PROJECT_DIR, else the current
-    directory), a plan with criteria sets up the suite in M1; the suite is
-    `loc/TEST-PLAN.md` plus a test command (`test` or `spec`) in `CLAUDE.md`
-    `## Commands`, since a stub file alone proves nothing runs;
   - `**Performer:**`, when present, is `auto`, `agent`, or `user` with
     `(blocking)` or `(deferrable)`;
   - `**Kind:**`, when present, is `proof` (the default) or `search`; a search milestone
@@ -31,8 +31,6 @@ Checks, in order:
     only with `user approved <date>`), `**Give up:**`, `**May change:**`, `**Measure:**` and
     `**Hold-out:**`, needs no criteria, and its proof is `search_log.py --check` → `ok`;
   - `divergent` is no milestone: loc-planning makes that choice before the plan, which builds the pick;
-  - a criterion's test is not a shell check (`grep`, `test -f`, `open`...) and
-    names a test (`test` or `spec` in it), not a source file;
   - a proof (any performer but `agent`) reads `` `<command>` → `<output>` `` and does not just
     open a file;
   - a plan whose `**Source:**` names a `review` (in `loc/inbox/` or `done/`)
@@ -42,16 +40,18 @@ Checks, in order:
     only in `## Review notes`; either may instead be under the review's
     `## Resolution` when already fixed;
   - a plan whose `**Source:**` names a `brainstorm` names at least one of its
-    current decisions (`B-NN`), the ones it covers (`brainstorm_close.py`);
+    current decisions (`B-NN`), the ones it covers (`brainstorm_close.py`), and
+    copies each of its acceptance criteria tied to a covered decision (same `AC-NN`);
   - a plan whose `**Source:**` names a `stuck` file already replanned as another
     plan (`**Replanned:** NNN`) has `**Approved by user:** <date> — <words>`;
-  - with `--ready` (before execution): `## Plan gate` records a round, and
-    the input file named in `**Source:**` is no longer open in `loc/inbox/`;
+  - with `--ready` (before execution): `## Plan gate` records a round, the
+    input file named in `**Source:**` is no longer open in `loc/inbox/`, and
+    the plan is not `**Status:** needs rework` (an older format's plan,
+    reworked by `loc-planning <NNN>` first);
   - the file name gives the queue group and the difficulty,
     `NNN-plan-<group>-<easy|medium|hard>-<topic>.md` (`scripts/plan_queue.py`),
-    and the plan has at most 6 (`easy`), 4 (`medium`) or 3 (`hard`) milestones, not
-    counting an M1 that sets up the test suite (neither with `--ready`: plans written
-    before the rule still run);
+    and the plan has at most 24 (`easy`), 16 (`medium`) or 12 (`hard`) milestones
+    (neither with `--ready`: plans written before the rule still run);
   - every `D-NN` the plan names is in `loc/PRD.md` or the plan's `## PRD fragment`,
     or the plan points to the `NNN-question-…` file that asks the user about it;
   - no expanded path of this plugin: a plan names plugin files as
@@ -72,7 +72,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import frame  # noqa: E402
 
-REQUIRED = ["Goal", "Out of scope", "Not defended against", "Code context", "Milestones", "Risks and decisions"]
+REQUIRED = ["Goal", "Acceptance criteria", "Out of scope", "Not defended against", "Code context", "Milestones", "Risks and decisions"]
 DEFENCE = "Not defended against"
 HISTORY = {"Plan gate", "Review notes", "PRD fragment", "Resolution"}
 FORBIDDEN = [
@@ -86,13 +86,15 @@ PHRASE = re.compile(
     re.IGNORECASE,
 )
 PLACEHOLDER = re.compile(
-    r"<(what |who or what|name|file:line|command|expected|a risk|optional|deliberately|empty until|test file)[^>]*>"
+    r"<(what |who or what|name|file:line|command|expected|a risk|a check|optional|deliberately|empty until|test file)[^>]*>"
 )
 CODE = re.compile(r"`[^`]*`")
 COMMENT = re.compile(r"<!--.*?-->", re.S)
 PROOF = re.compile(r"^\*\*Proof:\*\*")
-CRITERIA = re.compile(r"^\*\*Criteria:\*\*\s*$")
-CRITERION = re.compile(r"^- (K\d+)( \(behaviour\))?: (?P<what>.+?)(?: → (?P<test>.*))?$")
+CRITERIA = re.compile(r"^\*\*Criteria:\*\*")
+ACCEPTANCE = "Acceptance criteria"
+AC_LINE = re.compile(r"^- (?P<id>AC-\d{2,})(?: \([^)]*\))?: \S")
+AC_PROOF = re.compile(r"^\*\*Proof:\*\*\s*`?(?P<id>AC-\d{2,})`?\s*$")
 PERFORMER = re.compile(r"^\*\*Performer:\*\*\s*(?P<value>.*?)\s*$")
 PERFORMERS = re.compile(r"^(auto|agent|user \((blocking|deferrable)\))$")
 MANUAL_CHECK = re.compile(r"^\*\*Manual check:\*\*")
@@ -105,11 +107,6 @@ SEARCH_BUDGET = re.compile(r"^(?P<n>\d+)\b(?P<rest>.*)$")
 BUDGET_LIMIT = 50
 USER_APPROVED = re.compile(r"user approved \d{4}-\d{2}-\d{2}")
 NO_TESTS = re.compile(r"^\*\*No tests:\*\*\s*(?P<reason>.*?)\s*$")
-SUITE = "TEST-PLAN.md"
-# A criterion's "test" that is really a shell check: it proves a word or a file exists, not behaviour.
-SHELL_CHECK = re.compile(r"^`\s*(grep|test|open|start|xdg-open|ls|cat|find|echo|wc|type|dir|curl)\b|&&|\|\||[|;]")
-# A criterion names a test: test frameworks put "test" or "spec" in file or test names.
-TEST_NAME = re.compile(r"test|spec", re.I)
 # A command and an arrow, but the expected result written as prose.
 PROSE_RESULT = re.compile(r"^\*\*Proof:\*\*\s*`[^`]+`\s*→\s*(?P<result>[^`\s][^`]*?)\s*$")
 CHECKABLE_PROOF = re.compile(r"^\*\*Proof:\*\*\s*`(?P<command>[^`]+)`\s*→\s*`[^`]+`")
@@ -183,9 +180,10 @@ def normal(text: str) -> str:
     return text.lower() if os.name == "nt" else text
 
 
-def check_milestone(name: str, criteria: list, performer, issues: list, tested: dict) -> None:
-    """criteria: [(line number, text)]; performer: (line number, value) or None;
-    tested: {"criteria", "no_tests" (reason or None), "suite"} seen in the milestone."""
+def check_milestone(name: str, performer, issues: list, tested: dict, plan: dict) -> None:
+    """performer: (line number, value) or None; tested: what the milestone holds ("criteria": the
+    line of an old `**Criteria:**`, "no_tests": reason or None, "proofs", "manual", "kind", "fields");
+    plan: {"acs": the plan's AC ids, "fast": the `Fast tests:` command or None}."""
     kind = tested.get("kind")
     if kind is not None and kind[1] == "divergent":
         # The variants and the user's pick come before the plan, so no milestone builds on an unpicked one.
@@ -199,20 +197,35 @@ def check_milestone(name: str, criteria: list, performer, issues: list, tested: 
     if kind is not None and kind[1] == "search":
         check_search(name, tested, issues)
         return
+    if tested["criteria"]:
+        issues.append({"line": tested["criteria"], "format": True, "problem": f"{name}: loc/ format 6 has no **Criteria:** in a "
+                       "milestone: no test is written before the code; move each criterion to ## Acceptance "
+                       "criteria as `- AC-NN: <check>` (QA tests them at the plan's end)"})
     if tested["no_tests"] == "":
         issues.append({"line": 0, "problem": f"{name}: **No tests:** needs a reason, e.g. 'documents only'"})
-    elif not (tested["criteria"] or tested["no_tests"] or tested["suite"]):
-        issues.append({"line": 0, "problem": f"{name}: no **Criteria:** (with tests) and no "
-                       "**No tests:** <reason>; a milestone that changes code needs criteria"})
     if not tested.get("proofs"):
         issues.append({"line": 0, "problem": f"{name}: no **Proof:** line"})
     for proof in tested.get("proofs", []):
-        check_proof(name, proof, performer, issues)
-    check_milestone_rest(name, criteria, performer, issues, tested)
+        check_proof(name, proof, performer, issues, plan["acs"])
+    if plan["fast"] and tested["no_tests"] is None:
+        fast = " ".join(plan["fast"].split())
+        if not any(fast in " ".join(proof[1].split()) for proof in tested.get("proofs", [])):
+            issues.append({"line": 0, "format": True, "problem": f"{name}: a milestone that changes code runs the project's fast "
+                           f"tests in a proof: '**Proof:** `{plan['fast']}` → `<expected output>`' (CLAUDE.md "
+                           "Commands, Fast tests:); a milestone that changes only documents says "
+                           "**No tests:** <reason>"})
+    check_milestone_rest(name, performer, issues, tested)
 
 
-def check_proof(name: str, proof: tuple, performer, issues: list) -> None:
-    """One `**Proof:**` line: `<command>` → `<output>`, a single command that does more than open a file."""
+def check_proof(name: str, proof: tuple, performer, issues: list, acs: set) -> None:
+    """One `**Proof:**` line: `<command>` → `<output>`, a single command that does more than open a file,
+    or `AC-NN`, an acceptance criterion of the plan, tested by QA."""
+    criterion = AC_PROOF.match(proof[1])
+    if criterion:
+        if criterion.group("id") not in acs:
+            issues.append({"line": proof[0], "problem": f"{name}: the proof names {criterion.group('id')}, "
+                           "which is not in ## Acceptance criteria"})
+        return
     if performer is None or performer[1] != "agent":
         match = CHECKABLE_PROOF.match(proof[1])
         prose = PROSE_RESULT.match(proof[1])
@@ -222,8 +235,8 @@ def check_proof(name: str, proof: tuple, performer, issues: list) -> None:
                            f"found: '{prose.group('result')}'"})
         elif not match:
             issues.append({"line": proof[0], "problem": f"{name}: an automatic proof reads "
-                           "'**Proof:** `<command>` → `<expected output>`'; what only a person can see goes "
-                           "into **Manual check:**, after this proof"})
+                           "'**Proof:** `<command>` → `<expected output>`' or '**Proof:** AC-NN'; what only a "
+                           "person can see goes into **Manual check:**, after this proof"})
         elif BROWSER.match(match.group("command")):
             issues.append({"line": proof[0], "problem": f"{name}: the proof only opens a file; "
                            "run a test command; what only a person can see goes into **Manual check:**"})
@@ -233,7 +246,7 @@ def check_proof(name: str, proof: tuple, performer, issues: list) -> None:
                            f"{CHAIN.search(match.group('command')).group(0)!r}", "format": True})
 
 
-def check_milestone_rest(name: str, criteria: list, performer, issues: list, tested: dict) -> None:
+def check_milestone_rest(name: str, performer, issues: list, tested: dict) -> None:
     user = performer is not None and performer[1].startswith("user")
     if performer is not None and not PERFORMERS.match(performer[1]):
         issues.append({"line": performer[0], "problem": f"{name}: performer must be auto, agent, "
@@ -244,29 +257,28 @@ def check_milestone_rest(name: str, criteria: list, performer, issues: list, tes
     if tested.get("manual") and not user:
         issues.append({"line": tested["manual"], "problem": f"{name}: **Manual check:** needs "
                        "**Performer:** user (blocking) or user (deferrable)"})
-    if tested["criteria"] and criteria and all((CRITERION.match(t) and (CRITERION.match(t).group("test") or "")
-                                                .strip() == "manual") for _, t in criteria):
-        issues.append({"line": criteria[0][0], "problem": f"{name}: the user checks after your tests, not "
-                       "instead of them: add criteria with tests for what a command can check (logic, data, "
-                       "errors); only what a person must see goes into **Manual check:**"})
-    for number, text in criteria:
-        match = CRITERION.match(text)
+
+
+def check_acceptance(lines: list, issues: list) -> set:
+    """`## Acceptance criteria`: [(line number, text)] → the AC ids; each line one criterion."""
+    acs = set()
+    for number, line in lines:
+        text = COMMENT.sub("", line).strip()
+        if not text:
+            continue
+        match = AC_LINE.match(text)
         if not match:
-            issues.append({"line": number, "problem": f"{name}: criterion must read "
-                           "'- K<n>: <what the code must do> → `<test>`'"})
-            continue
-        test = (match.group("test") or "").strip()
-        if test == "manual" and user and not match.group(2):
-            continue
-        if not re.fullmatch(r"`[^`]+`", test):
-            issues.append({"line": number, "problem": f"{name}: criterion {match.group(1)} has no test "
-                           "(→ `<test file and name>`)"})
-        elif SHELL_CHECK.search(test):
-            issues.append({"line": number, "problem": f"{name}: criterion {match.group(1)}: {test} is a shell "
-                           "check, not a test; name a test that checks the behaviour (`test_app.py::test_polish`)"})
-        elif not TEST_NAME.search(test):
-            issues.append({"line": number, "problem": f"{name}: criterion {match.group(1)}: {test} names no "
-                           "test; give the test file and the test's name (`tests/app.test.js::polish greeting`)"})
+            issues.append({"line": number, "problem": "## Acceptance criteria: each line reads "
+                           "'- AC-NN: <a check that can be seen as done or not>' (from a brainstorm: "
+                           "'- AC-NN (B-NN): …'; added in a run: '- AC-NN (added in run): …')"})
+        elif match.group("id") in acs:
+            issues.append({"line": number, "problem": f"## Acceptance criteria: {match.group('id')} twice"})
+        else:
+            acs.add(match.group("id"))
+    if not acs:
+        issues.append({"line": 0, "format": True, "problem": "## Acceptance criteria lists no criterion: QA tests the plan "
+                       "against them at its end ('- AC-01: `greet(\"Ann\", \"de\")` returns `\"Hallo, Ann\"`')"})
+    return acs
 
 
 def check_search(name: str, tested: dict, issues: list) -> None:
@@ -306,14 +318,12 @@ def project_dir() -> Path:
     return PROJECT or Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 
 
-def has_suite(project: Path) -> bool:
-    """A test suite is `loc/TEST-PLAN.md` plus a test command in `CLAUDE.md` `## Commands`:
-    the file alone can be written in a minute and proves nothing runs."""
-    return (project / "loc" / SUITE).is_file() and frame.has_test_command(project)
-
-
 def check_ready(text: str, issues: list) -> None:
-    """Planning finished: the gate is recorded and the input file is closed."""
+    """Planning finished: the gate is recorded, the input file is closed and the plan needs no rework."""
+    status = re.search(r"^\*\*Status:\*\*\s*needs rework.*$", text, re.MULTILINE)
+    if status:
+        issues.append({"line": 0, "problem": f"{status.group(0).strip()}: the plan was written for an older "
+                       "loc/ format; rework it first: /masterskills:loc-planning <its number>"})
     section, record = None, []
     for line in text.splitlines():
         if line.startswith("## "):
@@ -406,12 +416,23 @@ def check_brainstorm(text: str, issues: list) -> None:
             continue
         decisions = "\n".join(sections_of(path.read_text(encoding="utf-8", errors="replace")).get("Decisions", []))
         current = {m.group(2) for m in BRAINSTORM_DECISION.finditer(decisions) if not m.group(1)}
+        covered = current & set(re.findall(r"\bB-\d{2,}\b", source.group(1)))
         if current and not current & set(re.findall(r"\bB-\d{2,}\b", text)):
             issues.append({"line": 0, "format": True, "problem": (
                 f"the plan names no decision of {match.group(0)}: list those it covers in **Source:** "
                 f"(e.g. `{match.group(0)} B-01, B-03`)")})
+        own = set(AC_ID.findall("\n".join(sections_of(text).get(ACCEPTANCE, []))))
+        for line in sections_of(path.read_text(encoding="utf-8", errors="replace")).get(ACCEPTANCE, []):
+            criterion = BRAINSTORM_AC.match(line.strip())
+            if (criterion and criterion.group("id") not in own
+                    and covered & set(re.findall(r"\bB-\d{2,}\b", criterion.group("refs")))):
+                issues.append({"line": 0, "problem": (
+                    f"{criterion.group('id')} of {match.group(0)} belongs to a decision this plan covers: copy it "
+                    f"into ## Acceptance criteria with the same number ('{line.strip()}')")})
 
 
+AC_ID = re.compile(r"^- (AC-\d{2,})", re.M)
+BRAINSTORM_AC = re.compile(r"^- (?P<id>AC-\d{2,}) \((?P<refs>[^)]*)\):")
 REPLANNED = re.compile(r"^\*\*Replanned:\*\*\s*(\d{3,})", re.M)
 APPROVED = re.compile(r"^\*\*Approved by user:\*\*\s*\S", re.M)
 
@@ -459,16 +480,27 @@ def check(text: str) -> dict:
     section = None
     milestones = proofs = 0
     in_fence = False
-    milestone, criteria, performer, in_criteria = None, [], None, False
+    milestone, performer = None, None
     tested = {}
-    any_criteria = first_sets_up_suite = False
+    plan = {"acs": set(), "fast": frame.fast_tests(project_dir())}
+    lines = text.splitlines()
+    acceptance, reading = None, False
+    for number, line in enumerate(lines, 1):  # the criteria first: a proof may name one
+        if line.startswith("## "):
+            reading = line[3:].strip() == ACCEPTANCE
+            if reading:
+                acceptance = []
+        elif reading:
+            acceptance.append((number, line))
+    if acceptance is not None:
+        plan["acs"] = check_acceptance(acceptance, issues)
 
     def close_milestone():
         if milestone:
-            check_milestone(milestone, criteria, performer, issues, tested)
+            check_milestone(milestone, performer, issues, tested, plan)
 
     roots = plugin_roots()
-    for number, line in enumerate(text.splitlines(), 1):
+    for number, line in enumerate(lines, 1):
         if section not in HISTORY:
             for problem in plugin_path_problems(line, roots):
                 issues.append({"line": number, "problem": problem})
@@ -479,7 +511,7 @@ def check(text: str) -> dict:
             continue
         if line.startswith("## "):
             close_milestone()
-            milestone, criteria, performer, in_criteria = None, [], None, False
+            milestone, performer = None, None
             section = line[3:].strip()
             sections.add(section)
             continue
@@ -490,34 +522,21 @@ def check(text: str) -> dict:
         if section == "Milestones" and line.startswith("### "):
             close_milestone()
             milestones += 1
-            milestone, criteria, performer, in_criteria = f"M{milestones}", [], None, False
-            tested = {"criteria": False, "no_tests": None, "suite": SUITE in line}
+            milestone, performer = f"M{milestones}", None
+            tested = {"criteria": None, "no_tests": None}
         elif milestone and CRITERIA.match(line):
-            in_criteria = True
-            tested["criteria"] = any_criteria = True
+            tested["criteria"] = number
         elif milestone and NO_TESTS.match(line):
             tested["no_tests"] = NO_TESTS.match(line).group("reason")
-            in_criteria = False
-        elif milestone and in_criteria and line.startswith("- "):
-            criteria.append((number, line))
         elif milestone and MANUAL_CHECK.match(line):
             tested["manual"] = number
-            in_criteria = False
         elif milestone and KIND.match(line):
             tested["kind"] = (number, KIND.match(line).group("value"))
-            in_criteria = False
         elif milestone and SEARCH_FIELD.match(line):
             field = SEARCH_FIELD.match(line)
             tested.setdefault("fields", {})[field.group("key")] = (number, field.group("value"))
-            in_criteria = False
         elif milestone and PERFORMER.match(line):
             performer = (number, PERFORMER.match(line).group("value"))
-            in_criteria = False
-        elif line.strip():
-            in_criteria = False
-        if milestone and SUITE in line:
-            tested["suite"] = True
-            first_sets_up_suite = first_sets_up_suite or milestone == "M1"
         if PROOF.match(line):
             proofs += 1
             if milestone:
@@ -531,40 +550,31 @@ def check(text: str) -> dict:
 
     close_milestone()
     for name in REQUIRED:
-        if name not in sections:
-            issues.append({"line": 0, "problem": f"missing section: ## {name}"})
+        if name not in sections:  # a plan of an older format gets **Status:** needs rework from migrate.py
+            issues.append({"line": 0, "problem": f"missing section: ## {name}", **({"format": True} if name == ACCEPTANCE else {})})
     if DEFENCE in sections and defended == 0:
         issues.append({"line": 0, "problem": f"empty section: ## {DEFENCE} (write `- none` when nothing)"})
     if milestones == 0:
         issues.append({"line": 0, "problem": "no milestones (### headings under ## Milestones)"})
     if proofs == 0:
         issues.append({"line": 0, "problem": "no **Proof:** lines"})
-    project = project_dir()
-    if any_criteria and not first_sets_up_suite and not has_suite(project):
-        issues.append({"line": 0, "problem": "the project has no test suite (loc/TEST-PLAN.md and a test "
-                       "command in CLAUDE.md Commands): M1 must set up the test suite (framework, test command "
-                       "in CLAUDE.md Commands, smoke test, loc/TEST-PLAN.md); do not create loc/TEST-PLAN.md "
-                       "while planning, M1 creates it"})
-
-    return {"ok": not issues, "milestones": milestones, "proofs": proofs, "issues": issues,
-            "suite_milestone": first_sets_up_suite}
+    return {"ok": not issues, "milestones": milestones, "proofs": proofs, "issues": issues}
 
 
 def own_issues(path: Path) -> list:
-    """The `--ready` problems of the plan itself: a project without a test suite is not one."""
+    """The `--ready` problems of the plan itself, format rules added since left out."""
     text = path.read_text(encoding="utf-8", errors="replace")
     result = check(text)
     check_review(text, result["issues"])
     check_decisions(text, result["issues"])
     check_ready(text, result["issues"])
-    return [issue["problem"] for issue in result["issues"] if not issue.get("format")
-            and not issue["problem"].startswith("the project has no test suite")]
+    return [issue["problem"] for issue in result["issues"] if not issue.get("format")]
 
 
 NAME = re.compile(r"^\d{3,}-plan-(\d+)-(easy|medium|hard)-[a-z0-9][a-z0-9-]*\.md$")
 
 
-LIMITS = {"easy": 12, "medium": 8, "hard": 6}
+LIMITS = {"easy": 24, "medium": 16, "hard": 12}
 
 
 def source_numbers(text: str) -> set:
@@ -588,13 +598,12 @@ def check_join(plan: Path, text: str, result: dict) -> None:
 
 
 def check_name(name: str, result: dict) -> None:
-    """The name gives the group and the difficulty, and the plan keeps to its milestone limit
-    (the M1 that sets up the test suite is not counted)."""
+    """The name gives the group and the difficulty, and the plan keeps to its milestone limit."""
     issues = result["issues"]
     match = NAME.match(name)
     if match:
         limit = LIMITS[match.group(2)]
-        count = result["milestones"] - (1 if result.get("suite_milestone") else 0)
+        count = result["milestones"]
         if count > limit:
             issues.append({"line": 0, "problem": f"{match.group(2)} plan with {count} milestones, the limit is "
                            f"{limit}: split it into several plans (loc-planning step 5)"})

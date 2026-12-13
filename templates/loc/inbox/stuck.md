@@ -6,16 +6,16 @@
 **Created:** {DATE}
 **Source:** {SOURCE}
 **Created by:** {BY}
-**Stuck gates:** <every gate with a section below, e.g. `final-review`, `plan gate`>
+**Stuck gates:** <every gate with a section below, e.g. `qa`, `plan gate`>
 
-<!-- One file per plan run, only for the final review and the plan gate:
-a stuck milestone or QA gate is recorded in the plan's `## Stuck gates`.
-Every stuck gate adds its own section (`## final-review`, `## plan gate`)
+<!-- One file per plan run, only for the QA step and the plan gate:
+a stuck milestone gate is recorded in the plan's `## Stuck gates`.
+Every stuck gate adds its own section (`## qa`, `## plan gate`)
 and adds itself to **Stuck gates:**. -->
 
-## <gate, e.g. final-review>
+## <gate, e.g. qa>
 
-**Gate:** <final review | plan gate> of <plan path>
+**Gate:** <QA step | plan gate> of <plan path>
 **Architect (Triage):** <its verdict and reason in one or two sentences>
 **Next:** <the new `deferred`, `question` or plan file, or "rounds 4–6">
 

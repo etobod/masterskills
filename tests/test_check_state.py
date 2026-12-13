@@ -27,22 +27,14 @@ def state(gates: dict) -> dict:
     }
 
 
-PLAN_WITH_CRITERIA = """**Status:** done 2026-10-16
+PLAN = """**Status:** done 2026-10-16
+
+## Acceptance criteria
+- AC-01: `greet("Ann", "pl")` returns `"Cześć, Ann"`
 
 ## Milestones
 
 ### M1 — powitanie
-**Criteria:**
-- K1: `greet("Ann", "pl")` zwraca `"Cześć, Ann"` → `test_app.py::GreetTest::test_polish`
-**Proof:** `python -m unittest` → `OK`
-"""
-
-PLAN_WITH_BEHAVIOUR = """## Milestones
-
-### M1 — powitanie
-**Criteria:**
-- K1: `greet("Ann", "pl")` zwraca `"Cześć, Ann"` → `test_app.py::GreetTest::test_polish`
-- K2 (behaviour): nieznany język daje angielskie powitanie → `test_app.py::GreetTest::test_unknown`
 **Proof:** `python -m unittest` → `OK`
 """
 
@@ -79,25 +71,24 @@ class CheckStateTest(unittest.TestCase):
 
     def test_stuck_milestone_is_recorded_in_the_plan(self):
         plan = ("**Status:** done 2026-10-22\n\n## Milestones\n\n### M1 — powitanie\n**Proof:** `x` → `1`\n\n"
-                "## Stuck gates\n\n### M1 code-review\n**Remains:**\n{point}\n**Rounds:**\n1. x\n"
+                "## Stuck gates\n\n### M1 proof\n**Remains:**\n{point}\n**Rounds:**\n1. x\n"
                 "**Continued with:** the last fix; rounds went in circles: no\n\n## Resolution\n")
-        gates = {"M1/proof": {"rounds": 1, "passed": True, "stuck": None},
-                 "M1/code-review": {"rounds": 3, "passed": False, "stuck": "plan"},
-                 "final-review": {"rounds": 1, "passed": True, "stuck": None}}
+        gates = {"M1/proof": {"rounds": 3, "passed": False, "stuck": "plan"},
+                 "qa": {"rounds": 1, "passed": True, "stuck": None}}
         data = {**state(gates), "phase": "done", "commit": "skipped: test",
                 "milestones": [{"id": "M1", "status": "stuck", "start": "abc1234", "end": "def5678"}]}
-        resolved = plan.format(point="- ✅ resolved in final review: `app.py:3`")
+        resolved = plan.format(point="- ✅ resolved in the QA step: `app.py:3`")
         code, out = self.run_check(data, plan=resolved)
         self.assertEqual(code, 0, out)
-        missing = resolved.replace("### M1 code-review", "### M1 proof")
+        missing = resolved.replace("### M1 proof", "### M1 design")
         code, out = self.run_check(data, plan=missing)
         self.assertEqual(code, 1)
-        self.assertTrue(any("### M1 code-review" in p for p in out["problems"]), out)
+        self.assertTrue(any("### M1 proof" in p for p in out["problems"]), out)
         open_point = plan.format(point="- `app.py:3` — still parses 05:00")
         code, out = self.run_check(data, plan=open_point)
         self.assertEqual(code, 1)
         self.assertTrue(any("triage" in p for p in out["problems"]), out)
-        triaged = {**gates, "final-review": {**gates["final-review"], "triage": ["plan"]}}
+        triaged = {**gates, "qa": {**gates["qa"], "triage": ["plan"]}}
         code, out = self.run_check({**data, "gates": triaged}, plan=open_point)
         self.assertEqual(code, 0, out)
 
@@ -111,21 +102,17 @@ class CheckStateTest(unittest.TestCase):
         asked = {**base, "question": "loc/inbox/008-U-question-cache.md"}
         self.assertEqual(self.run_check({**state({}), "deviations": [asked]})[0], 0)
 
-    def test_red_gate_with_output_is_valid(self):
-        red = {"rounds": 1, "passed": True, "stuck": None,
-               "output": "AssertionError: 'Hello, Ann' != 'Cześć, Ann'"}
-        code, out = self.run_check(state({"M1/red": red, "M1/proof": {"rounds": 1, "passed": False, "stuck": None}}))
-        self.assertEqual(code, 0, out)
-
-    def test_passed_red_gate_needs_the_output(self):
-        code, out = self.run_check(state({"M1/red": {"rounds": 1, "passed": True, "stuck": None}}))
-        self.assertEqual(code, 1)
-        self.assertIn("gates.M1/red.output", "\n".join(out["problems"]))
-
     def test_unknown_gate_is_rejected(self):
-        code, out = self.run_check(state({"M1/green": {"rounds": 1, "passed": True, "stuck": None}}))
+        # Gates of runs before loc/ format 6 are unknown too: format 6 stops those runs.
+        for name in ("M1/green", "M1/red", "M1/code-review", "final-review"):
+            code, out = self.run_check(state({name: {"rounds": 1, "passed": True, "stuck": None}}))
+            self.assertEqual(code, 1, name)
+            self.assertIn("unknown gate", "\n".join(out["problems"]))
+
+    def test_review_key_of_an_older_run_is_unknown(self):
+        code, out = self.run_check({**state({}), "review": "milestone"})
         self.assertEqual(code, 1)
-        self.assertIn("unknown gate", "\n".join(out["problems"]))
+        self.assertIn("unknown keys: ['review']", out["problems"])
 
     def test_design_gate_and_its_notes_are_valid(self):
         # references/design.md records the light design review as M<n>/design, its notes as (M<n> design).
@@ -149,16 +136,15 @@ class CheckStateTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("search-M1.md", "\n".join(out["problems"]))
 
-    def test_red_gate_of_a_missing_milestone_is_rejected(self):
-        code, out = self.run_check(state({"M2/red": {"rounds": 0, "passed": False, "stuck": None}}))
+    def test_gate_of_a_missing_milestone_is_rejected(self):
+        code, out = self.run_check(state({"M2/proof": {"rounds": 0, "passed": False, "stuck": None}}))
         self.assertEqual(code, 1)
         self.assertIn("no such milestone", "\n".join(out["problems"]))
 
     def finished(self, phase: str, gates: dict) -> dict:
-        """A run past its last milestone, whose milestone and final review gates passed."""
+        """A run past its last milestone, whose milestone gate passed."""
         passed = {"rounds": 1, "passed": True, "stuck": None}
-        data = state({"M1/red": {**passed, "output": "AssertionError"}, "M1/proof": passed,
-                      "M1/code-review": passed, "final-review": passed, **gates})
+        data = state({"M1/proof": passed, **gates})
         data.update(plan="loc/inbox/done/007-plan-powitania.md", phase=phase)
         data["milestones"][0].update(status="done", end="def5678")
         if phase == "done":
@@ -169,123 +155,76 @@ class CheckStateTest(unittest.TestCase):
         code, out = self.run_check({**state({"qa": {"rounds": 1, "passed": False, "stuck": None}}), "phase": "qa"})
         self.assertEqual(code, 0, out)
 
-    def test_journal_without_qa_gate_fails_when_the_plan_has_criteria(self):
-        code, out = self.run_check(self.finished("journal", {}), PLAN_WITH_CRITERIA)
-        self.assertEqual(code, 1)
-        self.assertIn("gates.qa", "\n".join(out["problems"]))
+    def test_journal_needs_the_qa_step(self):
+        # Every plan ends in the QA step: it holds the tests and the final review (B-23).
+        for plan in (PLAN, "**Status:** done 2026-10-16\n\n## Milestones\n\n### M1 — opis\n"
+                           "**No tests:** documents only\n**Proof:** `grep x` → `1`\n"):
+            code, out = self.run_check(self.finished("journal", {}), plan)
+            self.assertEqual(code, 1)
+            self.assertIn("gates.qa: journal and done need a QA step that passed or went stuck", out["problems"])
 
     def test_journal_after_passed_qa_is_valid(self):
-        code, out = self.run_check(self.finished("journal", {"qa": {"rounds": 2, "passed": True, "stuck": None}}),
-                                   PLAN_WITH_CRITERIA)
+        code, out = self.run_check(self.finished("journal", {"qa": {"rounds": 2, "passed": True, "stuck": None}}), PLAN)
         self.assertEqual(code, 0, out)
 
-    def test_journal_without_qa_is_valid_for_a_plan_without_criteria(self):
-        code, out = self.run_check(self.finished("done", {}), "**Status:** done 2026-10-16\n\n"
-                                   "## Milestones\n\n### M1 — opis\n**No tests:** tylko dokumenty\n"
-                                   "**Proof:** `grep x` → `1`\n")
+    def test_done_milestone_needs_no_red_gate_or_code_review(self):
+        code, out = self.run_check(self.finished("done", {"qa": {"rounds": 1, "passed": True, "stuck": None}}), PLAN)
         self.assertEqual(code, 0, out)
 
-    def test_done_milestone_of_an_old_run_needs_no_code_review(self):
-        # Runs of 2.30-2.31 had no per-milestone review and no "review" key.
-        qa = {"qa": {"rounds": 1, "passed": True, "stuck": None}}
-        for review in (None, {"rounds": 1, "passed": True, "stuck": None}):  # a 2.30-2.31 run, a run older than 2.30
-            data = self.finished("done", qa)
-            if review is None:
-                del data["gates"]["M1/code-review"]
-            else:
-                data["gates"]["M1/code-review"] = review
-            code, out = self.run_check(data, PLAN_WITH_CRITERIA)
-            self.assertEqual(code, 0, out)
-
-    def test_done_milestone_needs_a_quick_code_review(self):
-        qa = {"qa": {"rounds": 1, "passed": True, "stuck": None}}
-        data = self.finished("done", qa)
-        data["review"] = "milestone"
-        del data["gates"]["M1/code-review"]
-        code, out = self.run_check(data, PLAN_WITH_CRITERIA)
+    def test_stuck_qa_names_its_stuck_file_and_needs_triage(self):
+        stuck = "loc/inbox/008-stuck-x.md"
+        data = self.finished("journal", {"qa": {"rounds": 3, "passed": False, "stuck": "plan"}})
+        code, out = self.run_check(data, PLAN)
         self.assertEqual(code, 1)
-        self.assertIn("gates.M1/code-review: M1 is done without a passed quick code review", out["problems"])
-        data["gates"]["M1/code-review"] = {"rounds": 1, "passed": True, "stuck": None,
-                                           "pending": ["app.py:3 — non-blocking: a retry logs twice",
-                                                       "README.md — blocking: the new flag is missing"]}
-        code, out = self.run_check(data, PLAN_WITH_CRITERIA)
-        self.assertEqual(code, 0, out)
-
-    def test_review_takes_only_milestone(self):
-        data = self.finished("done", {"qa": {"rounds": 1, "passed": True, "stuck": None}})
-        data["review"] = "plan"
-        code, out = self.run_check(data, PLAN_WITH_CRITERIA)
+        self.assertIn("a stuck file for qa", "\n".join(out["problems"]))
+        data["gates"]["qa"]["stuck"] = stuck
+        code, out = self.run_check(data, PLAN, files=(stuck,))
         self.assertEqual(code, 1)
-        self.assertIn("review: expected one of ['milestone']", out["problems"])
-
-    def test_pending_only_in_a_code_review_gate(self):
-        data = self.finished("done", {"qa": {"rounds": 1, "passed": True, "stuck": None, "pending": ["a.py:1 — non-blocking: y"]}})
-        data["gates"]["M1/code-review"] = {"rounds": 1, "passed": True, "stuck": None, "pending": ["a.py:1 — blocking: ok", "a.py:2 — retry logs twice", 3]}
-        code, out = self.run_check(data, PLAN_WITH_CRITERIA)
-        self.assertEqual(code, 1)
-        problems = " | ".join(out["problems"])
-        self.assertIn("gates.qa.pending: only a M<n>/code-review gate has it", problems)
-        self.assertNotIn("gates.M1/proof.pending", problems)
-        self.assertIn("gates.M1/code-review.pending: expected a list of findings", problems)
-
-    def test_done_milestone_with_criteria_needs_a_red_gate_or_a_deviation(self):
-        data = self.finished("done", {"qa": {"rounds": 1, "passed": True, "stuck": None}})
-        del data["gates"]["M1/red"]
-        code, out = self.run_check(data, PLAN_WITH_CRITERIA)
-        self.assertEqual(code, 1)
-        self.assertIn("gates.M1/red: M1 has **Criteria:**", "\n".join(out["problems"]))
-        data["deviations"] = [{"milestone": "M1", "rule": 3, "note": "tests already existed and failed"}]
-        code, out = self.run_check(data, PLAN_WITH_CRITERIA)
-        self.assertEqual(code, 0, out)
-
-    def test_journal_needs_the_final_review(self):
-        data = self.finished("journal", {"qa": {"rounds": 1, "passed": True, "stuck": None}})
-        del data["gates"]["final-review"]
-        code, out = self.run_check(data, PLAN_WITH_CRITERIA)
-        self.assertEqual(code, 1)
-        self.assertIn("gates.final-review", "\n".join(out["problems"]))
-        data["gates"]["final-review"] = {"rounds": 3, "passed": False, "stuck": "loc/inbox/008-stuck-x.md"}
-        code, out = self.run_check(data, PLAN_WITH_CRITERIA, files=("loc/inbox/008-stuck-x.md",))
-        self.assertEqual(code, 1)
-        self.assertIn("gates.final-review.triage", "\n".join(out["problems"]))
-        for verdict in ("ask", "plan"):
-            data["gates"]["final-review"]["triage"] = [verdict]
-            code, out = self.run_check(data, PLAN_WITH_CRITERIA, files=("loc/inbox/008-stuck-x.md",))
+        self.assertIn("gates.qa.triage", "\n".join(out["problems"]))
+        for verdict in ("ask", "plan", "let go", "search"):
+            data["gates"]["qa"]["triage"] = [verdict]
+            code, out = self.run_check(data, PLAN, files=(stuck,))
             self.assertEqual(code, 0, (verdict, out))
 
-    def test_final_review_triage(self):
+    def test_qa_triage(self):
         stuck = "loc/inbox/008-stuck-x.md"
 
-        def check(gate: dict, phase: str = "final-review", name: str = "final-review") -> tuple:
-            data = self.finished(phase, {"qa": {"rounds": 1, "passed": True, "stuck": None}})
+        def check(gate: dict, phase: str = "qa", name: str = "qa") -> tuple:
+            data = self.finished(phase, {})
             data["gates"][name] = gate
-            return self.run_check(data, PLAN_WITH_CRITERIA, files=(stuck,))
+            return self.run_check(data, PLAN, files=(stuck,))
 
         for rounds in (4, 5, 6):
             code, out = check({"rounds": rounds, "passed": False, "stuck": stuck, "triage": ["retry"]})
             self.assertEqual(code, 0, (rounds, out))
         code, out = check({"rounds": 6, "passed": False, "stuck": stuck, "triage": ["retry", "ask"]}, "journal")
         self.assertEqual(code, 0, out)
-        # A search plan ends the triage like plan or ask, also after round 6.
-        for triage in (["search"], ["retry", "search"]):
-            code, out = check({"rounds": 3 * len(triage), "passed": False, "stuck": stuck, "triage": triage}, "journal")
-            self.assertEqual(code, 0, (triage, out))
         for gate, phase, name in (
-                ({"rounds": 7, "passed": False, "stuck": stuck, "triage": ["retry"]}, "final-review", "final-review"),
-                ({"rounds": 4, "passed": False, "stuck": stuck}, "final-review", "final-review"),
-                ({"rounds": 3, "passed": False, "stuck": stuck, "triage": ["retry", "retry"]}, "final-review", "final-review"),
-                ({"rounds": 3, "passed": False, "stuck": stuck, "triage": ["later"]}, "final-review", "final-review"),
-                ({"rounds": 3, "passed": False, "stuck": stuck, "triage": ["ask"]}, "final-review", "qa"),
-                ({"rounds": 4, "passed": False, "stuck": stuck, "triage": ["retry"]}, "journal", "final-review")):
+                ({"rounds": 7, "passed": False, "stuck": stuck, "triage": ["retry"]}, "qa", "qa"),
+                ({"rounds": 4, "passed": False, "stuck": stuck}, "qa", "qa"),
+                ({"rounds": 3, "passed": False, "stuck": stuck, "triage": ["retry", "retry"]}, "qa", "qa"),
+                ({"rounds": 3, "passed": False, "stuck": stuck, "triage": ["later"]}, "qa", "qa"),
+                ({"rounds": 3, "passed": False, "stuck": "plan", "triage": ["ask"]}, "qa", "M1/proof"),
+                ({"rounds": 4, "passed": False, "stuck": stuck, "triage": ["retry"]}, "journal", "qa")):
             code, out = check(gate, phase, name)
             self.assertEqual(code, 1, (gate, phase, name, out))
         code, out = check({"rounds": 5, "passed": True, "stuck": stuck, "triage": ["retry"]}, "journal")
         self.assertEqual(code, 0, out)
 
+    def test_verdicts_only_in_the_qa_gate(self):
+        counts = {"confirmed": 1, "needs_validation": 0, "rejected": 2}
+        code, out = self.run_check(self.finished("qa", {"qa": {"rounds": 1, "passed": False, "stuck": None,
+                                                              "verdicts": counts}}), PLAN)
+        self.assertEqual(code, 0, out)
+        data = self.finished("qa", {})
+        data["gates"]["M1/proof"]["verdicts"] = counts
+        code, out = self.run_check(data, PLAN)
+        self.assertIn("gates.M1/proof.verdicts: only the qa gate has them", out["problems"])
+
     def test_done_needs_the_plan_closed(self):
         data = self.finished("done", {"qa": {"rounds": 1, "passed": True, "stuck": None}})
         for status, expected in (("open", 1), ("open — QA failed", 0), ("done 2026-10-16", 0)):
-            plan = PLAN_WITH_CRITERIA.replace("done 2026-10-16", status, 1)
+            plan = PLAN.replace("done 2026-10-16", status, 1)
             code, out = self.run_check(data, plan)
             self.assertEqual(code, expected, (status, out))
 
@@ -297,53 +236,19 @@ class CheckStateTest(unittest.TestCase):
                 data.pop("commit", None)
             else:
                 data["commit"] = commit
-            code, out = self.run_check(data, PLAN_WITH_CRITERIA)
+            code, out = self.run_check(data, PLAN)
             self.assertEqual(code, expected, (commit, out))
             if expected:
                 self.assertIn("commit: phase done", "\n".join(out["problems"]))
 
-    def test_behaviour_criterion_needs_the_test_author(self):
-        red = {"rounds": 1, "passed": True, "stuck": None, "output": "AssertionError: 'Hello, Ann' != 'Hi'"}
-        code, out = self.run_check(state({"M1/red": red}), PLAN_WITH_BEHAVIOUR)
-        self.assertEqual(code, 1)
-        self.assertIn("gates.M1/red.test_author", "\n".join(out["problems"]))
-        code, out = self.run_check(state({"M1/red": {**red, "test_author": True}}), PLAN_WITH_BEHAVIOUR)
-        self.assertEqual(code, 0, out)
-
-    def test_test_author_false_needs_a_deviation(self):
-        red = {"rounds": 1, "passed": True, "stuck": None, "output": "AssertionError", "test_author": False}
-        data = state({"M1/red": red})
-        code, out = self.run_check(data, PLAN_WITH_BEHAVIOUR)
-        self.assertEqual(code, 1)
-        self.assertIn("needs a deviation for M1", "\n".join(out["problems"]))
-        data["deviations"] = [{"milestone": "M1", "rule": 3, "note": "test-author unavailable; tests written inline"}]
-        code, out = self.run_check(data, PLAN_WITH_BEHAVIOUR)
-        self.assertEqual(code, 0, out)
-
-    def test_deferred_names_an_existing_deferred_file(self):
-        deferred = "loc/inbox/008-deferred-powitania-drobne-uwagi.md"
-        code, out = self.run_check({**state({}), "deferred": deferred}, files=(deferred,))
-        self.assertEqual(code, 0, out)
-        code, out = self.run_check({**state({}), "deferred": None})
-        self.assertEqual(code, 0, out)
-
-    def test_deferred_file_must_exist_and_be_deferred(self):
-        code, out = self.run_check({**state({}), "deferred": "loc/inbox/008-deferred-brak.md"})
-        self.assertEqual(code, 1)
-        self.assertIn("does not exist", "\n".join(out["problems"]))
-        other = "loc/inbox/008-stuck-powitania.md"
-        code, out = self.run_check({**state({}), "deferred": other}, files=(other,))
-        self.assertEqual(code, 1)
-        self.assertIn("NNN-deferred", "\n".join(out["problems"]))
-
     def with_notes(self, *lines: str) -> str:
-        return PLAN_WITH_CRITERIA + "\n## Review notes\n" + "\n".join(lines) + "\n\n## Resolution\n"
+        return PLAN + "\n## Review notes\n" + "\n".join(lines) + "\n\n## Resolution\n"
 
     def test_review_notes_in_the_plan_are_valid(self):
         plan = self.with_notes(
-            "- suggestion (M1 code-review): `app.py:3` — komentarz nad złą stałą",
+            "- suggestion (qa): `app.py:3` — komentarz nad złą stałą",
             "",
-            "- unrealistic (final-review): `app.py:5` — encja `&#51;` w raporcie. "
+            "- unrealistic (qa): `app.py:5` — encja `&#51;` w raporcie. "
             "Who produces it: raport pisze model bez encji")
         code, out = self.run_check(self.finished("done", {"qa": {"rounds": 1, "passed": True, "stuck": None}}), plan)
         self.assertEqual(code, 0, out)
@@ -356,14 +261,15 @@ class CheckStateTest(unittest.TestCase):
             self.assertEqual(code, 1, note)
             self.assertIn("Who produces it", "\n".join(out["problems"]))
 
-    def test_non_blocking_note_is_valid(self):
-        plan = self.with_notes("- non-blocking (final-review): `sync.py:52` — ponowienie po timeoucie loguje błąd dwa razy")
+    def test_notes_of_older_runs_are_valid(self):
+        plan = self.with_notes("- non-blocking (final-review): `sync.py:52` — ponowienie po timeoucie loguje błąd dwa razy",
+                               "- suggestion (M1 code-review): `app.py:3` — komentarz")
         code, out = self.run_check(self.finished("done", {"qa": {"rounds": 1, "passed": True, "stuck": None}}), plan)
         self.assertEqual(code, 0, out)
 
     def test_enough_note_is_valid(self):
         plan = self.with_notes(
-            "- enough (M1 code-review): `app.py:7` — „Rano, około siódmej” daje 08:00 przybliżoną. "
+            "- enough (qa): `app.py:7` — „Rano, około siódmej” daje 08:00 przybliżoną. "
             "Reason: pora dnia ta sama, cel to schematy")
         code, out = self.run_check(self.finished("done", {"qa": {"rounds": 1, "passed": True, "stuck": None}}), plan)
         self.assertEqual(code, 0, out)
@@ -394,7 +300,7 @@ class CheckStateTest(unittest.TestCase):
 
     def test_review_notes_accept_only_suggestion_and_unrealistic(self):
         gates = {"qa": {"rounds": 1, "passed": True, "stuck": None}}
-        for note in ("- blocking (M1 code-review): `app.py:3` — zły wynik",
+        for note in ("- blocking (qa): `app.py:3` — zły wynik",
                      "- suggestion (review): `app.py:3` — komentarz",
                      "Luźny tekst bez kategorii"):
             code, out = self.run_check(self.finished("done", gates), self.with_notes(note))

@@ -19,7 +19,7 @@ WEIGHED = ("\n## Invariants\n- A price is never shown without its source.\n\n## 
 sys.path.insert(0, str(ROOT / "scripts"))
 from migrate import FORMAT  # noqa: E402
 
-COMMANDS = "# CLAUDE.md\n\n## Commands\n- Tests: `python -m unittest`\n" + WEIGHED
+COMMANDS = "# CLAUDE.md\n\n## Commands\n- Tests: `python -m unittest`\n- Fast tests: none yet\n" + WEIGHED
 
 
 class FrameTest(unittest.TestCase):
@@ -66,11 +66,12 @@ class FrameTest(unittest.TestCase):
                        "# CLAUDE.md\n\n## Commands\n<!-- Tests: `npm test` -->\n" + WEIGHED):
             with self.subTest(claude=claude):
                 code, out = self.run_frame(FULL, claude)
-                self.assertEqual((code, out["missing"]), (1, ["CLAUDE.md ## Commands: test command"]))
+                self.assertEqual((code, out["missing"]), (1, ["CLAUDE.md ## Commands: test command",
+                                                        "CLAUDE.md ## Commands: Fast tests line"]))
 
     def test_weighed_claude_sections_are_part_of_the_frame(self):
         # The repository's own developer CLAUDE.md: commands, no section a judge weighs by.
-        code, out = self.run_frame(FULL, "# CLAUDE.md\n\n## Commands\n- Tests: `python -m unittest`\n")
+        code, out = self.run_frame(FULL, "# CLAUDE.md\n\n## Commands\n- Tests: `python -m unittest`\n- Fast tests: none yet\n")
         self.assertEqual((code, out["missing"]),
                          (1, ["CLAUDE.md ## Invariants", "CLAUDE.md ## Limits", "CLAUDE.md ## User language"]))
         template = (ROOT / "templates" / "CLAUDE.md").read_text(encoding="utf-8")

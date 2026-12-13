@@ -2,6 +2,29 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.32.19 — 2026-12-12
+
+- `loc/` format 7 has acceptance criteria (brainstorm 022, B-46, B-48…B-53): `scripts/format_check.py` checks 13 items (`skills/loc-init/references/format.md`): the `loc/` directories, the PRD frame and headings, every `CLAUDE.md` section in English, a test command and a `Fast tests:` line, the new `## Tests` rule, `loc/TEST-PLAN.md` (a)–(f), the parts map, no plan or run of the format 5 flow, the launchers, `.gitignore` and settings. `migrate.py` writes `loc/VERSION` 7 only when every item passes, otherwise lists them in `failed`; `init_project.py` reports them as `format`, so a new project is checked too, and `loc-init` shows each failed item with who fixes it.
+- The parts map, section (f) of `loc/TEST-PLAN.md` (`scripts/parts_map.py`): one test file per part of the product, one e2e test per PRD scenario that works, and nothing a project `qa-*` skill checks (named under `Left to`). `loc-qa` keeps it in the QA step (`references/parts.md`); the migration lists existing test files as unmapped and changes no test. `loc-init` creates `loc/TEST-PLAN.md` with an empty map.
+- `CLAUDE.md` gets `## Tests` with the rule that the plugin's part and e2e tests never cover what a project `qa-*` skill checks; the frame asks for a `Fast tests:` line (`none yet` before a suite exists).
+- `open-code.bat` that differs from the launcher is rewritten when this machine's OpenCode build is known, so it always updates the plugin from origin/main.
+- Budgets: `loc-init` `SKILL.md` 870 and `frame.md` 960, `loc-qa` 1230.
+
+## 2.32.18 — 2026-12-12
+
+- Scenarios run by a script (brainstorm 022, B-18, B-21, B-38): `python -B scenarios/run.py <NN>` sets up the test project from the scenario's ```` ```sh ```` Setup block, runs its steps as `claude -p` sessions with the plugin under test and prints `PASS`, `FAIL` or `MANUAL` per expected item with evidence from disk (an item ending in `Check: \`<command>\` → \`<text>\``), exit `1` on a fail. `--check <project>` only checks; `--compare <git ref>` runs the same scenario on that ref and on this tree and writes time, tokens, cost and seeded defects found to `loc/`, a report only.
+- Scenario 06 is now automated: an approved brainstorm with five acceptance criteria, three of them seeded defects, through `loc-planning` and `loc-orchestrate` with one QA step at the end. Scenarios 05, 08 and 09 describe the format 6 flow (acceptance criteria from the brainstorm, no test-suite milestone, the QA step closing what the plan resolved).
+
+## 2.32.17 — 2026-12-12
+
+- Lighter plan runs (brainstorm 022): a milestone is built and proved with the project's `Fast tests:` command, nothing more; no test author, no red gate, no quick code review per milestone. The plan is checked once, in one QA step at its end run by the `orchestrator` (`references/qa.md`): `loc-qa` writes a test for each acceptance criterion and runs the whole suite, `rubber-duck`, `code-review` and, for a screen, the `design-critic` review once, the `judge` weighs the findings, the fixes follow, at most 3 rounds (a stuck QA's triage may give `retry` once, rounds 4–6). A small `enough` finding in a file the run changed is fixed in the same round, with no deferred file.
+- Plans have `## Acceptance criteria` (`- AC-NN: …`) in place of per-milestone `**Criteria:**`: copied from the brainstorm (which now keeps them per decision), drafted and accepted by you in one question for a PRD heading or a task (`Criteria: accepted <date>` in the note, which the start gate checks), derived from `fix` findings for a review, deferred or stuck. A proof is a command with its output or `AC-NN`; a code milestone runs the `Fast tests:` command; `**No tests:**` is for documents only. Milestone limits: easy 24, medium 16, hard 12. No `pm` when the new plan is the only open one.
+- The judge never lets a real defect pass for lack of a criterion: its `fix` then carries a new criterion, added to the plan as `(added in run)` and tested; when neither `loc/PRD.md` nor `CLAUDE.md` says what is correct it returns a `question` with recommended text. The report lists every added criterion; rejecting one makes a deferred file.
+- `loc-qa` changes tests and `loc/TEST-PLAN.md` only, sets up a test suite (framework, test command, `Fast tests:` line, TEST-PLAN) where there is none, and gives a PASS/FAIL row per criterion. `loc-review` is standalone only.
+- `loc/` format 6: `migrate.py` marks open plans `**Status:** needs rework (format 6)` and renames the state file of an unfinished run to `<NNN>.format5.json`. `check_plan.py --ready` refuses such a plan; the repair question, the session start and a director course list them, and `loc-planning <NNN>` reworks each into a new plan (its `K<n>` criteria become `AC-NN`) and closes the old one with `→ reworked into`.
+- Removed: the `test-author` agent and `references/tests.md`.
+- Budgets: `loc-planning` `SKILL.md` 1100 and `plan.md` 3250, `loc-qa` 1200, `loc-director` 930, `loc-brainstorm` 850, `loc-init` `frame.md` 900, agents `architect` 720 and `judge` 850.
+
 ## 2.32.16 — 2026-12-12
 
 - The frame check covers what the reviewers weigh by: `frame.py` also reports `CLAUDE.md` `## Invariants`, `## Limits` and `## User language` (a missing heading counts as empty, an explicit `- none` as filled) and a `loc/` older than the current format. Before, a project with a developer `CLAUDE.md` and a format-1 `loc/` passed, and plans ran with nothing for the judge, the architect and the critics to weigh by.

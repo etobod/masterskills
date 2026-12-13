@@ -30,13 +30,15 @@ LIMITS = {
 
 # Per-file limits approved by the user; everything else uses LIMITS.
 OVERRIDES = {
-    "skills/loc-planning/SKILL.md": 960,
-    "skills/loc-planning/references/plan.md": 3150,
+    "skills/loc-planning/SKILL.md": 1100,
+    "skills/loc-planning/references/plan.md": 3250,
     "skills/loc-review/SKILL.md": 1300,
     "skills/loc-diagram/SKILL.md": 850,
-    "skills/loc-qa/SKILL.md": 1100,
-    "skills/loc-director/SKILL.md": 910,
-    "skills/loc-init/SKILL.md": 850,
+    "skills/loc-qa/SKILL.md": 1230,
+    "skills/loc-director/SKILL.md": 930,
+    "skills/loc-brainstorm/SKILL.md": 850,
+    "skills/loc-init/references/frame.md": 960,
+    "skills/loc-init/SKILL.md": 870,
     "skills/loc-orchestrate/references/design.md": 850,
     "skills/loc-orchestrate/references/gates.md": 1250,
     "skills/loc-orchestrate/references/stuck.md": 950,
@@ -44,11 +46,11 @@ OVERRIDES = {
     "skills/loc-orchestrate/references/run.md": 1600,
     "skills/loc-planning/references/divergent.md": 850,
     "skills/loc-planning/references/prd.md": 900,
-    "agents/architect.md": 700,
+    "agents/architect.md": 720,
     "agents/design-critic.md": 800,
     "agents/designer.md": 650,
     "agents/rubber-duck.md": 830,
-    "agents/judge.md": 800,
+    "agents/judge.md": 850,
 }
 
 PATTERNS = [

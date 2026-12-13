@@ -343,8 +343,8 @@ class MigrateTest(unittest.TestCase):
 
     def test_format_1_to_2(self):
         out = self.migrate()
-        self.assertEqual((out["from"], out["to"]), (1, 5))
-        self.assertEqual(self.read("loc/VERSION").strip(), "5")
+        self.assertEqual((out["from"], out["to"]), (1, 6))
+        self.assertEqual(self.read("loc/VERSION").strip(), "6")
 
         inbox = sorted(p.name for p in (self.project / "loc" / "inbox").glob("*.md"))
         self.assertEqual(inbox, ["004-deferred-normalizacja.md", "005-stuck-powitania.md",
@@ -358,7 +358,7 @@ class MigrateTest(unittest.TestCase):
         self.assertIn("Eksport działa.", done_plan)  # prose stays
 
         plan = self.read("loc/inbox/006-plan-powitania.md")
-        for marker in ("**Type:** plan", "**Status:** open", "## Goal", "## Not defended against\n- none",
+        for marker in ("**Type:** plan", "**Status:** needs rework (format 6)", "## Goal", "## Not defended against\n- none",
                        "## Milestones", "### M1 — test suite", "**No tests:**", "- K2 (behaviour):",
                        "→ manual", "**Performer:** user (blocking)", "## Plan gate", "## Review notes",
                        "- enough (planning): 003 #1", "Reason: nikt", "- unrealistic (M1 code-review):",
@@ -398,7 +398,9 @@ class MigrateTest(unittest.TestCase):
                        "## (c) Fixed matrices", "## (d) Limits", "## (e) What a test looks like here"):
             self.assertIn(marker, test_plan)
 
-        state = json.loads(self.read("loc/state/006.json"))
+        # Format 6 stops a run in progress: its gates are those of the old flow.
+        self.assertEqual(out["stopped"], [["006.json", "006.format5.json"]])
+        state = json.loads(self.read("loc/state/006.format5.json"))
         self.assertEqual(state["gates"]["M1/proof"]["stuck"], "loc/inbox/005-stuck-powitania.md")
         self.assertEqual(state["deferred"], "loc/inbox/004-deferred-normalizacja.md")
 
@@ -411,12 +413,11 @@ class MigrateTest(unittest.TestCase):
             "loc/inbox/004-deferred-normalizacja.md", "loc/inbox/005-stuck-powitania.md",
             "loc/inbox/006-plan-powitania.md"])
 
-        # A plan written before the difficulty rule keeps its name; only that is reported.
+        # A plan written before the difficulty rule keeps its name; besides that only the rules of
+        # format 6, which its rework meets, are reported.
         checked = run("check_plan.py", str(self.project / "loc/inbox/006-plan-powitania.md"))
-        issues = [i["problem"] for i in json.loads(checked.stdout)["issues"]]
+        issues = [i["problem"] for i in json.loads(checked.stdout)["issues"] if not i.get("format")]
         self.assertEqual([i for i in issues if not i.startswith("file name")], [], checked.stdout)
-        checked = run("check_state.py", str(self.project / "loc/state/006.json"))
-        self.assertEqual(checked.returncode, 0, checked.stdout)
         checked = run("init_project.py", "--project", str(self.project), "--check")
         self.assertEqual(json.loads(checked.stdout)["empty"]["loc/PRD.md"], [])
 
@@ -424,7 +425,7 @@ class MigrateTest(unittest.TestCase):
         self.migrate()
         before = self.snapshot()
         out = self.migrate()
-        self.assertEqual((out["from"], out["to"]), (5, 5))
+        self.assertEqual((out["from"], out["to"]), (6, 6))
         self.assertEqual(out["translate"], [])
         self.assertEqual(self.snapshot(), before)
 
@@ -469,7 +470,7 @@ class DecisionsMigrationTest(unittest.TestCase):
     def test_adds_decisions_before_directions(self):
         (self.project / "loc/inbox/done/004-plan-1-easy-export.md").write_text("# plan\n", encoding="utf-8")
         out = self.migrate()
-        self.assertEqual((out["from"], out["to"]), (2, 5))
+        self.assertEqual((out["from"], out["to"]), (2, 6))
         self.assertTrue(out["harvest"])
         self.assertIn("loc/PRD.md", out["changed"])
         self.assertEqual(out["translate"], [])
@@ -478,10 +479,10 @@ class DecisionsMigrationTest(unittest.TestCase):
         self.assertLess(prd.index("## Scenarios"), prd.index("## Decisions"))
         self.assertLess(prd.index("## Decisions"), prd.index("## Directions"))
         self.assertIn("D-01", prd)
-        self.assertEqual((self.project / "loc/VERSION").read_text(encoding="utf-8").strip(), "5")
+        self.assertEqual((self.project / "loc/VERSION").read_text(encoding="utf-8").strip(), "6")
         before = (self.project / "loc/PRD.md").read_bytes()
         again = self.migrate()
-        self.assertEqual((again["from"], again["to"]), (5, 5))
+        self.assertEqual((again["from"], again["to"]), (6, 6))
         self.assertEqual((self.project / "loc/PRD.md").read_bytes(), before)
 
     def test_no_harvest_without_done_plans_or_with_decisions(self):
@@ -582,8 +583,8 @@ class PriorityMigrationTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
 
-    def test_ready_plan_passes_the_gate(self):
-        # An old loc/ is part of the frame: the plan is ready only once loc/ is migrated.
+    def test_ready_plan_waits_for_its_rework(self):
+        # An old loc/ is part of the frame; once migrated, a plan of the old flow is reworked first.
         path = self.project / "loc/inbox/070-plan-easy-ready.md"
         command = [sys.executable, str(ROOT / "scripts" / "check_plan.py"), "--ready", str(path)]
         before = subprocess.run(command, capture_output=True, text=True, encoding="utf-8",
@@ -594,11 +595,13 @@ class PriorityMigrationTest(unittest.TestCase):
         result = subprocess.run([sys.executable, str(ROOT / "scripts" / "check_plan.py"), "--ready", str(path)],
                                 capture_output=True, text=True, encoding="utf-8",
                                 env={**os.environ, "CLAUDE_PROJECT_DIR": str(self.project)})
-        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertNotIn("loc/ format 3", result.stdout)
+        self.assertIn("needs rework (format 6): the plan was written for an older loc/ format", result.stdout)
 
     def test_priorities_and_old_plans(self):
         out = self.migrate()
-        self.assertEqual((out["from"], out["to"]), (3, 5))
+        self.assertEqual((out["from"], out["to"]), (3, 6))
         prd = (self.project / "loc/PRD.md").read_text(encoding="utf-8")
         self.assertLess(prd.index("## Decisions"), prd.index("## Priorities"))
         self.assertLess(prd.index("## Priorities"), prd.index("## Directions"))
@@ -614,11 +617,11 @@ class PriorityMigrationTest(unittest.TestCase):
         kept = [line for line in deferred.splitlines() if not line.startswith(("**Type:**", "**Deferred:**"))]
         self.assertEqual(kept, [line for line in BROKEN_PLAN.splitlines() if not line.startswith("**Type:**")])
         self.assertIn("loc/inbox/008-deferred-etap-1.md", (self.project / "loc/MEMORY.md").read_text(encoding="utf-8"))
-        self.assertEqual((self.project / "loc/inbox/060-plan-running.md").read_text(encoding="utf-8"), BROKEN_PLAN)
+        self.assertEqual((self.project / "loc/inbox/060-plan-running.md").read_text(encoding="utf-8"), BROKEN_PLAN.replace("**Status:** open", "**Status:** needs rework (format 6)", 1))
 
         before = {p: p.read_bytes() for p in self.project.rglob("*") if p.is_file()}
         again = self.migrate()
-        self.assertEqual((again["from"], again["to"]), (5, 5))
+        self.assertEqual((again["from"], again["to"]), (6, 6))
         self.assertEqual({p: p.read_bytes() for p in self.project.rglob("*") if p.is_file()}, before)
 
     def test_template_has_priorities(self):
@@ -686,7 +689,7 @@ class ChecksSheetMigrationTest(unittest.TestCase):
 
     def test_manual_checks_become_one_sheet(self):
         out = self.migrate()
-        self.assertEqual((out["from"], out["to"]), (4, 5))
+        self.assertEqual((out["from"], out["to"]), (4, 6))
         self.assertEqual(out["checks"], [["011-deferred-manual-checks.md", 1], ["013-U-deferred-manual-check-sound.md", 2]])
         inbox = sorted(p.name for p in (self.project / "loc/inbox").iterdir() if p.is_file())
         self.assertEqual(inbox, ["012-deferred-faster-import.md", "014-U-checks.html"])
@@ -704,9 +707,53 @@ class ChecksSheetMigrationTest(unittest.TestCase):
 
         before = {p: p.read_bytes() for p in self.project.rglob("*") if p.is_file()}
         again = self.migrate()
-        self.assertEqual((again["from"], again["to"], again["checks"]), (5, 5, []))
+        self.assertEqual((again["from"], again["to"], again["checks"]), (6, 6, []))
         self.assertEqual({p: p.read_bytes() for p in self.project.rglob("*") if p.is_file()}, before)
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LighterRunsMigrationTest(unittest.TestCase):
+    """Step 5 -> 6: open plans wait for their rework, a run in progress stops."""
+
+    def setUp(self):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        self.project = Path(tempfile.mkdtemp(dir=SCRATCH))
+        self.addCleanup(shutil.rmtree, self.project, True)
+        files = {
+            "loc/VERSION": "5\n",
+            "loc/inbox/030-plan-1-easy-open.md": "# 030 — Open\n\n**Type:** plan\n**Status:** open\n\n## Goal\nx\n",
+            "loc/inbox/031-plan-2-easy-gate.md": "# 031 — Gate\r\n\r\n**Status:** open — gate failed\r\n",
+            "loc/inbox/032-plan-3-easy-nostatus.md": "# 032 — No status\n\n## Goal\nx\n",
+            "loc/inbox/done/029-plan-1-easy-old.md": "# 029\n\n**Status:** done 2026-11-01\n",
+            "loc/state/030.json": json.dumps({"phase": "implement"}),
+            "loc/state/028.json": json.dumps({"phase": "done"}),
+            "loc/state/plan-031.md": "# note\n",
+        }
+        for rel, body in files.items():
+            (self.project / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.project / rel).write_bytes(body.encode("utf-8"))
+
+    def migrate(self) -> dict:
+        result = subprocess.run([sys.executable, str(ROOT / "scripts" / "migrate.py"), "--project", str(self.project)],
+                                capture_output=True, text=True, encoding="utf-8")
+        return json.loads(result.stdout)
+
+    def test_open_plans_need_rework_and_runs_stop(self):
+        out = self.migrate()
+        self.assertEqual((out["from"], out["to"]), (5, 6))
+        self.assertEqual(out["rework"], ["030-plan-1-easy-open.md", "031-plan-2-easy-gate.md",
+                                         "032-plan-3-easy-nostatus.md"])
+        inbox = self.project / "loc" / "inbox"
+        self.assertIn("**Status:** needs rework (format 6)\n", (inbox / "030-plan-1-easy-open.md").read_text(encoding="utf-8"))
+        self.assertIn(b"**Status:** needs rework (format 6)\r\n", (inbox / "031-plan-2-easy-gate.md").read_bytes())
+        self.assertIn("**Status:** needs rework (format 6)", (inbox / "032-plan-3-easy-nostatus.md").read_text(encoding="utf-8"))
+        self.assertIn("done 2026-11-01", (inbox / "done" / "029-plan-1-easy-old.md").read_text(encoding="utf-8"))
+        self.assertEqual(out["stopped"], [["030.json", "030.format5.json"]])
+        state = sorted(p.name for p in (self.project / "loc" / "state").iterdir())
+        self.assertEqual(state, ["028.json", "030.format5.json", "plan-031.md"])
+        again = self.migrate()
+        self.assertEqual((again["from"], again["rework"], again["stopped"]), (6, [], []))
+

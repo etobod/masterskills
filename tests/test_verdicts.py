@@ -69,13 +69,13 @@ class VerdictStateTest(unittest.TestCase):
 
     def test_counts_are_accepted_on_review_gates(self):
         good = {"confirmed": 2, "needs_validation": 1, "rejected": 0}
-        self.assertEqual(self.check({"M1/code-review": self.gate(good), "final-review": self.gate(good)}), [])
+        self.assertEqual(self.check({"qa": self.gate(good)}), [])
 
     def test_bad_shapes_are_rejected(self):
         for bad in ({"confirmed": 1}, {"confirmed": 1, "needs_validation": 0, "rejected": -1},
                     {"confirmed": 1, "needs_validation": 0, "rejected": 0, "maybe": 1},
                     {"confirmed": True, "needs_validation": 0, "rejected": 0}, [1, 0, 0]):
-            self.assertTrue(self.check({"M1/code-review": self.gate(bad)}), bad)
+            self.assertTrue(self.check({"qa": self.gate(bad)}), bad)
 
     def test_other_gates_have_none(self):
         good = {"confirmed": 1, "needs_validation": 0, "rejected": 0}

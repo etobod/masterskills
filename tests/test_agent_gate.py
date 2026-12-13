@@ -19,7 +19,7 @@ from migrate import FORMAT  # noqa: E402  the current loc/ format the gate compa
 
 PRD = ("# PRD\n\n## Goal\nGreet.\n\n## Core idea\n- Fast.\n\n"
        "## Scenarios\n1. A visitor is greeted.\n")
-CLAUDE = "## Commands\n- Tests: `npm test`\n\n## Invariants\n- none\n\n## Limits\n- none\n\n## User language\nEnglish\n"
+CLAUDE = "## Commands\n- Tests: `npm test`\n- Fast tests: none yet\n\n## Invariants\n- none\n\n## Limits\n- none\n\n## User language\nEnglish\n"
 QUESTION_NAME = "021-question-prd-export.md"
 QUESTION = ("# 021 — PRD: does the export stay in scope?\n\n"
             "**Type:** question\n"
@@ -74,7 +74,8 @@ class AgentGateTest(unittest.TestCase):
             (project / "CLAUDE.md").write_text(CLAUDE, encoding="utf-8")
         for key in records:
             (project / "loc" / "state" / f"plan-{key}.md").write_text(
-                f"# Plan note {key}\n\nPRD check: done {date.today().isoformat()}\n", encoding="utf-8")
+                f"# Plan note {key}\n\nPRD check: done {date.today().isoformat()}\n"
+                + ("" if key.isdigit() else "Criteria: accepted 2026-01-01\n"), encoding="utf-8")
         return project
 
     def assert_denied(self, out: dict, *phrases: str) -> None:
@@ -101,6 +102,21 @@ class AgentGateTest(unittest.TestCase):
         note = project / "loc" / "state" / "plan-014.md"
         note.write_text("# Plan note 014\n\nPRD check: done 2026-01-01\n", encoding="utf-8")
         self.assert_denied(run_hook(project, planner("014")), "PRD check")
+
+    def test_a_heading_or_text_input_needs_accepted_criteria(self):
+        # B-29: the user accepts the acceptance criteria of a PRD fragment or plain text before the plan.
+        project = self.project(records=())
+        note = project / "loc" / "state" / "plan-csv-export.md"
+        record = f"# Plan note csv-export\n\nPRD check: done {date.today().isoformat()}\n"
+        note.write_text(record, encoding="utf-8")
+        self.assert_denied(run_hook(project, planner("csv-export")), "Criteria: accepted")
+        note.write_text(record + "Criteria: accepted 2026-12-01\n", encoding="utf-8")
+        self.assertNotEqual(decision(run_hook(project, planner("csv-export"))), "deny")
+        # `fix N` derives them from the finding (B-30): its Task is an enough line.
+        note.write_text(record + "Task: enough (final-review): `app.py:3` — empty name\n", encoding="utf-8")
+        self.assertNotEqual(decision(run_hook(project, planner("csv-export"))), "deny")
+        # An inbox input needs no such line: its criteria come from the file.
+        self.assertNotEqual(decision(run_hook(self.project(), planner("014"))), "deny")
 
     def test_denies_while_the_frame_is_missing(self):
         project = self.project(frame=False)
