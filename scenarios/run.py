@@ -11,6 +11,10 @@ A scenario is automated by two optional parts (scenarios/README.md):
   command's output contains the text. `(seeded)` in the line marks a seeded defect.
 
 Both run with `PLUGIN` (the plugin directory under test, POSIX form) in the environment.
+A step that ends with a question waiting for the user (an open `loc/inbox/*-U-question-*.md`, or
+`questions` in an unfinished `loc/state/<NNN>.json`) is answered "as recommended" in the same
+session, up to MAX_ANSWERS times a step, as a user taking every recommendation would; the report
+counts these answers.
 An item without a check is printed as `MANUAL`. Exit 0 when no automated item failed, 1 when one
 did, 2 when the scenario cannot run. Test projects go to the work directory (default
 `../tmp/masterskills/scenarios`, beside this repository), raw results to
@@ -32,6 +36,9 @@ SCENARIOS = REPO / "scenarios"
 RESULTS = REPO / "tmp" / "scratch" / "scenario-results"
 WORK = REPO.parent / "tmp" / "masterskills" / "scenarios"
 STEP_TIMEOUT = 3600
+MAX_ANSWERS = 3
+ANSWER = ("The answer to every open question in loc/inbox/: as recommended (the recommended option of each). "
+          "Record the answers and carry on with the work they held up, to its end.")
 
 SECTION = re.compile(r"(?m)^## (.+?)\s*$")
 SETUP_BLOCK = re.compile(r"```sh\n(.*?)```", re.S)
@@ -139,28 +146,55 @@ def tokens(result: dict) -> int:
     return sum(int(usage.get(k) or 0) for k in keys)
 
 
+def waiting(project: Path) -> list:
+    """What waits for the user: open question files, and the `questions` of an unfinished run."""
+    inbox = project / "loc" / "inbox"
+    found = sorted(path.name for path in inbox.glob("*-U-question-*.md")) if inbox.is_dir() else []
+    state = project / "loc" / "state"
+    for path in sorted(state.glob("[0-9][0-9][0-9].json")) if state.is_dir() else []:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if data.get("phase") != "done" and data.get("questions"):
+            found.append(path.name)
+    return found
+
+
 def act(scenario: dict, project: Path, plugin: Path, label: str) -> dict:
     claude = shutil.which("claude")
     if not claude:
         raise ScenarioError("claude not found on PATH")
     RESULTS.mkdir(parents=True, exist_ok=True)
-    total = {"seconds": 0.0, "tokens": 0, "cost_usd": 0.0, "denials": []}
-    for number, step in enumerate(scenario["steps"], 1):
-        cmd = [claude, "-p"] + (["--continue"] if number > 1 else []) + [
+    total = {"seconds": 0.0, "tokens": 0, "cost_usd": 0.0, "denials": [], "answers": 0}
+    sessions = 0
+
+    def send(text: str) -> None:
+        nonlocal sessions
+        sessions += 1
+        cmd = [claude, "-p"] + (["--continue"] if sessions > 1 else []) + [
             "--plugin-dir", str(plugin), "--settings", str(SCENARIOS / "actor-settings.json"), "--output-format", "json"]
         start = datetime.datetime.now()
-        out = subprocess.run(cmd, input=step, cwd=project, env=env_for(plugin), capture_output=True,
+        out = subprocess.run(cmd, input=text, cwd=project, env=env_for(plugin), capture_output=True,
                              text=True, encoding="utf-8", errors="replace", timeout=STEP_TIMEOUT)
         total["seconds"] += (datetime.datetime.now() - start).total_seconds()
-        raw = RESULTS / f"{scenario['name'][:2]}-{label}-step{number}.json"
+        raw = RESULTS / f"{scenario['name'][:2]}-{label}-step{sessions}.json"
         raw.write_text(out.stdout or out.stderr, encoding="utf-8")
         try:
             result = json.loads(out.stdout)
         except ValueError:
-            raise ScenarioError(f"step {number}: no JSON from claude (exit {out.returncode}), see {raw}")
+            raise ScenarioError(f"step {sessions}: no JSON from claude (exit {out.returncode}), see {raw}")
         total["tokens"] += tokens(result)
         total["cost_usd"] += float(result.get("total_cost_usd") or 0)
         total["denials"] += result.get("permission_denials") or []
+
+    for step in scenario["steps"]:
+        send(step)
+        for _ in range(MAX_ANSWERS):
+            if not waiting(project):
+                break
+            send(ANSWER)
+            total["answers"] += 1
     return total
 
 
@@ -215,7 +249,7 @@ def compare(scenario: dict, ref: str, work: Path) -> Path:
              f"| | {columns[0]['title']} | {columns[1]['title']} |", "|---|---|---|"]
     for key, name, fmt in (("seconds", "time (s)", "{:.0f}"), ("tokens", "tokens", "{:,}"),
                            ("cost_usd", "cost (USD)", "{:.2f}"), ("seeded", "seeded defects found", "{}"),
-                           ("checks", "checks passed", "{}")):
+                           ("checks", "checks passed", "{}"), ("answers", "questions answered as recommended", "{}")):
         table.append(f"| {name} | {fmt.format(columns[0][key])} | {fmt.format(columns[1][key])} |")
     for column in columns:
         table += ["", f"## {column['title']}", "", "```", column["report"], "```"]
@@ -241,7 +275,7 @@ def main() -> int:
         else:
             rows, total = run_once(scenario, args.plugin, args.work, "run")
             print(f"time {total['seconds']:.0f} s, tokens {total['tokens']:,}, cost {total['cost_usd']:.2f} USD, "
-                  f"permission denials {len(total['denials'])}")
+                  f"permission denials {len(total['denials'])}, questions answered {total['answers']}")
     except (ScenarioError, subprocess.SubprocessError) as error:
         print(f"ERROR: {error}")
         return 2
