@@ -137,28 +137,47 @@ class FormatCheckTest(Project, unittest.TestCase):
         self.assertTrue(self.items()["P7-10"]["ok"])
 
     def test_parts_map_rows_are_checked(self):
-        # AC-42: no part twice, one file per part, a qa-* skill's paths named under Left to.
+        # AC-42: no part twice, one file per part, no file under two parts; a qa-* skill changes nothing here.
         self.init()
         self.fill_frame()
         skill = self.project / ".claude" / "skills" / "qa-api" / "SKILL.md"
         skill.parent.mkdir(parents=True)
         skill.write_text("---\nname: qa-api\nqa-paths:\n  - \"api/**\"\n---\n# qa-api\n", encoding="utf-8")
         plan = self.project / "loc" / "TEST-PLAN.md"
-        table = "| Part | Test file | Scenarios | Left to |\n|---|---|---|---|\n"
-        rows = ("| `app.py` greeting | `tests/test_app.py` | 1 | — |\n"
-                "| `api/` endpoints | `tests/test_api.py` | 2 | — |\n"
-                "| `app.py` greeting | `tests/test_app2.py` | 1 | — |\n"
-                "| e2e: scenario 1 | `tests/test_app.py` | 1 | — |\n")
+        table = "| Part | Test file | Scenarios |\n|---|---|---|\n"
+        rows = ("| `app.py` greeting | `tests/test_app.py` | 1 |\n"
+                "| `api/` endpoints | `tests/test_api.py` | 2 |\n"
+                "| `app.py` greeting | `tests/test_app2.py` | 1 |\n"
+                "| e2e: scenario 1 | `tests/test_app.py` | 1 |\n")
         plan.write_text(read(plan).replace(table, table + rows), encoding="utf-8")
         problem = self.items()["P7-09"]["problem"]
         self.assertIn("part `app.py` greeting twice", problem)
         self.assertIn("tests/test_app.py covers both", problem)
-        self.assertIn("matches the qa-paths of qa-api", problem)
-        good = ("| `app.py` greeting | `tests/test_app.py` | 1 | — |\n"
-                "| `api/` endpoints | `tests/test_api.py` | 2 | `qa-api` |\n"
-                "| e2e: scenario 1 | `tests/e2e/test_flow.py` | 1 | — |\n")
+        good = ("| `app.py` greeting | `tests/test_app.py` | 1 |\n"
+                "| `api/` endpoints | `tests/test_api.py` | 2 |\n"
+                "| e2e: scenario 1 | `tests/e2e/test_flow.py` | 1 |\n")
         plan.write_text(read(plan).replace(rows, good), encoding="utf-8")
         self.assertEqual(self.items()["P7-09"]["problem"], "")
+        # A map written with the 2.32.19 fourth column still parses.
+        plan.write_text(read(plan).replace(table + good, "| Part | Test file | Scenarios | Left to |\n|---|---|---|---|\n"
+                                           "| `app.py` greeting | `tests/test_app.py` | 1 | — |\n"), encoding="utf-8")
+        self.assertEqual(parts_map.read(self.project)["rows"][0]["files"], ["tests/test_app.py"])
+
+    def test_the_rule_of_2_32_19_is_turned_round(self):
+        # B-54: the qa-* skills never repeat a mapped test, not the other way round.
+        self.init()
+        claude = self.project / "CLAUDE.md"
+        old = ("- The plugin's part and e2e tests (the parts map of `loc/TEST-PLAN.md`) never cover what a project "
+               "`qa-*` skill checks: two tests of one thing cost twice and drift apart.")
+        claude.write_text(read(claude).replace(init_project.overlap_rule(), old), encoding="utf-8")
+        self.assertFalse(self.items()["P7-07"]["ok"])
+        report = self.init()
+        self.assertIn({"path": "CLAUDE.md", "added": ["## Tests: a qa-* skill never checks what the plugin's tests cover"]},
+                      report["updated"])
+        text = read(claude)
+        self.assertNotIn(old, text)
+        self.assertEqual(text.count(init_project.overlap_rule()), 1)
+        self.assertTrue(self.items()["P7-07"]["ok"])
 
     def test_open_code_bat_must_update_from_origin_main(self):
         self.init()
@@ -289,8 +308,8 @@ class PartsMapTest(Project, unittest.TestCase):
     def test_add_unmapped_keeps_rows_and_line_endings(self):
         self.init()
         plan = self.project / "loc" / "TEST-PLAN.md"
-        table = "| Part | Test file | Scenarios | Left to |\n|---|---|---|---|\n"
-        text = read(plan).replace(table, table + "| `app.py` | `tests/test_app.py` | 1 | — |\n")
+        table = "| Part | Test file | Scenarios |\n|---|---|---|\n"
+        text = read(plan).replace(table, table + "| `app.py` | `tests/test_app.py` | 1 |\n")
         plan.write_bytes(text.replace("\n", "\r\n").encode("utf-8"))
         for name in ("tests/test_app.py", "tests/test_store.py", "src/store.spec.ts", "src/store.ts"):
             (self.project / name).parent.mkdir(parents=True, exist_ok=True)
@@ -311,20 +330,27 @@ class PartsMapTest(Project, unittest.TestCase):
 
 class TextTest(unittest.TestCase):
     def test_qa_follows_the_parts_map(self):
-        # AC-15, AC-35: one file per part, one e2e test per working scenario, qa-* skills read first.
+        # AC-15, AC-35, B-54: one file per part, one e2e test per working scenario; the tests are the base
+        # and a qa-* check that repeats one is reported, never the test dropped.
         skill = read(ROOT / "skills" / "loc-qa" / "SKILL.md")
         self.assertIn("`references/parts.md`", skill)
         parts = read(ROOT / "skills" / "loc-qa" / "references" / "parts.md")
         for phrase in ("Never add a second file for the part", "One e2e test per PRD scenario",
-                       "each of its steps has a passing mapped part test", "Read the project's `qa-*` skills",
-                       "names it under `Left to`", "scripts/parts_map.py"):
+                       "each of its steps has a passing mapped part test", "the tests are the base",
+                       "scripts/parts_map.py"):
             self.assertIn(phrase, parts)
+        self.assertNotIn("Left to", parts)
+        self.assertIn("**OVERLAP**", skill)
+        self.assertIn("OVERLAP does not block it", skill)
+        qa = read(ROOT / "skills" / "loc-orchestrate" / "references" / "qa.md")
+        self.assertIn("fixed by removing the check from the skill, never the test", qa)
 
     def test_templates_carry_the_map_and_the_rule(self):
         plan = read(ROOT / "templates" / "loc" / "TEST-PLAN.md")
         self.assertIn("## (f) Parts map", plan)
         self.assertNotIn("does not\nedit it", plan)
-        self.assertIn("never cover what a project `qa-*` skill checks", init_project.overlap_rule())
+        self.assertNotIn("Left to", plan)
+        self.assertIn("- A project `qa-*` skill never checks what the plugin's part and e2e tests", init_project.overlap_rule())
 
     def test_frame_asks_for_the_fast_tests_line(self):
         frame = read(ROOT / "skills" / "loc-init" / "references" / "frame.md")

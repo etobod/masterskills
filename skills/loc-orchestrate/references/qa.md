@@ -14,7 +14,7 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/review_diff.py --from <mileston
 
 ## 2–3. Tests and scripts
 
-`Skill(skill: "masterskills:loc-qa", args: "plan <NNN>")`. The `qa` agent writes a test for each acceptance criterion, expected values from the criterion and `loc/PRD.md`, never copied from the code; runs the whole suite once, the baseline comparison, the test-copies check and the project's matching `qa-*` skills; and returns a row per criterion. It changes tests and `loc/TEST-PLAN.md` only (one test file per part of its parts map, no test of what a `qa-*` skill checks); a project with no test suite gets one set up by it. A criterion test that fails is a Blocking finding of this round, `[qa]`.
+`Skill(skill: "masterskills:loc-qa", args: "plan <NNN>")`. The `qa` agent writes a test for each acceptance criterion, expected values from the criterion and `loc/PRD.md`, never copied from the code; runs the whole suite once, the baseline comparison, the test-copies check and the project's matching `qa-*` skills; and returns a row per criterion. It changes tests and `loc/TEST-PLAN.md` only (one test file per part of its parts map); a project with no test suite gets one set up by it. A criterion test that fails is a Blocking finding of this round, `[qa]`; a `qa-*` check that repeats a mapped test (`CLAUDE.md` `## Tests`) is a Non-blocking one, fixed by removing the check from the skill, never the test.
 
 ## 4. Review, in parallel
 

@@ -2,6 +2,12 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.32.20 — 2026-12-13
+
+- The no-overlap rule is turned round (brainstorm 022, B-54 replaces B-48): a project `qa-*` skill never checks what the plugin's part and e2e tests cover; the tests are the base. `loc-qa` reports a skill check that repeats a mapped test as an OVERLAP row, a Non-blocking finding in the QA step fixed in the skill, never by dropping the test. The parts map loses its `Left to` column (P7-09 no longer reads `qa-paths:`); `init_project.py` replaces the 2.32.19 rule line in an existing `CLAUDE.md`.
+- `scenarios/run.py` answers a question a step stops on "as recommended", up to three times a step, and reports how many it answered, so a scenario run no longer ends half-way on a judge's question.
+- Budget: `loc-qa` `SKILL.md` 1250.
+
 ## 2.32.19 — 2026-12-12
 
 - `loc/` format 7 has acceptance criteria (brainstorm 022, B-46, B-48…B-53): `scripts/format_check.py` checks 13 items (`skills/loc-init/references/format.md`): the `loc/` directories, the PRD frame and headings, every `CLAUDE.md` section in English, a test command and a `Fast tests:` line, the new `## Tests` rule, `loc/TEST-PLAN.md` (a)–(f), the parts map, no plan or run of the format 5 flow, the launchers, `.gitignore` and settings. `migrate.py` writes `loc/VERSION` 7 only when every item passes, otherwise lists them in `failed`; `init_project.py` reports them as `format`, so a new project is checked too, and `loc-init` shows each failed item with who fixes it.
