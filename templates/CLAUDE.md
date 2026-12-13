@@ -1,6 +1,6 @@
 ## Commands
 <!-- Exact build, test, lint and run commands. Skills use these and never guess. -->
-<!-- A milestone's proof runs only the tests of the parts it changes; the whole suite, e2e included, runs once, in the plan's QA step. -->
+<!-- A milestone runs no tests; the whole suite, e2e included, runs once, in the plan's QA step. -->
 
 ## Tests
 <!-- How the plugin's tests relate to the project's own checks. -->

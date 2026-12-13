@@ -242,7 +242,7 @@ Funkcja `greet` wita po polsku i po angielsku.
 Zestaw testów z jednym testem dymnym i plikiem loc/TEST-PLAN.md.
 **Bez testów:** pierwszy kamień tworzy zestaw
 **Wykonawca:** auto
-**Dowód:** `python -m unittest` → `OK`
+**Dowód:** `python app.py` → `OK`
 
 ### M2 — język powitania
 Parametr `lang`.
@@ -250,7 +250,7 @@ Parametr `lang`.
 - K1: `greet("Ann", "pl")` zwraca `"Cześć, Ann"` → `test_app.py::test_polish`
 - K2 (zachowanie): nieznany język daje powitanie po angielsku → `test_app.py::test_unknown`
 **Wykonawca:** auto
-**Dowód:** `python -m unittest test_app` → `OK`
+**Dowód:** `python app.py --lang pl` → `Cześć, Ann`
 
 ### M3 — wygląd
 Kolor tekstu.
@@ -259,7 +259,7 @@ Kolor tekstu.
 - K4: tekst jest czytelny na telefonie → ręcznie
 **Wykonawca:** użytkownik (blokujący)
 **Sprawdzenie ręczne:** tekst czytelny na telefonie
-**Dowód:** `python -m unittest test_app` → `OK`
+**Dowód:** `python app.py --contrast` → `4.5`
 
 ## Ryzyka i decyzje
 - Decyzja B-01 i pytanie loc/inbox/007-pytanie-kropka.md.

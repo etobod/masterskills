@@ -43,7 +43,7 @@ Brak.
 
 SUITE = """### M1 — test suite
 `loc/TEST-PLAN.md` skopiowany z `{path}`.
-**Proof:** `python -m unittest -v` → `Ran 1 test`
+**Proof:** `python app.py` → `Hello`
 """
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
@@ -179,13 +179,13 @@ class CheckPlanTest(unittest.TestCase):
             "### M1 — powitanie po polsku\n"
             "**Criteria:**\n"
             "- K1: `greet(\"Ann\", \"pl\")` zwraca `\"Cześć, Ann\"` → `test_app.py::test_polish`\n"
-            "**Proof:** `python -m unittest test_app` → `OK`\n"))
+            "**Proof:** `python app.py --lang de` → `OK`\n"))
         self.assertEqual(code, 1)
         self.assertIn("M1: loc/ format 6 has no **Criteria:** in a milestone", self.problems(out))
 
     def test_a_code_milestone_needs_no_tests_of_its_own(self):
         code, out = self.run_check(plan("### M1 — powitanie\nFunkcja `greet`.\n"
-                                        "**Proof:** `python -m unittest test_app` → `OK`\n"), suite=False)
+                                        "**Proof:** `python app.py --lang de` → `OK`\n"), suite=False)
         self.assertEqual(code, 0, out)
 
     def test_acceptance_criteria_are_required_and_well_formed(self):
@@ -206,26 +206,25 @@ class CheckPlanTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
 
     def test_a_proof_may_name_an_acceptance_criterion(self):
-        milestone = "### M1 — powitanie\n**Proof:** `python -m unittest` → `OK`\n**Proof:** {id}\n"
+        milestone = "### M1 — powitanie\n**Proof:** `python app.py` → `OK`\n**Proof:** {id}\n"
         code, out = self.run_check(plan(milestone.format(id="AC-01")))
         self.assertEqual(code, 0, out)
         code, out = self.run_check(plan(milestone.format(id="AC-09")))
         self.assertEqual(code, 1)
         self.assertIn("M1: the proof names AC-09, which is not in ## Acceptance criteria", self.problems(out))
 
-    def test_a_milestone_runs_only_the_tests_of_its_parts(self):
-        # Issue #61: the whole suite, or an older fast layer of it, runs once in QA, never in a proof.
-        claude = COMMANDS.format(command="- Tests: `python -m pytest`\n- Fast tests: `python -m pytest --ignore=tests/web`")
+    def test_a_milestone_runs_no_tests(self):
+        # Issue #61: tests run once, in QA at the plan's end; a milestone's proof runs the program itself.
+        claude = COMMANDS.format(command="- Tests: `.venv/Scripts/python -m pytest`\n- Fast tests: `make check`")
         code_milestone = "### M1 — powitanie\n**Proof:** {proof} → `OK`\n"
-        code, out = self.run_check(plan(code_milestone.format(proof="`python -m pytest tests/test_app.py`")), claude=claude)
+        code, out = self.run_check(plan(code_milestone.format(proof="`python app.py --lang de`")), claude=claude)
         self.assertEqual(code, 0, out)
-        for whole in ("`python -m pytest`", "`python -m  pytest --ignore=tests/web`"):
-            code, out = self.run_check(plan(code_milestone.format(proof=whole)), claude=claude)
-            self.assertEqual(code, 1, whole)
-            self.assertIn("M1: a proof runs the whole suite or a layer of it", self.problems(out))
-        none_yet = COMMANDS.format(command="- Tests: none yet\n- Fast tests: none yet")
-        code, out = self.run_check(plan(code_milestone.format(proof="`python app.py --sample`")), claude=none_yet)
-        self.assertEqual(code, 0, out)
+        for tests in ("`.venv/Scripts/python -m pytest -q --ignore=tests/web`", "`make  check`", "`python -m pytest tests/test_app.py`",
+                      "`python -m unittest test_app`", "`node --test`", "`npm run test`", "`python tests/check.py`",
+                      "`node src/app.test.js`", "`go test ./...`"):
+            code, out = self.run_check(plan(code_milestone.format(proof=tests)), claude=claude)
+            self.assertEqual(code, 1, tests)
+            self.assertIn("M1: a proof runs tests", self.problems(out))
 
     def test_user_performer_without_flag_fails(self):
         code, out = self.run_check(plan(
@@ -248,7 +247,7 @@ class CheckPlanTest(unittest.TestCase):
         milestone = ("### M1 — wygląd strony\n"
                      "**Performer:** {performer}\n"
                      "{manual}"
-                     "**Proof:** `python -m unittest test_app` → `OK`\n")
+                     "**Proof:** `python app.py --lang de` → `OK`\n")
         code, out = self.run_check(plan(milestone.format(performer="user (blocking)", manual="")))
         self.assertEqual(code, 1)
         self.assertIn("M1: **Performer:** user needs a **Manual check:** line", self.problems(out))
@@ -261,7 +260,7 @@ class CheckPlanTest(unittest.TestCase):
             "### M1 — epicykle\n"
             "**Performer:** user (deferrable)\n"
             "**Manual check:** epicykle płynnie rysują kształt\n"
-            "**Proof:** `node --test` → `pass 1`\n"))
+            "**Proof:** `node app.js` → `pass 1`\n"))
         self.assertEqual(code, 0, out)
 
     def test_milestone_without_tests_passes_only_with_a_reason(self):
@@ -288,7 +287,7 @@ class CheckPlanTest(unittest.TestCase):
                 self.assertIn("M1: ", self.problems(out))
         code, out = self.run_check(plan(milestone.format(
             performer="**Performer:** user (deferrable)\n**Manual check:** czarny canvas na pełnym ekranie\n",
-            proof="`node --test` → `pass 1`")))
+            proof="`node app.js` → `pass 1`")))
         self.assertEqual(code, 0, out)
 
     def test_proof_with_prose_result_quotes_it(self):
@@ -352,7 +351,7 @@ class CheckPlanTest(unittest.TestCase):
 
     def test_unknown_kind_fails(self):
         code, out = self.run_check(plan("### M1 — x\n**Kind:** tuning\n**No tests:** documents only\n"
-                                        "**Proof:** `python -m unittest` → `OK`\n"))
+                                        "**Proof:** `python app.py` → `OK`\n"))
         self.assertEqual(code, 1)
         self.assertIn("proof or search", self.problems(out))
 
@@ -382,7 +381,7 @@ class CheckPlanTest(unittest.TestCase):
         brainstorm = ("# 001 — Fourier\n\n## Decisions\n- B-01 — FFT first.\n- ~~B-02 — DCT.~~ → replaced by B-03\n"
                       "- B-03 — Windowing.\n\n## Open\n")
         files = {"loc/inbox/001-brainstorm-fourier.md": brainstorm}
-        base = plan("### M1 — x\n**No tests:** documents only\n**Proof:** `python -m unittest` → `OK`\n")
+        base = plan("### M1 — x\n**No tests:** documents only\n**Proof:** `python app.py` → `OK`\n")
         for source, ok in (("loc/inbox/001-brainstorm-fourier.md", False),
                            ("loc/inbox/001-brainstorm-fourier.md B-02", False),
                            ("loc/inbox/001-brainstorm-fourier.md B-01, B-03", True)):
@@ -398,7 +397,7 @@ class CheckPlanTest(unittest.TestCase):
                       "## Acceptance criteria\n- AC-07 (B-01): the FFT of a sine has one peak\n"
                       "- AC-08 (B-02, B-05): the window is Hann\n\n## Open\n")
         files = {"loc/inbox/001-brainstorm-fourier.md": brainstorm}
-        base = plan("### M1 — x\n**No tests:** documents only\n**Proof:** `python -m unittest` → `OK`\n")
+        base = plan("### M1 — x\n**No tests:** documents only\n**Proof:** `python app.py` → `OK`\n")
         base = base.replace("**Status:** open", "**Status:** open\n**Source:** loc/inbox/001-brainstorm-fourier.md B-01")
         code, out = self.run_check(base, contents=files)
         self.assertEqual(code, 1)
@@ -418,7 +417,7 @@ class CheckPlanTest(unittest.TestCase):
         # poe: stuck 017 became plan 024, which got stuck again; the ladder allows one new plan.
         stuck = "# 017 — x — stuck gates\n\n**Type:** stuck\n**Replanned:** 024\n\n## final-review\n"
         files = {"loc/inbox/done/017-stuck-x.md": stuck}
-        base = plan("### M1 — x\n**No tests:** documents only\n**Proof:** `python -m unittest` → `OK`\n")
+        base = plan("### M1 — x\n**No tests:** documents only\n**Proof:** `python app.py` → `OK`\n")
         base = base.replace("**Status:** open", "**Status:** open\n**Source:** loc/inbox/done/017-stuck-x.md")
         for text, ok in ((base, False),
                          (base.replace("# 007", "# 024", 1), True),
@@ -541,7 +540,7 @@ ALL_NOTES = ("- enough (planning): 003 #2 `app.py:28` — no display. Reason: co
 class PlanNameTest(unittest.TestCase):
     run_check = CheckPlanTest.run_check
     problems = CheckPlanTest.problems
-    GOOD = plan("### M1 — powitanie\n**No tests:** documents only\n**Proof:** `python -m unittest` → `OK`\n")
+    GOOD = plan("### M1 — powitanie\n**No tests:** documents only\n**Proof:** `python app.py` → `OK`\n")
 
     def test_name_has_the_difficulty(self):
         for name, ok in (("007-plan-powitania.md", False), ("007-plan-easy-powitania.md", False),
@@ -652,7 +651,7 @@ class MilestoneLimitTest(unittest.TestCase):
     problems = CheckPlanTest.problems
 
     def milestones(self, count: int, first: int = 1) -> str:
-        return "".join(f"### M{n} — part {n}\n**No tests:** documents only\n**Proof:** `python -m unittest` → `OK`\n"
+        return "".join(f"### M{n} — part {n}\n**No tests:** documents only\n**Proof:** `python app.py` → `OK`\n"
                        for n in range(first, first + count))
 
     def over(self, difficulty: str, count: int, ready: bool = False) -> bool:

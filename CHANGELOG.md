@@ -4,7 +4,7 @@ All notable changes to the `masterskills` plugin. Versions follow the `version` 
 
 ## 2.33.1 — 2026-12-13
 
-- A milestone's proof runs only the test files of the parts it changes (the parts map); the whole suite, e2e tests included, runs once, in the plan's QA step (brainstorm 022, B-17 and B-26 replaced). Before, every code milestone ran the project's `Fast tests:` command in each gate round, so a plan ran the same suite many times for changes of seconds. `check_plan.py` now rejects a proof that runs the command of a `Tests:` or `Fast tests:` line; the frame and format 7 item P7-05 ask only for a test command. A `Fast tests:` line already in a project's `CLAUDE.md` does no harm and may be removed.
+- A milestone runs no tests at all: its proof runs the program itself (`python app.py --sample in.txt` → `3 rows`); the tests, e2e included, run once, in the plan's QA step (brainstorm 022, B-17 and B-26 replaced). Before, every code milestone ran the project's `Fast tests:` command in each gate round, so a plan ran the same suite many times for changes of seconds. `check_plan.py` rejects a proof that runs a test runner (`pytest`, `unittest`, `node --test`, `npm test`, `go test`…), a test file or the command of a `Tests:` or `Fast tests:` line; the frame and format 7 item P7-05 ask only for a test command. A `Fast tests:` line already in a project's `CLAUDE.md` does no harm and may be removed.
 
 ## 2.33.0 — 2026-12-13
 

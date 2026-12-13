@@ -20,9 +20,9 @@ Checks, in order:
     chain (a PowerShell `; if ($?)` runs the next step after a failure);
   - a proof is a direct command, `` `<command>` → `<output>` ``, or names an
     acceptance criterion of the plan, `**Proof:** AC-NN`;
-  - a proof never runs the whole suite: the command of a `Tests:` or `Fast tests:` line of
-    `CLAUDE.md` `## Commands` ($CLAUDE_PROJECT_DIR, else the current directory); a milestone
-    runs only the tests of the parts it changes, QA runs the suite once at the plan's end;
+  - a proof runs no tests: no test runner, test file or command of a `Tests:` or `Fast tests:`
+    line of `CLAUDE.md` `## Commands` ($CLAUDE_PROJECT_DIR, else the current directory);
+    QA runs the tests once at the plan's end;
   - `**Performer:** user (...)` and `**Manual check:**` go together;
   - `**Performer:**`, when present, is `auto`, `agent`, or `user` with
     `(blocking)` or `(deferrable)`;
@@ -111,6 +111,10 @@ NO_TESTS = re.compile(r"^\*\*No tests:\*\*\s*(?P<reason>.*?)\s*$")
 PROSE_RESULT = re.compile(r"^\*\*Proof:\*\*\s*`[^`]+`\s*→\s*(?P<result>[^`\s][^`]*?)\s*$")
 CHECKABLE_PROOF = re.compile(r"^\*\*Proof:\*\*\s*`(?P<command>[^`]+)`\s*→\s*`[^`]+`")
 # Two commands in one proof: a chain hides which one failed, and PowerShell's `; if ($?)` goes on after one.
+# A test run in a proof: a runner, or a test file. Milestones run no tests; QA runs them at the end.
+TEST_RUN = re.compile(r"\b(?:pytest|unittest|node\s+--test|(?:npm|pnpm|yarn)\s+(?:run\s+)?test|jest|vitest|mocha|"
+                      r"playwright\s+test|go\s+test|cargo\s+test|dotnet\s+test|phpunit|rspec)\b|"
+                      r"(?:^|[\s/\\])(?:test_\w+\.py|\w+_test\.\w+|[\w.-]+\.(?:test|spec)\.\w+)\b|(?:^|\s)tests?[/\\]", re.I)
 CHAIN = re.compile(r"&&|\|\||;|\$\?|\$LASTEXITCODE", re.I)
 BROWSER = re.compile(r"^\s*(open|start|xdg-open)\b")
 GATE_RECORD = "Plan gate"
@@ -210,10 +214,11 @@ def check_milestone(name: str, performer, issues: list, tested: dict, plan: dict
     suite = {" ".join(command.split()) for command in plan["suite"]}
     for proof in tested.get("proofs", []):
         command = CHECKABLE_PROOF.match(proof[1])
-        if command and " ".join(command.group("command").split()) in suite:
-            issues.append({"line": proof[0], "problem": f"{name}: a proof runs the whole suite or a layer of it "
-                           f"(`{command.group('command')}`, CLAUDE.md Commands); a milestone runs only the test files of the "
-                           "parts it changes (parts map of loc/TEST-PLAN.md), QA runs the suite once at the plan's end"})
+        text = " ".join(command.group("command").split()) if command else ""
+        if text and (TEST_RUN.search(text) or any(text.startswith(whole) for whole in suite)):
+            issues.append({"line": proof[0], "problem": f"{name}: a proof runs tests (`{command.group('command')}`); "
+                           "a milestone runs no tests, QA runs them once at the plan's end: prove it by running "
+                           "the program itself"})
     check_milestone_rest(name, performer, issues, tested)
 
 

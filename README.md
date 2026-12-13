@@ -81,7 +81,7 @@ flowchart TD
     F{"frame<br/>goal · scenarios · test command<br/>invariants · limits · format"} --> M
     subgraph M["orchestrator agent · every milestone"]
         direction LR
-        C["code"] --> P["proof<br/>its own tests"]
+        C["code"] --> P["proof<br/>no tests"]
     end
     M --> Q["<b>QA step</b><br/>loc-qa: a test per criterion · full suite<br/>one review · the judge decides what is fixed<br/>each criterion met or not"]
     Q --> J["<b>journal</b><br/>lessons · cost · diagram if the structure changed"]
@@ -161,7 +161,7 @@ In Claude Code the code reviewer is its built-in `code-review` skill; the OpenCo
 | `loc-init` | set up or update `loc/` and `CLAUDE.md`; fill the project's goal from a brainstorm |
 | `loc-brainstorm` | keep the notes and decisions of a design conversation in one file; "grill me" to be questioned about an idea |
 | `loc-planning` | turn a brainstorm into plans with acceptance criteria and proved milestones (a PRD heading or a task: you accept the drafted criteria first); first asks you to add to `loc/PRD.md` and `CLAUDE.md` what the agents will judge the work by, then the `planner` agent writes the plan; your session asks its questions and resumes the same agent |
-| `loc-orchestrate` | execute a plan in the `orchestrator` agent: code and proof with the tests of the parts it changes per milestone, one QA step at the end (criterion tests, full suite, review, fixes), commit; your session asks its questions and resumes the same agent |
+| `loc-orchestrate` | execute a plan in the `orchestrator` agent: code and a proof without tests per milestone, one QA step at the end (criterion tests, full suite, review, fixes), commit; your session asks its questions and resumes the same agent |
 | `loc-qa` | get a QA verdict on a plan or a change, at any time |
 | `loc-review` | review a diff at the level you choose, the whole product or test suite, or walkthroughs: numbered stories of what the product does in realistic situations, checked for whether they hang together |
 | `loc-journal` | record what was learned after work outside a plan |
