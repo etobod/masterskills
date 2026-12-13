@@ -21,8 +21,8 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/review_diff.py --from <mileston
 Start them in the same step, each once per round; a lost report is asked for again (core rule 6a).
 
 - **`rubber-duck` agent.** What was asked: the plan path. What was produced: the diff file and the changed files, tests included. Add: "Check the `Invariants` and `Limits` of `CLAUDE.md` and the `❌` entries of `loc/PATTERNS.md`."
-- **`Skill(skill: "code-review", args: "<changed files> medium — also flag new code the project, its standard library, platform or dependencies already provide; in a test file, a test that cannot fail on wrong code: it compares with values copied from the source instead of taken from it, matches part of a value where the whole is meant, compares numbers as text, or re-implements a helper the code exports; do not run the test suite or the proofs, they run elsewhere")`**: always the explicit files and level, **never `ultra`** (it leaves the machine).
-- **Design review**, when the plan changes what the user sees (`## Frontend` filled in `CLAUDE.md`): the `design-critic` agent in `full` mode (`references/design.md`).
+- **`Skill(skill: "code-review", args: "<changed files> medium — also flag new code the project, its standard library, platform or dependencies already provide; in a test file, a test that cannot fail on wrong code: it compares with values copied from the source instead of taken from it, matches part of a value where the whole is meant, compares numbers as text, or re-implements a helper the code exports; do not run the test suite, it runs elsewhere")`**: always the explicit files and level, **never `ultra`** (it leaves the machine).
+- **Design review**, when the plan changes what the user sees (`## Frontend` filled in `CLAUDE.md`): first the `ui_check.py` checks and screenshots, then the `design-critic` agent in `full` mode (`references/design.md`, "End of the plan").
 
 Rounds 2 and 3 review only the fixes (`references/gates.md`).
 

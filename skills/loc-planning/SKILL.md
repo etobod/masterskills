@@ -1,6 +1,6 @@
 ---
 name: loc-planning
-description: Use when the user asks for a plan, or to turn a brainstorm, review, deferred item, stuck gate, answered question or PRD fragment into one (e.g. "loc-planning 004", "make a plan from the brainstorm"). Checks the frame and the PRD with the user, then starts the planner agent that writes a plan with milestones and automatic proofs to loc/inbox/ and gates it; asks the user its questions in one round. Never executes the plan.
+description: Use when the user asks for a plan, or to turn a brainstorm, review, deferred item, stuck gate, answered question or PRD fragment into one (e.g. "loc-planning 004", "make a plan from the brainstorm"). Checks the frame and the PRD with the user, then starts the planner agent that writes a plan with milestones and acceptance criteria to loc/inbox/ and gates it; asks the user its questions in one round. Never executes the plan.
 argument-hint: "<inbox number or file | PRD fragment | task text>"
 ---
 

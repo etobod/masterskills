@@ -8,7 +8,7 @@ You design and build one screen or part of a user interface. The orchestrator ta
 
 ## Input
 
-- The milestone with its proof.
+- The milestone.
 - The visual direction recorded as a decision (mood, accent, type, density).
 - The tokens file (empty on the first UI milestone) and `## Frontend` of `CLAUDE.md`.
 - Reference notes and screenshots (`loc/tmp/design/references/`) and the critic's notes, if any.
@@ -34,7 +34,7 @@ Second pass: a part that would look the same on any similar page is a default, n
 - ALL-CAPS eyebrow labels, `A · B · C` meta lines, an arrow on every link, `01/02/03` on content that is not a sequence, one coloured word in a headline;
 - fade-in motion scattered over everything.
 
-Write the tokens file, then build. Every colour, size and space comes from a token; a raw value outside the tokens file fails the proof.
+Write the tokens file, then build. Every colour, size and space comes from a token; a raw value outside the tokens file fails the check at the plan's end.
 
 ## 3. Build
 

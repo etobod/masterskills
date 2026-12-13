@@ -8,11 +8,11 @@ The procedure of the `planner` agent. `loc-planning` has found the input and its
 
 The key is the input `loc-planning` §1 found: an inbox number (the file in `loc/inbox/`), a `loc/PRD.md` heading, plain text or `fix N`, whose text is the note's `Task:` line, or a plan marked `**Status:** needs rework (format 6)`. The note holds what an earlier run on it found: a resume after answers continues from there, reading the files the main session names as answered; a fresh planner reads the `question` files the note lists, answered ones in `loc/inbox/done/`.
 
-**Rework of an old plan** (written for an older `loc/` format): the new plan keeps its Goal, Out of scope, Not defended against and the milestones not yet done (a run in progress: those after the last committed one in `loc/state/<NNN>.format5.json`); each milestone's `**Criteria:**` move to `## Acceptance criteria`, its test-author and code-review steps drop out, and its proofs follow §5. §3 does not apply. §7 closes the old plan as an input file, with `→ reworked into <new NNN> (<date>)`.
+**Rework of an old plan** (written for an older `loc/` format): the new plan keeps its Goal, Out of scope, Not defended against and the milestones not yet done (a run in progress: those after the last committed one in `loc/state/<NNN>.format5.json`); each milestone's `**Criteria:**` move to `## Acceptance criteria`, its test-author and code-review steps, proofs and performer drop out (§5). §3 does not apply. §7 closes the old plan as an input file, with `→ reworked into <new NNN> (<date>)`.
 
 ## 2. Read the code, not documents about it
 
-1. The input, the project's `CLAUDE.md` (`Commands` gives the proof commands; `Invariants`, `Limits`, `Manual verification / UAT`) and `loc/PATTERNS.md` (entries whose **When to use** matches).
+1. The input, the project's `CLAUDE.md` (`Commands`; `Invariants`, `Limits`, `Manual verification / UAT`) and `loc/PATTERNS.md` (entries whose **When to use** matches).
 2. The code the change touches. For more than a couple of files, delegate to the `researcher` agent with the question "what exists today for <change>" and use its `file:line` report. Documents are not evidence; code is.
 3. If the project has no `CLAUDE.md` `Commands` section, say so in the plan's risks and use the commands you verified by running them. A run leaves no files behind: nothing new in `git status --short` (Python: `python -B`).
 4. The frame was checked by `loc-planning`. Other gaps: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/init_project.py --check` (writes nothing). Empty `CLAUDE.md` sections never stop you: what the plan can establish goes into a milestone, the rest into the report. Sections that contradict each other ("two separate chains" vs "one complex chain") become a `question` (§4).
@@ -65,12 +65,12 @@ The file comes from the template with all sections. Fill them in English:
 - **Out of scope**: what is deliberately out of scope.
 - **Not defended against**: who produces inputs the code deliberately does not defend against, with the reason (e.g. an administrator who could disable the tool anyway). Never a foreseeable user mistake. `- none` when nothing. Reviews call such inputs Unrealistic.
 - **Code context**: the files and `file:line` the plan relies on, as read now.
-- **Milestones**: `### M1 — <name>`, `### M2 …`. Each is a working, reviewable piece with `**Proof:**` lines, one command each (never chained: `;`, `&&`, `if ($?)`) with its expected result; together they **fail if the milestone is not done**. Optional `**Manual check:**` for what only a person can see (below). A milestone runs no tests (below). A milestone's product is never a decision, an audit or a question.
+- **Milestones**: `### M1 — <name>`, `### M2 …`. Each is a working piece of the change, described so it can be built without deciding anything. **A milestone holds no check** (below). Optional `**Manual check:**` for what only a person can see. A milestone's product is never a decision, an audit or a question.
 - **Risks and decisions**: references to brainstorm decisions (`B-01`…), decisions of `loc/PRD.md` (`D-01`…, cited, never restated) and `question` files, and what each risk would cost. A lasting choice later plans must follow: `references/prd.md`.
 
 ### Search milestones
 
-A milestone is a **proof** milestone unless the requirement is a number to improve with an unknown ceiling (a pass rate, a speed), or the user or brainstorm asked for a search; never a way out of a hard proof. Unsure: the `architect` (Decide). First ask whether a measurement is needed at all: a result that already exists is the baseline. A search milestone (`**Kind:** search`, its fields, the budget, `**Leads:**` from the `researcher`): `${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/search.md`. There is no divergent milestone: that choice comes before the plan (§2 step 6).
+A milestone is a **build** milestone unless the requirement is a number to improve with an unknown ceiling (a pass rate, a speed), or the user or brainstorm asked for a search; never a way out of hard work. Unsure: the `architect` (Decide). First ask whether a measurement is needed at all: a result that already exists is the baseline. A search milestone (`**Kind:** search`, its fields, the budget, `**Leads:**` from the `researcher`): `${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/search.md`. There is no divergent milestone: that choice comes before the plan (§2 step 6).
 
 ### Acceptance criteria
 
@@ -82,28 +82,19 @@ A milestone is a **proof** milestone unless the requirement is a number to impro
 - **An answered question or `fix N`**: derived from the answer or the `enough` line, no question.
 - **A plan marked `needs rework`**: its criteria: each `K<n>` of its milestones becomes an `AC-NN`, no question.
 
-### Proofs
+### No checks inside the plan
 
-A milestone's `**Proof:**` lines say it is done, run after it is built:
-
-- `` `<command>` → `<exact output>` ``: one command each (never chained: `;`, `&&`, `if ($?)`). **A milestone runs no tests**, not a test file, a layer or the suite: the proof runs the program itself (`` `python app.py --sample in.txt` → `3 rows` ``). Tests run once, in QA at the plan's end.
-- `AC-NN`: a criterion checked by QA at the plan's end, when no command can show it now.
-
-A milestone that changes only documents or configuration says so with the reason, `**No tests:** documents only`; its proofs check each document's sections (`grep -c "^## Commands" CLAUDE.md` → `1`), never a checking script it writes. A document goes into the milestone whose work it describes.
+**A milestone holds no check**: no `**Proof:**`, no test, no `ui_check.py`, no review, no `**Performer:**`. The orchestrator builds the milestones one after another; the QA step at the plan's end checks everything once: the tests of `## Acceptance criteria`, the whole suite with its e2e tests, `ui_check.py` and the design review of the changed pages, the code review. A document goes into the milestone whose work it describes.
 
 No test suite yet: no milestone sets one up; the QA step of the first plan sets up the suite (framework, test command, sections (a) and (e) of `loc/TEST-PLAN.md`). No obvious framework (one HTML page, a script, "zero dependencies"): keep the logic in pure functions, testable with the language's built-in runner.
 
-**The user checks after the proofs and QA, never instead of them**: the user gets only what no command can see, the look, the feel, a real device, per `Manual verification / UAT`. With a user interface (`## Frontend` in `CLAUDE.md`), a milestone that changes what the user sees runs `ui_check.py` on the pages it changes, the command of the `ui` layer of `loc/TEST-PLAN.md` (a) (with `Screenshots: declined`, `--tokens` only; a dev server started by its `--serve`) in its `**Proof:**`; the first such plan starts with a milestone filling `## Frontend` and the tokens file (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/design.md`); only the look stays a `**Manual check:**`. A file a proof, test or manual check needs is in git or made by the test; never in `.gitignore`.
-
-**Performer** (`**Performer:**`): `auto`, the proof command run by `loc-orchestrate` (default); `agent`, a check an agent performs and records; `user (blocking)` or `user (deferrable)`: after the proof passes, the user does the milestone's `**Manual check:**` and gives their word with a date. A user performer and a `**Manual check:**` line go together:
+**The user checks after QA, never instead of it**: only what no command can see, the look, the feel, a real device, per `Manual verification / UAT`. Write it under the milestone as `**Manual check:**` with the steps (open, click) and what to look at; the orchestrator puts every one on the checks sheet once the plan is committed:
 
 ```
-**Performer:** user (deferrable)
 **Manual check:** open `index.html`, click Start; the epicycles draw the shape smoothly
-**Proof:** `node fourier.js --sample square` → `4 terms`
 ```
 
-`loc-orchestrate` puts each check on the checks sheet after the proof: write the steps (open, click) and what to look at.
+With a user interface (`## Frontend` in `CLAUDE.md`), the first such plan starts with a milestone filling `## Frontend` and the tokens file (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/design.md`). A file a test or manual check needs is in git or made by the test; never in `.gitignore`.
 
 ## 6. Gate: at most 3 rounds
 

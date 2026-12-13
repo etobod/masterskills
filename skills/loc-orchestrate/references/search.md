@@ -1,10 +1,10 @@
 # Search milestones
 
-A **search milestone** (`**Kind:** search`) improves a measured result toward a target within a budget of tries; missing the target is accepted, never stuck. Every other milestone is a **proof milestone** (the default).
+A **search milestone** (`**Kind:** search`) improves a measured result toward a target within a budget of tries; missing the target is accepted, never stuck. Every other milestone is a **build milestone** (the default).
 
 ## Planning: which kind, and its fields
 
-A search only for a number with an unknown ceiling (a pass rate, a run time) the requirement or user asks to improve; never a way out of a hard proof. Unsure: the `architect` (Decide).
+A search only for a number with an unknown ceiling (a pass rate, a run time) the requirement or user asks to improve; never a way out of hard work. Unsure: the `architect` (Decide).
 
 ```
 ### M2 — best prompt for the classifier

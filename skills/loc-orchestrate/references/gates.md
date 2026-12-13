@@ -4,7 +4,7 @@
 
 Every finding of the QA step's review (`references/qa.md`) gets one category:
 
-- **Blocking** (`blocking`), checkable: a wrong result (an acceptance criterion not met is one), data lost or distorted, a crash or a hang, a failing proof or test, a test that cannot fail on the wrong result it guards, a broken `## Invariants` entry of `CLAUDE.md`. Nothing else is blocking. code-review `high`.
+- **Blocking** (`blocking`), checkable: a wrong result (an acceptance criterion not met is one), data lost or distorted, a crash or a hang, a failing test, a test that cannot fail on the wrong result it guards, a broken `## Invariants` entry of `CLAUDE.md`. Nothing else is blocking. code-review `high`.
 - **Non-blocking** (`non-blocking`): any other real defect, in a case that does happen. code-review `medium`.
 - **Suggestion** (`suggestion`): real but minor: style, wording, a comment in the wrong place. code-review `low`.
 - **Unrealistic** (`unrealistic`): the finding needs an input or a state that **nothing in this project produces**: not its code, not its real data, not a user mistake you can foresee. Ask "who or what here would produce this?" and name the answer: the code that writes that input and why it never writes this form (e.g. "the report is written by the model following `report-format.md`, which uses no numeric entities"). If you cannot name it, the finding is not unrealistic. An input produced only by someone listed in the plan's `## Not defended against` is Unrealistic: quote that line as the answer.
@@ -26,7 +26,7 @@ Every round of the QA step, after categories and verdicts, the `judge` gets the 
 Review only the fixes. Before fixing, take a snapshot and store it in the gate as `"review_from"`, so a resumed run still has it. After fixing, `review_diff.py --from <review_from> --out loc/review/<NNN>-r<round>.diff`, then:
 
 ```
-Skill(skill: "code-review", args: "<files review_diff listed> <level> — Review only the changes in <diff file>; check that these findings are fixed: <the ones being fixed>. Do not review code outside the diff; do not run the test suite or the proofs, they run elsewhere: to confirm a finding, at most one short test, in the foreground, waiting for its result.")
+Skill(skill: "code-review", args: "<files review_diff listed> <level> — Review only the changes in <diff file>; check that these findings are fixed: <the ones being fixed>. Do not review code outside the diff; do not run the test suite, it runs elsewhere: to confirm a finding, at most one short test, in the foreground, waiting for its result.")
 ```
 
 The level is `medium`; the `rubber-duck` gets the same diff file. Drop any finding whose `file:line` lies outside that diff's hunks.

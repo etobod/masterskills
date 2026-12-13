@@ -2,9 +2,12 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
-## 2.33.1 — 2026-12-13
+## 2.34.0 — 2026-12-13
 
-- A milestone runs no tests at all: its proof runs the program itself (`python app.py --sample in.txt` → `3 rows`); the tests, e2e included, run once, in the plan's QA step (brainstorm 022, B-17 and B-26 replaced). Before, every code milestone ran the project's `Fast tests:` command in each gate round, so a plan ran the same suite many times for changes of seconds. `check_plan.py` rejects a proof that runs a test runner (`pytest`, `unittest`, `node --test`, `npm test`, `go test`…), a test file or the command of a `Tests:` or `Fast tests:` line; the frame and format 7 item P7-05 ask only for a test command. A `Fast tests:` line already in a project's `CLAUDE.md` does no harm and may be removed.
+- A milestone holds no check: no proof, test, `ui_check.py`, design review or performer (issue #61; brainstorm 022, B-17 and B-26 replaced). The orchestrator builds the milestones one after another, and one QA step at the plan's end checks everything once: the tests of `## Acceptance criteria`, the whole suite with its e2e tests, `ui_check.py` and screenshots of the changed pages with the full design review, the code review. Before, every code milestone ran the project's `Fast tests:` command in each gate round, so a plan ran the same suite many times for changes of seconds.
+- `check_plan.py` rejects `**Proof:**`, `**Performer:**` and `**No tests:**` in a milestone (only a search milestone keeps its `search_log.py --check` proof); `--ready` lets them through, so an older plan still runs, and the orchestrator does not run them. `**Kind:**` is `build` (the default) or `search`.
+- A `**Manual check:**` needs no performer: the orchestrator puts every one, and the look of every changed screen, on the checks sheet after the QA step; the sheet stops no work, it is never a question. A `fix` rating becomes a `deferred` file, and the plan made from it adds the check again with `--again`.
+- The `design-critic` has no light mode; the frame and format 7 item P7-05 ask only for a test command. A `Fast tests:` line already in a project's `CLAUDE.md` does no harm and may be removed.
 
 ## 2.33.0 — 2026-12-13
 

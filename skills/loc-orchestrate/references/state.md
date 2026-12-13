@@ -27,8 +27,8 @@ One entry in `milestones` per `### ` heading under `## Milestones`, in order:
 
 - `mode`: `agent`, the `orchestrator` agent runs the plan. Older runs have `inline` or `subagent`.
 - `questions` (optional): what waits for the user, each `{"file": "loc/inbox/NNN-U-question-....md", "ask": "<one line>"}`; the file may be the checks sheet `loc/inbox/NNN-U-checks.html`. `loc-orchestrate` asks them in one round and empties the list.
-- `milestone`, `phase`: where the run is. Phases in order: `start`, then per milestone `implement` → `proof` (a search milestone: `search`), then `qa`, `journal`, `done`.
-- `milestones[].status`: `pending`, `in_progress`, `done` (proof passed) or `stuck` (a gate gave up; the run went on). `start` and `end` are snapshot hashes, written only by the snapshot script:
+- `milestone`, `phase`: where the run is. Phases in order: `start`, then per milestone `implement` (a search milestone: `search`), then `qa`, `journal`, `done`.
+- `milestones[].status`: `pending`, `in_progress`, `done` (built) or `stuck` (a gate gave up; the run went on). `start` and `end` are snapshot hashes, written only by the snapshot script:
 
   ```sh
   sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/snapshot.py --state loc/state/<NNN>.json --milestone <n> --point start
@@ -36,10 +36,10 @@ One entry in `milestones` per `### ` heading under `## Milestones`, in order:
   ```
 
   `--point end` prints the milestone's `diff` command and changed `files`. Take a new `end` after every fix, so the diff always matches the tree.
-- `gates`: one entry per gate that ran: `M<n>/proof`, `M<n>/search` (with `"log"`, `references/search.md`), `M<n>/design` (`references/design.md`), `qa` (`references/qa.md`). Each is `{"rounds": <n>, "passed": <bool>, "stuck": null}`. `qa` in round 2 or 3 keeps `"review_from"`, the snapshot the fix diff starts from, and every round the last round's `"verdicts": {"confirmed": 2, "needs_validation": 1, "rejected": 0}` (`references/gates.md`). Increase `rounds` **before** running the check of that round, so an interrupted round still counts. After a third failed round `stuck` holds `"plan"` for a milestone gate, the `stuck` file path for `qa`. `qa` alone has `triage`, the architect's verdicts in order (`retry`, `plan`, `search`, `let go`, `ask`; `references/stuck.md`): one `retry` allows rounds 4–6, and `journal` needs a stuck QA's last verdict to be `plan`, `search`, `let go` or `ask`. The script rejects a fourth round, and a `journal` or `done` phase without a `qa` gate that passed or went stuck. A run of an older format (gates `M<n>/red`, `M<n>/code-review`, `final-review`) was stopped by the format 6 migration, its file renamed `<NNN>.format5.json`; its plan is reworked.
+- `gates`: one entry per gate that ran: `M<n>/search` (with `"log"`, `references/search.md`), `qa` (an older run may hold `M<n>/proof` or `M<n>/design`) (`references/qa.md`). Each is `{"rounds": <n>, "passed": <bool>, "stuck": null}`. `qa` in round 2 or 3 keeps `"review_from"`, the snapshot the fix diff starts from, and every round the last round's `"verdicts": {"confirmed": 2, "needs_validation": 1, "rejected": 0}` (`references/gates.md`). Increase `rounds` **before** running the check of that round, so an interrupted round still counts. After a third failed round `stuck` holds `"plan"` for a milestone gate, the `stuck` file path for `qa`. `qa` alone has `triage`, the architect's verdicts in order (`retry`, `plan`, `search`, `let go`, `ask`; `references/stuck.md`): one `retry` allows rounds 4–6, and `journal` needs a stuck QA's last verdict to be `plan`, `search`, `let go` or `ask`. The script rejects a fourth round, and a `journal` or `done` phase without a `qa` gate that passed or went stuck. A run of an older format (gates `M<n>/red`, `M<n>/code-review`, `final-review`) was stopped by the format 6 migration, its file renamed `<NNN>.format5.json`; its plan is reworked.
 - `deferred` (optional, runs started before 1.6): `null`, or the path of the plan's `deferred` file with milestone Suggestions. New runs do not create it: review notes go into the plan (`references/gates.md`).
 - `deviations`: `{"milestone": "M2", "rule": 1-4, "note": "<what and why>"}`; rule 4 also has the architect's `"ruling"` line, or `"question": "loc/inbox/NNN-U-question-….md"` when it escalated.
-- `next_action`: one concrete step, precise enough for someone who has read nothing else, e.g. `"Run the M2 proof: python -m pytest tests/test_export.py; expected 3 passed"`.
+- `next_action`: one concrete step, precise enough for someone who has read nothing else, e.g. `"Build M3: the CSV export in export.py, as the plan says"`.
 
 ## Resuming
 

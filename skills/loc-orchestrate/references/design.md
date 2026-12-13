@@ -48,29 +48,29 @@ Then a note per reference, `loc/tmp/design/references/ref-<k>.md`: its address, 
 
 ## A UI milestone
 
-1. **Build**: the `designer` agent, with the milestone, the visual direction (its brainstorm or PRD decision), the tokens file, the reference notes and screenshots, the critic's earlier notes and the files it may change.
-2. **Proof**: besides the tests, a `**Proof:**` line per check, each exiting 0 (with `Screenshots: declined`, only the second); a page from a dev server adds `--serve "<its start command>"`:
+**Build**: the `designer` agent, with the milestone, the visual direction (its brainstorm or PRD decision), the tokens file, the reference notes and screenshots and the files it may change. No check here: the milestone ends when it is built.
+
+## End of the plan
+
+In the QA step (`references/qa.md`), when the plan changed what the user sees:
+
+1. **Checks** of every changed page, each exiting 0 (with `Screenshots: declined`, only the second); a page from a dev server adds `--serve "<its start command>"`:
 
    ```sh
    sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/ui_check.py --url <page> --widths <Widths> --check
    sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/ui_check.py --tokens <Tokens> --files <changed UI files>
    ```
 
-   A defect (horizontal scroll, cut-off text, contrast below WCAG AA, no visible focus, a raw colour or size outside the tokens) is fixed like a failing test.
-3. **Screenshots**: `ui_check.py --url <page> --widths <Widths> --out loc/tmp/design/shots/<NNN> --name M<n>`, and the `Scene views` command when the milestone changes such a state; both go to the critic and sheet. None with `Screenshots: declined`.
-4. **Light review** (gate `M<n>/design`): the `design-critic` agent in `light` mode, with the screenshots, the direction, the tokens and the changed files. A Blocking finding goes back to the `designer` with the notes, then steps 2–4 again; at most 3 rounds (core rule 6). Notes go to `## Review notes` as `- suggestion (M<n> design): …`.
-
-## End of the plan
-
-1. **Full review**: the QA step (`references/qa.md`) runs the `design-critic` agent in `full` mode, with the last screenshots of every changed screen, the references and the light notes. Its findings to fix go to the `designer`; after each round the checks and screenshots run again, within the QA step's 3 rounds.
-2. **Checks sheet**: one point per changed screen, with its screenshots and a reference beside them:
+   A defect (horizontal scroll, cut-off text, contrast below WCAG AA, no visible focus, a raw colour or size outside the tokens) is a Blocking finding of the round.
+2. **Screenshots**: `ui_check.py --url <page> --widths <Widths> --out loc/tmp/design/shots/<NNN> --name M<n>`, and the `Scene views` command for such a state the plan changed. None with `Screenshots: declined`.
+3. **Full review**: the `design-critic` agent in `full` mode, with the screenshots, the direction, the tokens, the references and the changed files. Its findings to fix go to the `designer`; after each round the checks and screenshots run again, within the QA step's 3 rounds.
+4. **Checks sheet**, after the QA step (`references/run.md` §5 step 4, which then deletes `loc/tmp/design/shots/<NNN>/`): one point per changed screen, with its screenshots and a reference beside them:
 
    ```sh
    sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/checks.py --add --plan <NNN> --milestone <M> --title "Look of <screen>" --step "Open <page>" --look "<what the direction promised>" --image "loc/tmp/design/shots/<NNN>/M<n>-375.png | 375 px" --image "loc/tmp/design/shots/<NNN>/M<n>-1440.png | 1440 px" --reference "loc/tmp/design/references/ref-1-1440.png | reference"
    ```
 
-   A `fix` rating is a new round: the `designer` with the user's words, the checks, new screenshots, a new point with `--again`.
-3. Delete `loc/tmp/design/shots/<NNN>/`: the sheet keeps its own copies.
+   A `fix` rating becomes a `deferred` file.
 
 ## A design plugin
 

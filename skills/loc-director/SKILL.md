@@ -51,7 +51,6 @@ Stop only when:
 
 - every item is done (with `goal`, also what they produced, within the limit);
 - what is left waits for the user (`U` files), and nothing else can go on;
-- a blocking checks sheet point waits (`checks.py --list`);
 - `course.py` refuses a stuck file: it waits in the stuck list; go on with the rest;
 - the Stop hook or `course.py next` says the time limit or step cap is reached; a running task is finished first.
 

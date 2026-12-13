@@ -38,8 +38,8 @@ class PlanningTest(unittest.TestCase):
 
     def test_proofs_run_no_tests_and_qa_sets_up_the_suite(self):  # AC-13, AC-21, AC-26, AC-33
         plan = read("skills/loc-planning/references/plan.md")
-        for part in ("**A milestone runs no tests**", "Tests run once, in QA at the plan's end.",
-                     "no milestone sets one up; the QA step of the first plan sets up the suite", "`**No tests:** documents only`"):
+        for part in ("the whole suite with its e2e tests",
+                     "no milestone sets one up; the QA step of the first plan sets up the suite"):
             self.assertIn(part, plan)
         self.assertNotIn("M1 — test suite", plan)
 
@@ -74,8 +74,7 @@ class RunTest(unittest.TestCase):
             text = read(rel)
             self.assertNotIn("test-author", text, rel)
             self.assertNotIn("red gate", text, rel)
-        self.assertIn("the fix also becomes an acceptance criterion `(added in run)` derived from the rating, whose test QA writes",
-                      read("skills/loc-orchestrate/references/run.md"))
+        self.assertIn("A `fix` rating becomes a `deferred` file", read("skills/loc-orchestrate/references/run.md"))
 
     def test_no_milestone_review_gate(self):  # AC-02
         for folder in ("skills", "agents", "scripts"):

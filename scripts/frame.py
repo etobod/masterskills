@@ -37,11 +37,6 @@ TEST_NAME = re.compile(r"test|spec", re.I)
 COMMANDS = re.compile(r"(?ms)^## Commands\s*?$(.*?)(?=^## |\Z)")
 
 
-# `Tests:` and `Fast tests:` lines name the whole suite and an older fast layer of it, which a
-# milestone's proof never runs (QA runs the suite once at the plan's end).
-SUITE = re.compile(r"^\W*(?:Fast tests|Tests):\W*(?P<command>.*?)[\s`]*$", re.I)
-
-
 def commands(project: Path) -> list:
     """The lines of `CLAUDE.md` `## Commands`, comments left out."""
     try:
@@ -55,19 +50,6 @@ def commands(project: Path) -> list:
 def has_test_command(project: Path) -> bool:
     """`CLAUDE.md` `## Commands` names a command that runs the tests."""
     return any(TEST_NAME.search(line) for line in commands(project))
-
-
-def suite_commands(project: Path) -> list:
-    """The commands of the `Tests:` and `Fast tests:` lines of `CLAUDE.md` `## Commands`: the whole
-    suite and a layer of it, never run by a milestone's proof; `none yet` and empty lines left out."""
-    found = []
-    for line in commands(project):
-        match = SUITE.match(line)
-        if match:
-            command = match.group("command").strip("` ")
-            if command and not command.lower().startswith("none"):
-                found.append(command)
-    return found
 
 
 def missing(project: Path) -> list:
