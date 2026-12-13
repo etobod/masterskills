@@ -4,8 +4,7 @@
 The frame is what every plan and review is weighed against:
   - `loc/PRD.md` `## Goal`, `## Core idea` and `## Scenarios`, each with more than the
     template's comments and placeholders (a missing heading counts as empty);
-  - a test command in `CLAUDE.md` `## Commands` (a line naming `test` or `spec`) and a
-    `Fast tests:` line (a command, or `none yet` before the project has a suite);
+  - a test command in `CLAUDE.md` `## Commands` (a line naming `test` or `spec`);
   - `CLAUDE.md` `## Invariants`, `## Limits` and `## User language`, which the judge,
     the architect and the critics weigh by (a missing heading counts as empty, an
     explicit `- none` as filled);
@@ -38,7 +37,9 @@ TEST_NAME = re.compile(r"test|spec", re.I)
 COMMANDS = re.compile(r"(?ms)^## Commands\s*?$(.*?)(?=^## |\Z)")
 
 
-FAST = re.compile(r"^\W*Fast tests:\W*(?P<command>.*?)[\s`]*$", re.I)
+# `Tests:` and `Fast tests:` lines name the whole suite and an older fast layer of it, which a
+# milestone's proof never runs (QA runs the suite once at the plan's end).
+SUITE = re.compile(r"^\W*(?:Fast tests|Tests):\W*(?P<command>.*?)[\s`]*$", re.I)
 
 
 def commands(project: Path) -> list:
@@ -56,15 +57,17 @@ def has_test_command(project: Path) -> bool:
     return any(TEST_NAME.search(line) for line in commands(project))
 
 
-def fast_tests(project: Path):
-    """The command of the `Fast tests:` line of `CLAUDE.md` `## Commands`, the project's quick
-    existing tests every code milestone's proof runs; None without the line or with `none yet`."""
+def suite_commands(project: Path) -> list:
+    """The commands of the `Tests:` and `Fast tests:` lines of `CLAUDE.md` `## Commands`: the whole
+    suite and a layer of it, never run by a milestone's proof; `none yet` and empty lines left out."""
+    found = []
     for line in commands(project):
-        match = FAST.match(line)
+        match = SUITE.match(line)
         if match:
             command = match.group("command").strip("` ")
-            return None if not command or command.lower().startswith("none") else command
-    return None
+            if command and not command.lower().startswith("none"):
+                found.append(command)
+    return found
 
 
 def missing(project: Path) -> list:
@@ -75,8 +78,6 @@ def missing(project: Path) -> list:
         gaps = [f"loc/PRD.md ## {name}" for name in PRD_FRAME]
     if not has_test_command(project):
         gaps.append("CLAUDE.md ## Commands: test command")
-    if not any(FAST.match(line) for line in commands(project)):
-        gaps.append("CLAUDE.md ## Commands: Fast tests line")
     claude = project / "CLAUDE.md"
     empty = empty_sections(claude, WEIGHED, missing_is_empty=True) if claude.is_file() else WEIGHED
     gaps += [f"CLAUDE.md ## {name}" for name in empty]

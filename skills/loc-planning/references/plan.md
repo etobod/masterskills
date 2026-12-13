@@ -65,7 +65,7 @@ The file comes from the template with all sections. Fill them in English:
 - **Out of scope**: what is deliberately out of scope.
 - **Not defended against**: who produces inputs the code deliberately does not defend against, with the reason (e.g. an administrator who could disable the tool anyway). Never a foreseeable user mistake. `- none` when nothing. Reviews call such inputs Unrealistic.
 - **Code context**: the files and `file:line` the plan relies on, as read now.
-- **Milestones**: `### M1 — <name>`, `### M2 …`. Each is a working, reviewable piece with `**Proof:**` lines, one command each (never chained: `;`, `&&`, `if ($?)`) with its expected result; together they **fail if the milestone is not done**. Optional `**Manual check:**` for what only a person can see (below). A milestone that changes code runs the project's fast tests (below). A milestone's product is never a decision, an audit or a question.
+- **Milestones**: `### M1 — <name>`, `### M2 …`. Each is a working, reviewable piece with `**Proof:**` lines, one command each (never chained: `;`, `&&`, `if ($?)`) with its expected result; together they **fail if the milestone is not done**. Optional `**Manual check:**` for what only a person can see (below). A milestone that changes code runs only its own tests (below). A milestone's product is never a decision, an audit or a question.
 - **Risks and decisions**: references to brainstorm decisions (`B-01`…), decisions of `loc/PRD.md` (`D-01`…, cited, never restated) and `question` files, and what each risk would cost. A lasting choice later plans must follow: `references/prd.md`.
 
 ### Search milestones
@@ -86,12 +86,12 @@ A milestone is a **proof** milestone unless the requirement is a number to impro
 
 A milestone's `**Proof:**` lines say it is done, run after it is built:
 
-- `` `<command>` → `<exact output>` ``: one command each (never chained: `;`, `&&`, `if ($?)`). A milestone that changes code runs the project's `Fast tests:` command (`CLAUDE.md` `Commands`), the fast layer of the whole suite: `` `python -m unittest discover -s tests -k fast` → `OK` ``. Never the full suite: QA runs it once at the end.
+- `` `<command>` → `<exact output>` ``: one command each (never chained: `;`, `&&`, `if ($?)`). A milestone that changes code runs only the test files of the parts it changes (the parts map of `loc/TEST-PLAN.md`): `` `python -m pytest tests/test_settings.py` → `passed` ``. Never the whole test command, a fast layer of it or the e2e tests: QA runs the whole suite once at the end.
 - `AC-NN`: a criterion checked by QA at the plan's end, when no command can show it now.
 
 A milestone that changes only documents or configuration says so with the reason, `**No tests:** documents only`; its proofs check each document's sections (`grep -c "^## Commands" CLAUDE.md` → `1`), never a checking script it writes. A document goes into the milestone whose work it describes.
 
-`Fast tests: none yet` or no test suite yet: no milestone sets one up; the QA step of the first plan sets up the suite (framework, test command, `Fast tests:` line, sections (a) and (e) of `loc/TEST-PLAN.md`). Until then a code milestone's proof is a command the plan can run (the script itself on a sample input) or `AC-NN`. No obvious framework (one HTML page, a script, "zero dependencies"): keep the logic in pure functions, testable with the language's built-in runner.
+No test suite yet, or no test file for a part it changes: no milestone sets one up; the QA step of the first plan sets up the suite (framework, test command, sections (a) and (e) of `loc/TEST-PLAN.md`). Until then a code milestone's proof is a command the plan can run (the script itself on a sample input) or `AC-NN`. No obvious framework (one HTML page, a script, "zero dependencies"): keep the logic in pure functions, testable with the language's built-in runner.
 
 **The user checks after the tests, never instead of them**: the user gets only what no command can see, the look, the feel, a real device, per `Manual verification / UAT`. With a user interface (`## Frontend` in `CLAUDE.md`), a milestone that changes what the user sees runs `ui_check.py` on the pages it changes, the command of the `ui` layer of `loc/TEST-PLAN.md` (a) (with `Screenshots: declined`, `--tokens` only; a dev server started by its `--serve`) in its `**Proof:**`; the first such plan starts with a milestone filling `## Frontend` and the tokens file (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/design.md`); only the look stays a `**Manual check:**`. A file a proof, test or manual check needs is in git or made by the test; never in `.gitignore`.
 

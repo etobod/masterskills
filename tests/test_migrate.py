@@ -601,7 +601,7 @@ class PriorityMigrationTest(unittest.TestCase):
 
     def test_priorities_and_old_plans(self):
         out = self.migrate()
-        self.assertEqual((out["from"], out["to"]), (3, 6))
+        self.assertEqual((out["from"], out["to"]), (3, 7))
         prd = (self.project / "loc/PRD.md").read_text(encoding="utf-8")
         self.assertLess(prd.index("## Decisions"), prd.index("## Priorities"))
         self.assertLess(prd.index("## Priorities"), prd.index("## Directions"))
@@ -621,7 +621,7 @@ class PriorityMigrationTest(unittest.TestCase):
 
         before = {p: p.read_bytes() for p in self.project.rglob("*") if p.is_file()}
         again = self.migrate()
-        self.assertEqual((again["from"], again["to"]), (6, 6))
+        self.assertEqual((again["from"], again["to"]), (7, 7))
         self.assertEqual({p: p.read_bytes() for p in self.project.rglob("*") if p.is_file()}, before)
 
     def test_template_has_priorities(self):

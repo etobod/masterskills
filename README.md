@@ -45,7 +45,7 @@ Restart Claude Code, open your project and run:
 /masterskills:loc-init
 ```
 
-To update later: `/plugin marketplace update masterskills`, then run `/masterskills:loc-init` again in each project. It only adds what is missing, and checks the project against the acceptance criteria of `loc/` format 7 (`scripts/format_check.py`, listed in `skills/loc-init/references/format.md`): the frame filled, the `Fast tests:` line, the parts map, no plan or run of the old flow, `open-code.bat` updating from origin/main. An upgrade writes format 7 only when every item is met; what a script cannot add, `loc-init` asks you in one question.
+To update later: `/plugin marketplace update masterskills`, then run `/masterskills:loc-init` again in each project. It only adds what is missing, and checks the project against the acceptance criteria of `loc/` format 7 (`scripts/format_check.py`, listed in `skills/loc-init/references/format.md`): the frame filled, a test command, the parts map, no plan or run of the old flow, `open-code.bat` updating from origin/main. An upgrade writes format 7 only when every item is met; what a script cannot add, `loc-init` asks you in one question.
 
 <details>
 <summary><b>Requirements</b></summary>
@@ -81,7 +81,7 @@ flowchart TD
     F{"frame<br/>goal · scenarios · test command<br/>invariants · limits · format"} --> M
     subgraph M["orchestrator agent · every milestone"]
         direction LR
-        C["code"] --> P["proof<br/>fast tests"]
+        C["code"] --> P["proof<br/>its own tests"]
     end
     M --> Q["<b>QA step</b><br/>loc-qa: a test per criterion · full suite<br/>one review · the judge decides what is fixed<br/>each criterion met or not"]
     Q --> J["<b>journal</b><br/>lessons · cost · diagram if the structure changed"]
@@ -161,7 +161,7 @@ In Claude Code the code reviewer is its built-in `code-review` skill; the OpenCo
 | `loc-init` | set up or update `loc/` and `CLAUDE.md`; fill the project's goal from a brainstorm |
 | `loc-brainstorm` | keep the notes and decisions of a design conversation in one file; "grill me" to be questioned about an idea |
 | `loc-planning` | turn a brainstorm into plans with acceptance criteria and proved milestones (a PRD heading or a task: you accept the drafted criteria first); first asks you to add to `loc/PRD.md` and `CLAUDE.md` what the agents will judge the work by, then the `planner` agent writes the plan; your session asks its questions and resumes the same agent |
-| `loc-orchestrate` | execute a plan in the `orchestrator` agent: code and proof with the fast tests per milestone, one QA step at the end (criterion tests, full suite, review, fixes), commit; your session asks its questions and resumes the same agent |
+| `loc-orchestrate` | execute a plan in the `orchestrator` agent: code and proof with the tests of the parts it changes per milestone, one QA step at the end (criterion tests, full suite, review, fixes), commit; your session asks its questions and resumes the same agent |
 | `loc-qa` | get a QA verdict on a plan or a change, at any time |
 | `loc-review` | review a diff at the level you choose, the whole product or test suite, or walkthroughs: numbered stories of what the product does in realistic situations, checked for whether they hang together |
 | `loc-journal` | record what was learned after work outside a plan |

@@ -2,6 +2,10 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.33.1 — 2026-12-13
+
+- A milestone's proof runs only the test files of the parts it changes (the parts map); the whole suite, e2e tests included, runs once, in the plan's QA step (brainstorm 022, B-17 and B-26 replaced). Before, every code milestone ran the project's `Fast tests:` command in each gate round, so a plan ran the same suite many times for changes of seconds. `check_plan.py` now rejects a proof that runs the command of a `Tests:` or `Fast tests:` line; the frame and format 7 item P7-05 ask only for a test command. A `Fast tests:` line already in a project's `CLAUDE.md` does no harm and may be removed.
+
 ## 2.33.0 — 2026-12-13
 
 - `loc-review` has a fourth scope, `Walkthroughs` (argument `walkthroughs [<input>]`; brainstorm 022, B-40…B-43): the `researcher` in `Mode: walkthroughs` writes 5–8 numbered stories of what the product does in realistic situations, from the requirements, the PRD `Scenarios` and the code (a named brainstorm or plan overrides the code where it changes behaviour) to `loc/review/`; the `rubber-duck` judges whether they hang together. No diff is needed; findings carry the source `[walkthrough]`. Never run inside another scope or a QA step.

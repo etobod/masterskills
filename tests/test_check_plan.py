@@ -213,19 +213,18 @@ class CheckPlanTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("M1: the proof names AC-09, which is not in ## Acceptance criteria", self.problems(out))
 
-    def test_a_code_milestone_runs_the_fast_tests(self):
-        claude = COMMANDS.format(command="- Tests: `python -m unittest`\n- Fast tests: `python -m unittest tests.fast`")
+    def test_a_milestone_runs_only_the_tests_of_its_parts(self):
+        # Issue #61: the whole suite, or an older fast layer of it, runs once in QA, never in a proof.
+        claude = COMMANDS.format(command="- Tests: `python -m pytest`\n- Fast tests: `python -m pytest --ignore=tests/web`")
         code_milestone = "### M1 — powitanie\n**Proof:** {proof} → `OK`\n"
-        code, out = self.run_check(plan(code_milestone.format(proof="`python -m unittest test_app`")), claude=claude)
-        self.assertEqual(code, 1)
-        self.assertIn("M1: a milestone that changes code runs the project's fast tests", self.problems(out))
-        code, out = self.run_check(plan(code_milestone.format(proof="`python -m  unittest tests.fast`")), claude=claude)
+        code, out = self.run_check(plan(code_milestone.format(proof="`python -m pytest tests/test_app.py`")), claude=claude)
         self.assertEqual(code, 0, out)
-        docs = "### M1 — opis\n**No tests:** tylko dokumenty\n**Proof:** `grep x` → `1`\n"
-        self.assertEqual(self.run_check(plan(docs), claude=claude)[0], 0)
-        self.assertEqual(self.run_check(self.search(), claude=claude)[0], 0)
-        none_yet = COMMANDS.format(command="- Tests: `python -m unittest`\n- Fast tests: none yet")
-        code, out = self.run_check(plan(code_milestone.format(proof="`python -m unittest test_app`")), claude=none_yet)
+        for whole in ("`python -m pytest`", "`python -m  pytest --ignore=tests/web`"):
+            code, out = self.run_check(plan(code_milestone.format(proof=whole)), claude=claude)
+            self.assertEqual(code, 1, whole)
+            self.assertIn("M1: a proof runs the whole suite or a layer of it", self.problems(out))
+        none_yet = COMMANDS.format(command="- Tests: none yet\n- Fast tests: none yet")
+        code, out = self.run_check(plan(code_milestone.format(proof="`python app.py --sample`")), claude=none_yet)
         self.assertEqual(code, 0, out)
 
     def test_user_performer_without_flag_fails(self):

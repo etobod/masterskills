@@ -30,7 +30,7 @@ Without a plan, `--out loc/state/qa.diff`.
 
 Read `loc/TEST-PLAN.md` and the project's `CLAUDE.md` (`Commands`). No TEST-PLAN: the test command from `Commands` is the only layer, a gate.
 
-**No test suite yet** (no test file, `Fast tests: none yet` or no test command in `Commands`): set it up first, in the plan's first QA step: the framework (the language's built-in runner when nothing is obvious: `node --test`, `python -m unittest`), the test directory, the test command and `Fast tests:` line in `CLAUDE.md` `Commands` (the one edit outside tests you make), and sections (a) and (e) of `loc/TEST-PLAN.md` (copied from `${CLAUDE_PLUGIN_ROOT}/templates/loc/TEST-PLAN.md` when missing) filled in.
+**No test suite yet** (no test file or no test command in `Commands`): set it up first, in the plan's first QA step: the framework (the language's built-in runner when nothing is obvious: `node --test`, `python -m unittest`), the test directory, the test command in `CLAUDE.md` `Commands` (the one edit outside tests you make), and sections (a) and (e) of `loc/TEST-PLAN.md` (copied from `${CLAUDE_PLUGIN_ROOT}/templates/loc/TEST-PLAN.md` when missing) filled in.
 
 ## 2. Full suite, once
 

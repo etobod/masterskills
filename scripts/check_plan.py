@@ -20,9 +20,9 @@ Checks, in order:
     chain (a PowerShell `; if ($?)` runs the next step after a failure);
   - a proof is a direct command, `` `<command>` → `<output>` ``, or names an
     acceptance criterion of the plan, `**Proof:** AC-NN`;
-  - when `CLAUDE.md` `## Commands` ($CLAUDE_PROJECT_DIR, else the current
-    directory) has a `Fast tests:` line, every milestone that changes code (no
-    `**No tests:** <reason>`, not a search) runs that command in a proof;
+  - a proof never runs the whole suite: the command of a `Tests:` or `Fast tests:` line of
+    `CLAUDE.md` `## Commands` ($CLAUDE_PROJECT_DIR, else the current directory); a milestone
+    runs only the tests of the parts it changes, QA runs the suite once at the plan's end;
   - `**Performer:** user (...)` and `**Manual check:**` go together;
   - `**Performer:**`, when present, is `auto`, `agent`, or `user` with
     `(blocking)` or `(deferrable)`;
@@ -183,7 +183,7 @@ def normal(text: str) -> str:
 def check_milestone(name: str, performer, issues: list, tested: dict, plan: dict) -> None:
     """performer: (line number, value) or None; tested: what the milestone holds ("criteria": the
     line of an old `**Criteria:**`, "no_tests": reason or None, "proofs", "manual", "kind", "fields");
-    plan: {"acs": the plan's AC ids, "fast": the `Fast tests:` command or None}."""
+    plan: {"acs": the plan's AC ids, "suite": the whole-suite commands of `CLAUDE.md`}."""
     kind = tested.get("kind")
     if kind is not None and kind[1] == "divergent":
         # The variants and the user's pick come before the plan, so no milestone builds on an unpicked one.
@@ -207,13 +207,13 @@ def check_milestone(name: str, performer, issues: list, tested: dict, plan: dict
         issues.append({"line": 0, "problem": f"{name}: no **Proof:** line"})
     for proof in tested.get("proofs", []):
         check_proof(name, proof, performer, issues, plan["acs"])
-    if plan["fast"] and tested["no_tests"] is None:
-        fast = " ".join(plan["fast"].split())
-        if not any(fast in " ".join(proof[1].split()) for proof in tested.get("proofs", [])):
-            issues.append({"line": 0, "format": True, "problem": f"{name}: a milestone that changes code runs the project's fast "
-                           f"tests in a proof: '**Proof:** `{plan['fast']}` → `<expected output>`' (CLAUDE.md "
-                           "Commands, Fast tests:); a milestone that changes only documents says "
-                           "**No tests:** <reason>"})
+    suite = {" ".join(command.split()) for command in plan["suite"]}
+    for proof in tested.get("proofs", []):
+        command = CHECKABLE_PROOF.match(proof[1])
+        if command and " ".join(command.group("command").split()) in suite:
+            issues.append({"line": proof[0], "problem": f"{name}: a proof runs the whole suite or a layer of it "
+                           f"(`{command.group('command')}`, CLAUDE.md Commands); a milestone runs only the test files of the "
+                           "parts it changes (parts map of loc/TEST-PLAN.md), QA runs the suite once at the plan's end"})
     check_milestone_rest(name, performer, issues, tested)
 
 
@@ -482,7 +482,7 @@ def check(text: str) -> dict:
     in_fence = False
     milestone, performer = None, None
     tested = {}
-    plan = {"acs": set(), "fast": frame.fast_tests(project_dir())}
+    plan = {"acs": set(), "suite": frame.suite_commands(project_dir())}
     lines = text.splitlines()
     acceptance, reading = None, False
     for number, line in enumerate(lines, 1):  # the criteria first: a proof may name one

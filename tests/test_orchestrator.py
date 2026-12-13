@@ -75,13 +75,15 @@ class OrchestratorAgentTest(unittest.TestCase):
         self.assertFalse((ROOT / "skills" / "loc-orchestrate" / "references" / "tests.md").exists())
         self.assertFalse((ROOT / "agents" / "test-author.md").exists())
 
-    def test_a_milestone_runs_its_proof_and_the_fast_tests(self):
-        # The full suite runs once, in the QA step; a code milestone runs the fast layer (022 B-03).
+    def test_a_milestone_runs_only_its_own_tests(self):
+        # The whole suite, e2e included, runs once, in the QA step; a milestone runs its parts' tests (issue #61).
         run = read("skills/loc-orchestrate/references/run.md")
-        self.assertIn("a code milestone's proofs include the project's `Fast tests:` command", run)
+        self.assertIn("a code milestone's proofs run only the tests of the parts it changes, never the whole suite or its e2e tests", run)
+        self.assertNotIn("Fast tests", run)
         plan = read("skills/loc-planning/references/plan.md")
-        self.assertIn("A milestone that changes code runs the project's `Fast tests:` command", plan)
-        self.assertIn("Never the full suite: QA runs it once at the end.", plan)
+        self.assertIn("A milestone that changes code runs only the test files of the parts it changes", plan)
+        self.assertIn("Never the whole test command, a fast layer of it or the e2e tests: QA runs the whole suite once at the end.", plan)
+        self.assertNotIn("Fast tests", plan)
         self.assertNotIn("after every", read("templates/loc/TEST-PLAN.md"))
         self.assertIn("runs `ui_check.py` on the pages it changes", plan)
 

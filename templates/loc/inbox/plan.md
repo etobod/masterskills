@@ -27,8 +27,8 @@
 ### M1 — <name>
 <what is built>
 **Performer:** auto
-**Proof:** `<the Fast tests: command of CLAUDE.md>` → `<expected output>`
-<!-- A milestone that changes code runs the project's fast tests. A proof no command can give now: `**Proof:** AC-NN`, checked by QA at the end. A milestone that changes no code: `**No tests:** <reason>`, its proofs check the documents. -->
+**Proof:** `<the test files of the parts it changes>` → `<expected output>`
+<!-- A milestone that changes code runs only the tests of the parts it changes (parts map), never the whole suite or e2e tests: QA runs them once at the end. A proof no command can give now: `**Proof:** AC-NN`, checked by QA at the end. A milestone that changes no code: `**No tests:** <reason>`, its proofs check the documents. -->
 <!-- One command per `**Proof:**` line, never chained (`;`, `&&`, `if ($?)`); a second step is a second line. -->
 <!-- A search milestone (a number to improve, missing the target accepted): `**Kind:** search` and its fields, see skills/loc-orchestrate/references/search.md. -->
 <!-- Optional, only for what no command can see (look, feel, a real device), checked after the proof: `**Performer:** user (blocking)` or `user (deferrable)` and `**Manual check:** <what the user looks at>`. -->

@@ -36,9 +36,9 @@ class PlanningTest(unittest.TestCase):
         self.assertNotIn("**Criteria:**\n- K1", plan)
         self.assertNotIn("written before the code", plan)
 
-    def test_proofs_run_the_fast_tests_and_qa_sets_up_the_suite(self):  # AC-13, AC-21, AC-26, AC-33
+    def test_proofs_run_their_own_tests_and_qa_sets_up_the_suite(self):  # AC-13, AC-21, AC-26, AC-33
         plan = read("skills/loc-planning/references/plan.md")
-        for part in ("runs the project's `Fast tests:` command", "Never the full suite: QA runs it once at the end.",
+        for part in ("runs only the test files of the parts it changes", "QA runs the whole suite once at the end.",
                      "no milestone sets one up; the QA step of the first plan sets up the suite", "`**No tests:** documents only`"):
             self.assertIn(part, plan)
         self.assertNotIn("M1 — test suite", plan)
