@@ -149,7 +149,7 @@ Agents are spawned with a clean context and narrow tools, so each one judges onl
 | 🎯 | **Searcher** | `searcher` | One try of a search milestone: one change with its hypothesis, read from the log of earlier tries | changes only the files the plan allows, never the metric |
 | 🎨 | **Designer** | `designer` | Builds a screen that looks good: plans the tokens, challenges the plan against the generated look, builds from the tokens | changes only the files it is given and the tokens, never takes screenshots |
 | 👁️ | **Design critic** | `design-critic` | Looks at the screenshots: light after a UI milestone, full at the end against the direction, the references and a checklist; judges the variants of a divergent choice before the plan | read-only |
-| 🔎 | **Researcher** | `researcher` | Maps what exists before a change: files, call sites, tests, commands, with `file:line` | documents, never judges |
+| 🔎 | **Researcher** | `researcher` | Maps what exists before a change: files, call sites, tests, commands, with `file:line`; writes the stories of a walkthrough review | documents, never judges |
 | 🔍 | **Code reviewer** | `code-review` | Reviews the whole plan's diff once, in its QA step, or a range you name; lock, minified and generated files are left out | read-only |
 
 In Claude Code the code reviewer is its built-in `code-review` skill; the OpenCode build ships it as an agent.
@@ -163,7 +163,7 @@ In Claude Code the code reviewer is its built-in `code-review` skill; the OpenCo
 | `loc-planning` | turn a brainstorm into plans with acceptance criteria and proved milestones (a PRD heading or a task: you accept the drafted criteria first); first asks you to add to `loc/PRD.md` and `CLAUDE.md` what the agents will judge the work by, then the `planner` agent writes the plan; your session asks its questions and resumes the same agent |
 | `loc-orchestrate` | execute a plan in the `orchestrator` agent: code and proof with the fast tests per milestone, one QA step at the end (criterion tests, full suite, review, fixes), commit; your session asks its questions and resumes the same agent |
 | `loc-qa` | get a QA verdict on a plan or a change, at any time |
-| `loc-review` | review a diff at the level you choose |
+| `loc-review` | review a diff at the level you choose, the whole product or test suite, or walkthroughs: numbered stories of what the product does in realistic situations, checked for whether they hang together |
 | `loc-journal` | record what was learned after work outside a plan |
 | `loc-diagram` | see how something works, drawn from the code |
 | `loc-debug` | fix a reported bug: reproduce it, pin it with a failing test, find the cause before changing code |

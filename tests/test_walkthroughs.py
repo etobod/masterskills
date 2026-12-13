@@ -1,0 +1,63 @@
+"""loc-review's walkthrough scope (brainstorm 022, B-40…B-43, AC-36…AC-38)."""
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def read(rel: str) -> str:
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
+class WalkthroughTest(unittest.TestCase):
+    def setUp(self):
+        self.skill = read("skills/loc-review/SKILL.md")
+
+    def test_a_fourth_scope_and_its_argument(self):
+        # AC-36
+        self.assertIn("walkthroughs [<input>]", self.skill.split("---", 2)[1])
+        scope = self.skill.split("## 1. Scope and requirements", 1)[1].split("\n## ", 1)[0]
+        options = [line.split("`")[1] for line in scope.splitlines() if line.startswith("  - `")]
+        # AskUserQuestion takes at most four options; Other is its own free-text answer.
+        self.assertEqual(options, ["Recent changes", "Whole product", "Whole test suite", "Walkthroughs"])
+        self.assertIn("never a fifth option", scope)
+        self.assertIn("**`walkthroughs [<input>]`**: scope `Walkthroughs` below, without asking", scope)
+        self.assertIn("Never run inside another scope or a QA step", scope)
+        for rel in ("skills/loc-orchestrate/references/qa.md", "skills/loc-qa/SKILL.md"):
+            self.assertNotIn("walkthrough", read(rel).lower(), rel)
+
+    def test_no_diff_needed_and_the_requirements(self):
+        # AC-37
+        scope = self.skill.split("  - `Walkthroughs`", 1)[1].split("\n", 1)[0]
+        self.assertIn("skip `review_diff.py` and the empty-diff stop", scope)
+        self.assertIn("the input named (a brainstorm, a plan, a PRD fragment), else `loc/PRD.md`", scope)
+        self.assertIn("`CLAUDE.md`", scope)
+
+    def test_a_fresh_agent_writes_the_stories_and_the_duck_checks_them(self):
+        # AC-38
+        step = self.skill.split("## 2a. Walkthroughs", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("`researcher` agent, `Mode: walkthroughs`", step)
+        self.assertIn("never the session history", step)
+        self.assertIn("`loc/review/<date>-<input or product>-walkthroughs.md`, never over an earlier one", step)
+        self.assertIn("that stories file, `Mode: walkthroughs`", step)
+        self.assertIn("`rubber-duck` agent", step)
+        self.assertIn("source `[walkthrough]`", step)
+        self.assertIn("`[walkthrough]`)", self.skill.split("## 3. Merge", 1)[1])
+        agent = read("agents/researcher.md").split("## Walkthrough mode", 1)[1]
+        for phrase in ("`Mode: walkthroughs`", "5–8 numbered stories", "each entry point", "the smallest and the largest case",
+                       "a failure or stuck path", "the user saying no", "`Scenarios`", "never judge",
+                       "its decisions override the code"):
+            self.assertIn(phrase, agent)
+        duck = read("agents/rubber-duck.md").split("**Walkthroughs.**", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("judge only the stories", duck)
+        self.assertIn("Skip the plan and diff checks", duck)
+
+    def test_the_release_is_2_33_0(self):
+        import json
+        version = json.loads(read(".claude-plugin/plugin.json"))["version"]
+        self.assertEqual(version, "2.33.0")
+        self.assertIn(f"## {version} —", read("CHANGELOG.md"))
+
+
+if __name__ == "__main__":
+    unittest.main()

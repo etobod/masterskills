@@ -49,7 +49,7 @@ OVERRIDES = {
     "agents/architect.md": 720,
     "agents/design-critic.md": 800,
     "agents/designer.md": 650,
-    "agents/rubber-duck.md": 830,
+    "agents/rubber-duck.md": 860,
     "agents/judge.md": 850,
 }
 

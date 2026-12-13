@@ -2,6 +2,12 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.33.0 — 2026-12-13
+
+- `loc-review` has a fourth scope, `Walkthroughs` (argument `walkthroughs [<input>]`; brainstorm 022, B-40…B-43): the `researcher` in `Mode: walkthroughs` writes 5–8 numbered stories of what the product does in realistic situations, from the requirements, the PRD `Scenarios` and the code (a named brainstorm or plan overrides the code where it changes behaviour) to `loc/review/`; the `rubber-duck` judges whether they hang together. No diff is needed; findings carry the source `[walkthrough]`. Never run inside another scope or a QA step.
+- The whole-plugin review before this release (brainstorm 023): the scope question keeps four options (`AskUserQuestion`'s limit), the stories file name holds the input so a second review the same day does not overwrite it, and the `rubber-duck` judges only the stories in a walkthrough review.
+- Budget: `rubber-duck` 860.
+
 ## 2.32.20 — 2026-12-13
 
 - The no-overlap rule is turned round (brainstorm 022, B-54 replaces B-48): a project `qa-*` skill never checks what the plugin's part and e2e tests cover; the tests are the base. `loc-qa` reports a skill check that repeats a mapped test as an OVERLAP row, a Non-blocking finding in the QA step fixed in the skill, never by dropping the test. The parts map loses its `Left to` column (P7-09 no longer reads `qa-paths:`); `init_project.py` replaces the 2.32.19 rule line in an existing `CLAUDE.md`.
