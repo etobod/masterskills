@@ -1,4 +1,4 @@
-"""A project with a user interface: the `## Frontend` section, the UI proof in plans,
+"""A project with a user interface: the `## Frontend` section, the UI checks in the QA step,
 the visual direction in brainstorms and the design review."""
 
 import json
@@ -53,12 +53,12 @@ class FrontendSectionTest(unittest.TestCase):
 
 
 class PlanningUiTest(unittest.TestCase):
-    def test_planning_puts_the_ui_layer_in_the_proof(self):
+    def test_planning_leaves_the_ui_checks_to_qa(self):
+        # Issue #61: a UI milestone holds no ui_check.py; the QA step runs it once, at the plan's end.
         text = read("skills/loc-planning/references/plan.md")
-        rule = re.search(r"[^\n]*## Frontend[^\n]*", text).group(0)
-        self.assertIn("**Proof:**", rule)
-        self.assertIn("TEST-PLAN.md", rule)
-        self.assertIn("**Manual check:**", rule)
+        self.assertIn("no `ui_check.py`", text)
+        self.assertIn("`ui_check.py` and the design review of the changed pages", text)
+        self.assertIn("**Manual check:**", text)
 
     def test_brainstorm_records_a_visual_direction(self):
         text = read("skills/loc-brainstorm/SKILL.md")
@@ -86,10 +86,10 @@ class DesignFlowTest(unittest.TestCase):
 
     def test_reference_wires_the_agents_the_checks_and_the_sheet(self):
         text = read("skills/loc-orchestrate/references/design.md")
-        for part in ("`designer` agent", "`design-critic` agent in `light` mode", "`design-critic` agent in `full` mode",
+        for part in ("`designer` agent", "`design-critic` agent in `full` mode",
                      "ui_check.py --detect", "--check", "--tokens <Tokens>", "added to the state file's `questions`", "declined <date>",
                      "loc/tmp/design/references", "general words", "never assets", "checks.py --add", "--reference",
-                     "--again", "at most 3 rounds"):
+                     "within the QA step's 3 rounds"):
             self.assertIn(part, text)
 
     def test_skills_point_to_the_reference(self):
@@ -98,7 +98,7 @@ class DesignFlowTest(unittest.TestCase):
             self.assertIn("references/design.md", read(rel), rel)
         orchestrate = read("skills/loc-orchestrate/references/run.md")
         self.assertIn("`designer` agent", orchestrate)
-        self.assertIn("`design-critic` gate", orchestrate)
+        self.assertIn("its checks come at the plan's end", orchestrate)
         self.assertIn("ui_check.py", read("skills/loc-planning/references/plan.md"))
         self.assertIn("ui_check.py", read("templates/CLAUDE.md"))
 
@@ -116,7 +116,7 @@ class DesignFlowTest(unittest.TestCase):
         text = read("skills/loc-orchestrate/references/design.md")
         self.assertIn("Scene views: none", text)
         self.assertIn("states an address cannot reach", text)
-        self.assertIn("the `Scene views` command", section(text, "## A UI milestone"))
+        self.assertIn("the `Scene views` command", section(text, "## End of the plan"))
         self.assertIn("Scene views", read("templates/CLAUDE.md"))
         self.assertIn("scene views", read("agents/design-critic.md"))
 
@@ -127,7 +127,8 @@ class DesignFlowTest(unittest.TestCase):
         self.assertIn("tools: Read, Grep, Glob\n", critic)
         for part in ("Second pass", "tokens file", "375 px", "never assets", "Never run commands"):
             self.assertIn(part, designer)
-        for part in ("## Light", "## Full", "judged from code", "copy of one reference", "Findings: <n>"):
+        self.assertNotIn("## Light", critic)
+        for part in ("## Full", "judged from code", "copy of one reference", "Findings: <n>"):
             self.assertIn(part, critic)
 
 
@@ -136,7 +137,7 @@ class ReadmeTest(unittest.TestCase):
         text = read("README.md")
         # The section quotes a `## Frontend` heading in a code block, so cut at the next section.
         body = text.split("## Frontend projects", 1)[1].split("\n## Guards", 1)[0]
-        for part in ("## Frontend", "CLAUDE.md", "impeccable", "taste-skill", "loc-review", "proof"):
+        for part in ("## Frontend", "CLAUDE.md", "impeccable", "taste-skill", "loc-review", "QA step"):
             self.assertIn(part, body)
 
 

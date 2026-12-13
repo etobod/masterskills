@@ -9,7 +9,7 @@
   or gradient behind the text is skipped), and no visible focus after Tab. Exit 1 on a defect.
 - `--serve "<start command>"` (with `--url`): starts the project's dev server, waits up to `--wait`
   seconds (default 60) for the address to answer, runs the rest, then stops the server and its children,
-  so a proof is one command. A server that never answers: exit 2.
+  so a check is one command. A server that never answers: exit 2.
 - `--tokens <tokens file> --files <files...>`: raw colours (`#hex`, `rgb()`, `hsl()`) and `px` values
   in font-size, margin, padding and gap outside the tokens file (0 and 1px are allowed). No browser
   needed. Exit 1 on a defect.

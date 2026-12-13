@@ -91,7 +91,7 @@ class FormatCheckTest(Project, unittest.TestCase):
             "P7-04": lambda: (self.project / "CLAUDE.md").write_text(
                 read(self.project / "CLAUDE.md").replace("## Diagrams", "## Rysunki"), encoding="utf-8"),
             "P7-05": lambda: (self.project / "CLAUDE.md").write_text(
-                read(self.project / "CLAUDE.md").replace("- Fast tests: `python -m unittest`\n", ""), encoding="utf-8"),
+                read(self.project / "CLAUDE.md").replace(COMMANDS, ""), encoding="utf-8"),
             "P7-07": lambda: (self.project / "CLAUDE.md").write_text(
                 read(self.project / "CLAUDE.md").replace(init_project.overlap_rule(), ""), encoding="utf-8"),
             "P7-08": lambda: (self.project / "test_app.py").write_text("import unittest\n", encoding="utf-8"),
@@ -352,9 +352,11 @@ class TextTest(unittest.TestCase):
         self.assertNotIn("Left to", plan)
         self.assertIn("- A project `qa-*` skill never checks what the plugin's part and e2e tests", init_project.overlap_rule())
 
-    def test_frame_asks_for_the_fast_tests_line(self):
+    def test_frame_asks_for_a_test_command_only(self):
+        # Issue #61: no milestone runs a fast layer, so the frame no longer asks for one.
         frame = read(ROOT / "skills" / "loc-init" / "references" / "frame.md")
-        self.assertIn("`Fast tests: none yet`", frame)
+        self.assertNotIn("Fast tests", frame)
+        self.assertIn("- **Test command**:", frame)
         self.assertIn("scripts/migrate.py` again", frame)
 
 

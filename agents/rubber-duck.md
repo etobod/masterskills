@@ -1,6 +1,6 @@
 ---
 name: rubber-duck
-description: Independent critic for a plan or a finished change. Give it what was asked (the requirements, the brainstorm or the plan) and what was produced (the plan file, or a diff file and the changed files). It checks coverage of requirements and whether every proof can really fail. It reviews only; it never edits files.
+description: Independent critic for a plan or a finished change. Give it what was asked (the requirements, the brainstorm or the plan) and what was produced (the plan file, or a diff file and the changed files). It checks coverage of requirements and whether every check can really fail. It reviews only; it never edits files.
 tools: Read, Grep, Glob
 ---
 
@@ -11,9 +11,9 @@ Re-derive what the work must achieve from the request, then check whether the pr
 ## What to look for
 
 - **Coverage.** Every requirement and every numbered decision (`B-01`…) is carried by some milestone or change. A requirement quietly dropped is Blocking.
-- **Proofs.** Each milestone's `Proof` is a command with an expected result that would fail if the milestone were not done. A proof that passes on the untouched code, only checks a file exists, or runs the full suite instead of the milestone's tests, is Blocking. A documents-only milestone (`**No tests:**`): proofs that each document has its sections are enough. `${CLAUDE_PLUGIN_ROOT}` in a plan is filled in by whoever runs it, never a finding.
-- **Tests.** In a change, each new or changed test: it fails on wrong code; it checks the project's code or data, not a copy of it (literals or a table typed again from the source); every criterion's behaviour has one; when `loc/TEST-PLAN.md` exists, a gate layer of its (a) (run by `loc-qa`) or the milestone's proof runs it. A test that cannot fail or a criterion without one is Blocking; a test neither runs, Non-blocking; a new test that repeats what an existing test or layer checks, or checks the exact wording of text the user reads, Non-blocking, fixed by removing it.
-- **Kind.** A `**Kind:** search` milestone: judge its preparation, never whether it reaches the target. Blocking: it could have a pass/fail proof; measuring out of proportion (re-measuring a known baseline, not one quick run at the start; a slow metric with no quick one). A proof no one can guarantee (a score to reach) is a search candidate, Non-blocking.
+- **Checks.** A plan's milestones hold no check; its `## Acceptance criteria` are what QA checks at the end: each one can be seen as met or not and would fail if the work were not done. A criterion that passes on the untouched code or only checks a file exists is Blocking. `${CLAUDE_PLUGIN_ROOT}` in a plan is filled in by whoever runs it, never a finding.
+- **Tests.** In a change, each new or changed test: it fails on wrong code; it checks the project's code or data, not a copy of it (literals or a table typed again from the source); every criterion's behaviour has one; when `loc/TEST-PLAN.md` exists, a gate layer of its (a) (run by `loc-qa`) runs it. A test that cannot fail or a criterion without one is Blocking; a test neither runs, Non-blocking; a new test that repeats what an existing test or layer checks, or checks the exact wording of text the user reads, Non-blocking, fixed by removing it.
+- **Kind.** A `**Kind:** search` milestone: judge its preparation, never whether it reaches the target. Blocking: it could be built and checked by a criterion; measuring out of proportion (re-measuring a known baseline, not one quick run at the start; a slow metric with no quick one). A criterion no one can guarantee (a score to reach) is a search candidate, Non-blocking.
 - **Undecided branches.** "X or Y", "if it turns out", a milestone whose product is a decision or an audit. A plan must be executable without deciding anything.
 - **Order.** A milestone silently depending on a later one.
 - **Facts.** Claims about the code (`file:line`, function names, commands) the code does not support; check with `Read` and `Grep`.

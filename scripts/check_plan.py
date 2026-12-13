@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mechanical gate for a plan file: no open questions, every milestone has a proof.
+"""Mechanical gate for a plan file: no open questions, no checks inside a milestone.
 
 Checks, in order:
   - the required sections exist (Goal, Acceptance criteria, Out of scope, Not
@@ -14,25 +14,17 @@ Checks, in order:
     outside inline code and outside the `## Plan gate`, `## Review notes`, `## PRD fragment`
     and `## Resolution` sections, which record history rather than instructions;
   - no unfilled template placeholder such as `<co powstaje>`;
-  - milestones (`### ` headings under `## Milestones`) and `**Proof:**`
-    lines are both counted, and every milestone has at least one proof; each proof
-    line is one command, run on its own: no `&&`, `||`, `;`, `$?` or `$LASTEXITCODE`
-    chain (a PowerShell `; if ($?)` runs the next step after a failure);
-  - a proof is a direct command, `` `<command>` → `<output>` ``, or names an
-    acceptance criterion of the plan, `**Proof:** AC-NN`;
-  - when `CLAUDE.md` `## Commands` ($CLAUDE_PROJECT_DIR, else the current
-    directory) has a `Fast tests:` line, every milestone that changes code (no
-    `**No tests:** <reason>`, not a search) runs that command in a proof;
-  - `**Performer:** user (...)` and `**Manual check:**` go together;
-  - `**Performer:**`, when present, is `auto`, `agent`, or `user` with
-    `(blocking)` or `(deferrable)`;
-  - `**Kind:**`, when present, is `proof` (the default) or `search`; a search milestone
+  - milestones (`### ` headings under `## Milestones`) are counted; a milestone holds no
+    check: no `**Proof:**`, `**Performer:**` or `**No tests:**` line (older plans had them;
+    `--ready` lets them through and the orchestrator does not run them): the plan's QA step
+    checks everything once, at its end; a `**Manual check:**` line names what the user looks
+    at, put on the checks sheet at the plan's end;
+  - `**Kind:**`, when present, is `build` (the default) or `search`; a search milestone
     has `**Metric:**`, `**Target:**` (`>= <n>` or `<= <n>`), `**Budget:**` (a number; over 50
     only with `user approved <date>`), `**Give up:**`, `**May change:**`, `**Measure:**` and
-    `**Hold-out:**`, needs no criteria, and its proof is `search_log.py --check` → `ok`;
+    `**Hold-out:**`, and its one proof is `search_log.py --check` → `ok` (the measurement is
+    the search itself);
   - `divergent` is no milestone: loc-planning makes that choice before the plan, which builds the pick;
-  - a proof (any performer but `agent`) reads `` `<command>` → `<output>` `` and does not just
-    open a file;
   - a plan whose `**Source:**` names a `review` (in `loc/inbox/` or `done/`)
     accounts for each of its findings (`NNN #n`, numbered in `## Findings`
     order): Blocking and Non-blocking ones in a milestone (the judge's `fix`)
@@ -57,7 +49,7 @@ Checks, in order:
   - no expanded path of this plugin: a plan names plugin files as
     `${CLAUDE_PLUGIN_ROOT}/...`, so it still works on another machine.
 
-Prints JSON {"plan", "ok", "milestones", "proofs", "issues": [{"line", "problem"}]}.
+Prints JSON {"plan", "ok", "milestones", "issues": [{"line", "problem"}]}.
 Exit code 0 when ok, 1 when there are issues, 2 when the file cannot be read.
 """
 
@@ -94,9 +86,7 @@ PROOF = re.compile(r"^\*\*Proof:\*\*")
 CRITERIA = re.compile(r"^\*\*Criteria:\*\*")
 ACCEPTANCE = "Acceptance criteria"
 AC_LINE = re.compile(r"^- (?P<id>AC-\d{2,})(?: \([^)]*\))?: \S")
-AC_PROOF = re.compile(r"^\*\*Proof:\*\*\s*`?(?P<id>AC-\d{2,})`?\s*$")
 PERFORMER = re.compile(r"^\*\*Performer:\*\*\s*(?P<value>.*?)\s*$")
-PERFORMERS = re.compile(r"^(auto|agent|user \((blocking|deferrable)\))$")
 MANUAL_CHECK = re.compile(r"^\*\*Manual check:\*\*")
 KIND = re.compile(r"^\*\*Kind:\*\*\s*(?P<value>.*?)\s*$")
 SEARCH_FIELDS = ["Metric", "Quick metric", "Baseline", "Target", "Budget", "Give up", "May change", "Measure", "Hold-out"]
@@ -107,12 +97,7 @@ SEARCH_BUDGET = re.compile(r"^(?P<n>\d+)\b(?P<rest>.*)$")
 BUDGET_LIMIT = 50
 USER_APPROVED = re.compile(r"user approved \d{4}-\d{2}-\d{2}")
 NO_TESTS = re.compile(r"^\*\*No tests:\*\*\s*(?P<reason>.*?)\s*$")
-# A command and an arrow, but the expected result written as prose.
-PROSE_RESULT = re.compile(r"^\*\*Proof:\*\*\s*`[^`]+`\s*→\s*(?P<result>[^`\s][^`]*?)\s*$")
 CHECKABLE_PROOF = re.compile(r"^\*\*Proof:\*\*\s*`(?P<command>[^`]+)`\s*→\s*`[^`]+`")
-# Two commands in one proof: a chain hides which one failed, and PowerShell's `; if ($?)` goes on after one.
-CHAIN = re.compile(r"&&|\|\||;|\$\?|\$LASTEXITCODE", re.I)
-BROWSER = re.compile(r"^\s*(open|start|xdg-open)\b")
 GATE_RECORD = "Plan gate"
 FINDING = re.compile(r"^- \*\*\[([^\]]+)\]\*\*")
 NO_JUDGE = {"suggestion", "unrealistic", "low"}
@@ -180,20 +165,19 @@ def normal(text: str) -> str:
     return text.lower() if os.name == "nt" else text
 
 
-def check_milestone(name: str, performer, issues: list, tested: dict, plan: dict) -> None:
+def check_milestone(name: str, performer, issues: list, tested: dict) -> None:
     """performer: (line number, value) or None; tested: what the milestone holds ("criteria": the
-    line of an old `**Criteria:**`, "no_tests": reason or None, "proofs", "manual", "kind", "fields");
-    plan: {"acs": the plan's AC ids, "fast": the `Fast tests:` command or None}."""
+    line of an old `**Criteria:**`, "no_tests": (line, reason) or None, "proofs", "manual", "kind", "fields")."""
     kind = tested.get("kind")
     if kind is not None and kind[1] == "divergent":
         # The variants and the user's pick come before the plan, so no milestone builds on an unpicked one.
         issues.append({"line": kind[0], "problem": f"{name}: a divergent choice is made by loc-planning before "
                        "the plan (${CLAUDE_PLUGIN_ROOT}/skills/loc-planning/references/divergent.md); "
-                       "the plan builds the user's pick as a proof milestone; for an older plan, plan its input again "
+                       "the plan builds the user's pick; for an older plan, plan its input again "
                        "(a user's pick in its log counts)"})
         return
-    if kind is not None and kind[1] not in ("proof", "search"):
-        issues.append({"line": kind[0], "problem": f"{name}: **Kind:** is proof or search"})
+    if kind is not None and kind[1] not in ("build", "proof", "search"):
+        issues.append({"line": kind[0], "problem": f"{name}: **Kind:** is build or search"})
     if kind is not None and kind[1] == "search":
         check_search(name, tested, issues)
         return
@@ -201,62 +185,13 @@ def check_milestone(name: str, performer, issues: list, tested: dict, plan: dict
         issues.append({"line": tested["criteria"], "format": True, "problem": f"{name}: loc/ format 6 has no **Criteria:** in a "
                        "milestone: no test is written before the code; move each criterion to ## Acceptance "
                        "criteria as `- AC-NN: <check>` (QA tests them at the plan's end)"})
-    if tested["no_tests"] == "":
-        issues.append({"line": 0, "problem": f"{name}: **No tests:** needs a reason, e.g. 'documents only'"})
-    if not tested.get("proofs"):
-        issues.append({"line": 0, "problem": f"{name}: no **Proof:** line"})
-    for proof in tested.get("proofs", []):
-        check_proof(name, proof, performer, issues, plan["acs"])
-    if plan["fast"] and tested["no_tests"] is None:
-        fast = " ".join(plan["fast"].split())
-        if not any(fast in " ".join(proof[1].split()) for proof in tested.get("proofs", [])):
-            issues.append({"line": 0, "format": True, "problem": f"{name}: a milestone that changes code runs the project's fast "
-                           f"tests in a proof: '**Proof:** `{plan['fast']}` → `<expected output>`' (CLAUDE.md "
-                           "Commands, Fast tests:); a milestone that changes only documents says "
-                           "**No tests:** <reason>"})
-    check_milestone_rest(name, performer, issues, tested)
-
-
-def check_proof(name: str, proof: tuple, performer, issues: list, acs: set) -> None:
-    """One `**Proof:**` line: `<command>` → `<output>`, a single command that does more than open a file,
-    or `AC-NN`, an acceptance criterion of the plan, tested by QA."""
-    criterion = AC_PROOF.match(proof[1])
-    if criterion:
-        if criterion.group("id") not in acs:
-            issues.append({"line": proof[0], "problem": f"{name}: the proof names {criterion.group('id')}, "
-                           "which is not in ## Acceptance criteria"})
-        return
-    if performer is None or performer[1] != "agent":
-        match = CHECKABLE_PROOF.match(proof[1])
-        prose = PROSE_RESULT.match(proof[1])
-        if prose:
-            issues.append({"line": proof[0], "problem": f"{name}: after → give the exact output of the "
-                           f"command in backticks, '`<command>` → `<exact output>`' (e.g. `2`, `OK`); "
-                           f"found: '{prose.group('result')}'"})
-        elif not match:
-            issues.append({"line": proof[0], "problem": f"{name}: an automatic proof reads "
-                           "'**Proof:** `<command>` → `<expected output>`' or '**Proof:** AC-NN'; what only a "
-                           "person can see goes into **Manual check:**, after this proof"})
-        elif BROWSER.match(match.group("command")):
-            issues.append({"line": proof[0], "problem": f"{name}: the proof only opens a file; "
-                           "run a test command; what only a person can see goes into **Manual check:**"})
-        elif CHAIN.search(match.group("command")):
-            issues.append({"line": proof[0], "problem": f"{name}: one command per proof: write each step as "
-                           "its own **Proof:** line, run on its own, instead of chaining them with "
-                           f"{CHAIN.search(match.group('command')).group(0)!r}", "format": True})
-
-
-def check_milestone_rest(name: str, performer, issues: list, tested: dict) -> None:
-    user = performer is not None and performer[1].startswith("user")
-    if performer is not None and not PERFORMERS.match(performer[1]):
-        issues.append({"line": performer[0], "problem": f"{name}: performer must be auto, agent, "
-                       "user (blocking) or user (deferrable)"})
-    if user and not tested.get("manual"):
-        issues.append({"line": performer[0], "problem": f"{name}: **Performer:** user needs a "
-                       "**Manual check:** line: what the user looks at"})
-    if tested.get("manual") and not user:
-        issues.append({"line": tested["manual"], "problem": f"{name}: **Manual check:** needs "
-                       "**Performer:** user (blocking) or user (deferrable)"})
+    # No check inside a milestone: the QA step checks the whole plan once, at its end.
+    for line, what in ([(proof[0], "**Proof:**") for proof in tested.get("proofs", [])]
+                       + ([(performer[0], "**Performer:**")] if performer else [])
+                       + ([(tested["no_tests"][0], "**No tests:**")] if tested["no_tests"] else [])):
+        issues.append({"line": line, "format": True, "problem": f"{name}: a milestone holds no check ({what}): "
+                       "the QA step checks the whole plan once, at its end, against ## Acceptance criteria; "
+                       "what only a person can see goes into **Manual check:**, put on the checks sheet at the end"})
 
 
 def check_acceptance(lines: list, issues: list) -> set:
@@ -306,6 +241,9 @@ def check_search(name: str, tested: dict, issues: list) -> None:
             issues.append({"line": proof[0], "problem": f"{name}: a search milestone's proof checks its log: "
                            "'**Proof:** `sh \"${CLAUDE_PLUGIN_ROOT}/scripts/py.sh\" scripts/search_log.py --check "
                            "--log loc/state/<NNN>/search-M<n>.md` → `ok`'"})
+    if not tested.get("proofs"):
+        issues.append({"line": 0, "problem": f"{name}: a search milestone needs its one **Proof:**, "
+                       "`search_log.py --check <log>` → `ok`"})
     if len(tested.get("proofs", [])) > 1:
         issues.append({"line": tested["proofs"][1][0], "problem": f"{name}: a search milestone has one proof, "
                        "its log check"})
@@ -478,11 +416,10 @@ def check(text: str) -> dict:
     sections = set()
     defended = 0
     section = None
-    milestones = proofs = 0
+    milestones = 0
     in_fence = False
     milestone, performer = None, None
     tested = {}
-    plan = {"acs": set(), "fast": frame.fast_tests(project_dir())}
     lines = text.splitlines()
     acceptance, reading = None, False
     for number, line in enumerate(lines, 1):  # the criteria first: a proof may name one
@@ -493,11 +430,11 @@ def check(text: str) -> dict:
         elif reading:
             acceptance.append((number, line))
     if acceptance is not None:
-        plan["acs"] = check_acceptance(acceptance, issues)
+        check_acceptance(acceptance, issues)
 
     def close_milestone():
         if milestone:
-            check_milestone(milestone, performer, issues, tested, plan)
+            check_milestone(milestone, performer, issues, tested)
 
     roots = plugin_roots()
     for number, line in enumerate(lines, 1):
@@ -527,7 +464,7 @@ def check(text: str) -> dict:
         elif milestone and CRITERIA.match(line):
             tested["criteria"] = number
         elif milestone and NO_TESTS.match(line):
-            tested["no_tests"] = NO_TESTS.match(line).group("reason")
+            tested["no_tests"] = (number, NO_TESTS.match(line).group("reason"))
         elif milestone and MANUAL_CHECK.match(line):
             tested["manual"] = number
         elif milestone and KIND.match(line):
@@ -538,7 +475,6 @@ def check(text: str) -> dict:
         elif milestone and PERFORMER.match(line):
             performer = (number, PERFORMER.match(line).group("value"))
         if PROOF.match(line):
-            proofs += 1
             if milestone:
                 tested.setdefault("proofs", []).append((number, line))
 
@@ -556,9 +492,7 @@ def check(text: str) -> dict:
         issues.append({"line": 0, "problem": f"empty section: ## {DEFENCE} (write `- none` when nothing)"})
     if milestones == 0:
         issues.append({"line": 0, "problem": "no milestones (### headings under ## Milestones)"})
-    if proofs == 0:
-        issues.append({"line": 0, "problem": "no **Proof:** lines"})
-    return {"ok": not issues, "milestones": milestones, "proofs": proofs, "issues": issues}
+    return {"ok": not issues, "milestones": milestones, "issues": issues}
 
 
 def own_issues(path: Path) -> list:
@@ -633,7 +567,7 @@ def main() -> int:
         check_name(args.plan.name, result)
     result["ok"] = not result["issues"]
     if args.ready:
-        # A plan that passed its gate is not failed by a format rule added since: its proofs still run.
+        # A plan that passed its gate is not failed by a format rule added since: it still runs.
         result["issues"] = [issue for issue in result["issues"] if not issue.pop("format", False)]
         check_ready(text, result["issues"])
         gaps = frame.missing(project_dir())

@@ -2,6 +2,13 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.34.0 — 2026-12-13
+
+- A milestone holds no check: no proof, test, `ui_check.py`, design review or performer (issue #61; brainstorm 022, B-17 and B-26 replaced). The orchestrator builds the milestones one after another, and one QA step at the plan's end checks everything once: the tests of `## Acceptance criteria`, the whole suite with its e2e tests, `ui_check.py` and screenshots of the changed pages with the full design review, the code review. Before, every code milestone ran the project's `Fast tests:` command in each gate round, so a plan ran the same suite many times for changes of seconds.
+- `check_plan.py` rejects `**Proof:**`, `**Performer:**` and `**No tests:**` in a milestone (only a search milestone keeps its `search_log.py --check` proof); `--ready` lets them through, so an older plan still runs, and the orchestrator does not run them. `**Kind:**` is `build` (the default) or `search`.
+- A `**Manual check:**` needs no performer: the orchestrator puts every one, and the look of every changed screen, on the checks sheet after the QA step; the sheet stops no work, it is never a question. A `fix` rating becomes a `deferred` file, and the plan made from it adds the check again with `--again`.
+- The `design-critic` has no light mode; the frame and format 7 item P7-05 ask only for a test command. A `Fast tests:` line already in a project's `CLAUDE.md` does no harm and may be removed.
+
 ## 2.33.0 — 2026-12-13
 
 - `loc-review` has a fourth scope, `Walkthroughs` (argument `walkthroughs [<input>]`; brainstorm 022, B-40…B-43): the `researcher` in `Mode: walkthroughs` writes 5–8 numbered stories of what the product does in realistic situations, from the requirements, the PRD `Scenarios` and the code (a named brainstorm or plan overrides the code where it changes behaviour) to `loc/review/`; the `rubber-duck` judges whether they hang together. No diff is needed; findings carry the source `[walkthrough]`. Never run inside another scope or a QA step.

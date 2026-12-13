@@ -12,7 +12,7 @@
 | P7-02 | `loc/PRD.md` `## Goal`, `## Core idea` and `## Scenarios` are filled | loc-init asking |
 | P7-03 | `loc/PRD.md` has `## Decisions`, `## Priorities` and `## Directions` | script |
 | P7-04 | `CLAUDE.md` has every section of the template, written in English | script (a section not in English: loc-init translates it) |
-| P7-05 | `CLAUDE.md` `## Commands` has a test command and a `Fast tests:` line (`none yet` before the project has a suite) | loc-init asking |
+| P7-05 | `CLAUDE.md` `## Commands` has a test command | loc-init asking |
 | P7-06 | `CLAUDE.md` `## Invariants`, `## Limits` and `## User language` are filled (`- none` counts) | loc-init asking |
 | P7-07 | `CLAUDE.md` `## Tests` holds the rule: a project `qa-*` skill never checks what the plugin's part and e2e tests cover | script |
 | P7-08 | `loc/TEST-PLAN.md` has sections (a) to (f); every test file in the project is in a row of the parts map or on its `Unmapped:` line | script |

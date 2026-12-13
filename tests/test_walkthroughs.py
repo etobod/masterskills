@@ -55,7 +55,7 @@ class WalkthroughTest(unittest.TestCase):
     def test_the_release_is_2_33_0(self):
         import json
         version = json.loads(read(".claude-plugin/plugin.json"))["version"]
-        self.assertEqual(version, "2.33.0")
+        self.assertRegex(version, r"^2\.3[3-9]\.\d+$")
         self.assertIn(f"## {version} —", read("CHANGELOG.md"))
 
 

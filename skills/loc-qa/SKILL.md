@@ -30,7 +30,7 @@ Without a plan, `--out loc/state/qa.diff`.
 
 Read `loc/TEST-PLAN.md` and the project's `CLAUDE.md` (`Commands`). No TEST-PLAN: the test command from `Commands` is the only layer, a gate.
 
-**No test suite yet** (no test file, `Fast tests: none yet` or no test command in `Commands`): set it up first, in the plan's first QA step: the framework (the language's built-in runner when nothing is obvious: `node --test`, `python -m unittest`), the test directory, the test command and `Fast tests:` line in `CLAUDE.md` `Commands` (the one edit outside tests you make), and sections (a) and (e) of `loc/TEST-PLAN.md` (copied from `${CLAUDE_PLUGIN_ROOT}/templates/loc/TEST-PLAN.md` when missing) filled in.
+**No test suite yet** (no test file or no test command in `Commands`): set it up first, in the plan's first QA step: the framework (the language's built-in runner when nothing is obvious: `node --test`, `python -m unittest`), the test directory, the test command in `CLAUDE.md` `Commands` (the one edit outside tests you make), and sections (a) and (e) of `loc/TEST-PLAN.md` (copied from `${CLAUDE_PLUGIN_ROOT}/templates/loc/TEST-PLAN.md` when missing) filled in.
 
 ## 2. Full suite, once
 
@@ -65,7 +65,7 @@ For every line `- AC-NN: …` of the plan's `## Acceptance criteria`, `(added in
 
 1. A test that proves it exists (a test you wrote in an earlier round, or one of the project's) and passed in step 2 → **PASS** with its name.
 2. None → write it, following TEST-PLAN (e), with expected values from the criterion and `loc/PRD.md`, never copied from the code, and whole values matched, in the file the parts map gives (`references/parts.md`); run it. At most 3 rounds for all new tests together. It passes → **PASS** ("written by loc-qa"). It fails on its assertion → **FAIL**: the code does not meet the criterion; do not touch the code. Still broken after round 3 → **FAIL**.
-3. A criterion no test can check (a look, a feel, a real device) → **INFO** "by review" or, with a user performer, the milestone's `**Manual check:**`, which must be a point of the checks sheet (`checks.py --list`, or rated in `loc/inbox/done/`); if none is, add it (`loc-orchestrate` step 5) and list it.
+3. A criterion no test can check (a look, a feel, a real device) → **INFO** "by review", or "manual check" when a milestone's `**Manual check:**` covers it: the orchestrator puts it on the checks sheet after the QA step.
 
 When the plan adds something new to the product, extend section (b) of `loc/TEST-PLAN.md` to match. Then the parts map and the e2e tests: `references/parts.md`. A gap in a test layer you cannot fill in this plan → a `deferred` file:
 

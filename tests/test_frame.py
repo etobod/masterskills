@@ -66,8 +66,7 @@ class FrameTest(unittest.TestCase):
                        "# CLAUDE.md\n\n## Commands\n<!-- Tests: `npm test` -->\n" + WEIGHED):
             with self.subTest(claude=claude):
                 code, out = self.run_frame(FULL, claude)
-                self.assertEqual((code, out["missing"]), (1, ["CLAUDE.md ## Commands: test command",
-                                                        "CLAUDE.md ## Commands: Fast tests line"]))
+                self.assertEqual((code, out["missing"]), (1, ["CLAUDE.md ## Commands: test command"]))
 
     def test_weighed_claude_sections_are_part_of_the_frame(self):
         # The repository's own developer CLAUDE.md: commands, no section a judge weighs by.

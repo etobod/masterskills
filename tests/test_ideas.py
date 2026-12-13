@@ -72,7 +72,7 @@ class DivergentCriticTest(unittest.TestCase):
                        "known opposite", "`loc/moves.md`", "working parts are whole", "never pick"):
             self.assertIn(phrase, section)
         self.assertIn("`<name>: pass` or `<name>: fail`", text)
-        self.assertIn("light, full or divergent", text)
+        self.assertIn("(full or divergent)", text)
         # a divergent report lists every pass; the "never list what passed" rule is for light and full
         self.assertIn("outside `divergent`, never list what passed", text)
 
@@ -163,9 +163,9 @@ class LadderTest(unittest.TestCase):
             )
             # A reviewer that ran the whole suite itself left its shell running after its report.
             for call in calls:
-                self.assertIn("do not run the test suite or the proofs, they run elsewhere", call, rel)
+                self.assertIn("do not run the test suite, it runs elsewhere", call, rel)
                 self.assertIn("at most one short test, in the foreground, waiting for its result", call, rel)
-        self.assertIn("You run nothing, no tests and no proofs", read("opencode/agents/code-review.md"))  # it has no Bash
+        self.assertIn("You run nothing, no tests", read("opencode/agents/code-review.md"))  # it has no Bash
 
 
 class GrillTest(unittest.TestCase):
@@ -201,7 +201,7 @@ class TrackedInputsTest(unittest.TestCase):
 
     def test_planning_keeps_test_inputs_in_git(self):
         text = (ROOT / "skills" / "loc-planning" / "references" / "plan.md").read_text(encoding="utf-8")
-        rule = [line for line in text.splitlines() if "`.gitignore`" in line and "proof" in line]
+        rule = [line for line in text.splitlines() if "`.gitignore`" in line]
         self.assertTrue(rule, "no rule about test inputs in .gitignore")
         for part in ("test", "manual check", "in git", "made by the test"):
             self.assertIn(part, rule[0])
@@ -251,7 +251,7 @@ class LeanReviewTest(unittest.TestCase):
         self.assertIn(ask, self.read("skills/loc-review/SKILL.md"))
         duck = self.read("agents/rubber-duck.md")
         for part in ("- **Tests.**", "it fails on wrong code", "not a copy of it",
-                     "every criterion's behaviour has one", "when `loc/TEST-PLAN.md` exists, a gate layer of its (a) (run by `loc-qa`) or the milestone's proof runs it",
+                     "every criterion's behaviour has one", "when `loc/TEST-PLAN.md` exists, a gate layer of its (a) (run by `loc-qa`) runs it",
                      "a test neither runs, Non-blocking"):
             self.assertIn(part, duck)
         self.assertIn("a test that cannot fail on the wrong result it guards", self.read("skills/loc-orchestrate/references/gates.md"))
@@ -264,7 +264,6 @@ class LeanReviewTest(unittest.TestCase):
     def test_no_review_per_milestone_one_at_the_end(self):
         # Brainstorm 022: the quick milestone review (011 B-01) and the final review gave way to one QA step (B-02).
         steps = self.read("skills/loc-orchestrate/references/run.md").split("## 2. Each milestone", 1)[1].split("\n## ", 1)[0]
-        self.assertIn("No review here: the QA step reviews the whole plan once.", steps)
         self.assertNotIn("code-review", steps)
         self.assertNotIn("## The milestone gate", self.read("skills/loc-orchestrate/references/gates.md"))
         review = self.read("skills/loc-review/SKILL.md")
@@ -276,7 +275,7 @@ class LeanReviewTest(unittest.TestCase):
 
     def test_the_final_judge_weighs_blocking_and_non_blocking(self):
         gates = self.read("skills/loc-orchestrate/references/gates.md")
-        for part in ("a wrong result", "data lost or distorted", "a crash or a hang", "a failing proof or test",
+        for part in ("a wrong result", "data lost or distorted", "a crash or a hang", "a failing test",
                      "a broken `## Invariants` entry", "Nothing else is blocking.",
                      "the `judge` gets the Blocking and Non-blocking findings not `rejected`",
                      "## Rounds 2 and 3",
@@ -340,23 +339,17 @@ class PlanGateLoopTest(unittest.TestCase):
         self.assertIn("point to `/masterskills:loc-planning`; no architect, no edits to the plan.",
                       read("skills/loc-orchestrate/SKILL.md"))
 
-    def test_proofs_are_single_commands(self):
+    def test_a_milestone_holds_no_proof(self):
+        # Issue #61: one check, at the plan's end; the template and the critic carry no proof.
+        self.assertNotIn("**Proof:**", read("templates/loc/inbox/plan.md"))
+        self.assertIn("A milestone holds no check", read("templates/loc/inbox/plan.md"))
         planning = read("skills/loc-planning/references/plan.md")
-        self.assertIn("one command each (never chained: `;`, `&&`, `if ($?)`)", planning)
-        self.assertNotIn("exactly one `**Proof:**` line", planning)
-        self.assertIn("run each `Proof` line exactly as written, one at a time", read("skills/loc-orchestrate/references/run.md"))
-        self.assertIn("One command per `**Proof:**` line", read("templates/loc/inbox/plan.md"))
-
-    def test_documents_are_proved_by_their_sections(self):
-        planning = read("skills/loc-planning/references/plan.md")
-        self.assertIn("never a checking script it writes", planning)
         self.assertIn("A document goes into the milestone whose work it describes", planning)
         duck = read("agents/rubber-duck.md")
-        self.assertIn("proofs that each document has its sections are enough", duck)
+        self.assertIn("A plan's milestones hold no check", duck)
         self.assertIn("`${CLAUDE_PLUGIN_ROOT}` in a plan is filled in by whoever runs it, never a finding", duck)
 
-    def test_a_dev_server_is_started_by_the_proof(self):
-        self.assertIn("a dev server started by its `--serve`", read("skills/loc-planning/references/plan.md"))
+    def test_a_dev_server_is_started_by_the_check(self):
         self.assertIn('`--serve "<its start command>"`', read("skills/loc-orchestrate/references/design.md"))
 
 
@@ -371,7 +364,7 @@ class SearchMilestoneTest(unittest.TestCase):
         self.assertIn("references/search.md", read("skills/loc-orchestrate/references/run.md"))
         planning = read("skills/loc-planning/references/plan.md")
         self.assertIn("references/search.md", planning)
-        self.assertIn("never a way out of a hard proof", planning)
+        self.assertIn("never a way out of hard work", planning)
         self.assertIn("whether a measurement is needed at all", planning)
 
     def test_measuring_stays_in_proportion(self):
@@ -386,7 +379,7 @@ class SearchMilestoneTest(unittest.TestCase):
 
     def test_declined_screenshots_leave_only_the_tokens_check(self):
         # Without a browser, a proof with `--check` or `--out` exits 2 on every UI milestone.
-        self.assertIn("(with `Screenshots: declined`, `--tokens` only;", read("skills/loc-planning/references/plan.md"))
+        self.assertIn("(with `Screenshots: declined`, only the second)", read("skills/loc-orchestrate/references/design.md"))
         plan = read("templates/loc/TEST-PLAN.md")
         self.assertIn("(only this one with `Screenshots: declined`)", plan)
         self.assertIn("none with `Screenshots: declined`", plan)

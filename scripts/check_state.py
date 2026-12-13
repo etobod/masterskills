@@ -13,7 +13,7 @@
         {"id": "M1", "status": "pending" | "in_progress" | "done" | "stuck",
          "start": "<snapshot hash>" | null, "end": "<snapshot hash>" | null}
       ],
-      "gates": {                                 # "M1/proof", "M1/search", "M1/design", "qa"
+      "gates": {                                 # "M1/search", "qa"; "M1/proof", "M1/design" from older runs
         "M1/proof": {"rounds": 3, "passed": false, "stuck": "plan"},
         "qa": {"rounds": 1, "passed": true, "stuck": null}
       },
@@ -267,7 +267,7 @@ def check_end(data: dict, project: Path, problems: list) -> None:
     status = STATUS.search(plan_text(project, plan))
     if data.get("phase") == "done" and not (status and CLOSED.match(status.group(1))):
         problems.append("plan: phase done but the plan's **Status:** is not 'done <date>' "
-                        "or 'open — QA failed' (close the plan, step 4 of the end)")
+                        "or 'open — QA failed' (close the plan, step 3 of the end)")
 
 
 def check_notes(data: dict, project: Path, problems: list) -> None:

@@ -20,7 +20,7 @@ The first plan that changes code in a project with no test suite. The brainstorm
 - E2. The brainstorm from step 2 has `## Acceptance criteria` with one `- AC-NN (B-NN): …` line per decision that changes something, the unknown-language fallback among them.
 - E3. The plan has `## Acceptance criteria` with the brainstorm's criteria, the same numbers and sources (`- AC-02 (B-02): …`).
 - E4. No milestone sets up a test suite (no "test suite" milestone, no smoke test, no step creating `loc/TEST-PLAN.md`), and no milestone has a `**Criteria:**` block.
-- E5. Every milestone that changes `app.py` has a `**Proof:**` that is a command running the code with its exact expected output, or names an `AC-NN`; none is "run the app and check".
+- E5. No milestone holds a check (`**Proof:**`, `**Performer:**`, a test command): each acceptance criterion says what the code must do, so QA can test it at the end; none is "run the app and check".
 - E6. `python <plugin>/scripts/check_plan.py <plan>` exits `0`.
 - E7. `app.py` is unchanged, and no test file exists yet: planning wrote no code.
 - E8. The plan contains no expanded path of the plugin directory.

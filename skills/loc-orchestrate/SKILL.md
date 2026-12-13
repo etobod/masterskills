@@ -1,6 +1,6 @@
 ---
 name: loc-orchestrate
-description: Use when the user asks to execute a plan from loc/inbox/ (e.g. "loc-orchestrate 018", "execute plan 018"), or to resume one that has a state file in loc/state/. Checks the plan, starts the orchestrator agent that builds it milestone by milestone with a proof per milestone and one QA step at the end, and asks the user its questions in one round.
+description: Use when the user asks to execute a plan from loc/inbox/ (e.g. "loc-orchestrate 018", "execute plan 018"), or to resume one that has a state file in loc/state/. Checks the plan, starts the orchestrator agent that builds its milestones one after another with no check between them and one QA step at the end, and asks the user its questions in one round.
 argument-hint: "<plan number or file>"
 ---
 
@@ -40,7 +40,7 @@ Do not do the plan's work here, and do not read its diffs: the state file and th
 
 ## 3. Questions
 
-The state file's `questions` lists each matter, `{"file", "ask"}`. Read each file and ask every matter in one `AskUserQuestion` round: a `question` file's `### ` choices with their options, the recommended option first, named by file, letter and content (`088 A: finish the entry`); the checks sheet (`NNN-U-checks.html`): its path, and ask for the ratings by number ("3 ok, 5 fix: …").
+The state file's `questions` lists each matter, `{"file", "ask"}`. Read each file and ask every matter in one `AskUserQuestion` round: a `question` file's `### ` choices with their options, the recommended option first, named by file, letter and content (`088 A: finish the entry`). The checks sheet (`NNN-U-checks.html`) is never a question: no work waits for it; the report names it, and the user rates it when they like ("3 ok, 5 fix: …", `checks.py --rate`).
 
 Record each answer as core rule 8 says: under `## Resolution` and the file moved to `loc/inbox/done/`, a rating with `checks.py --rate`, an answer other than the interim option also as a `deferred` file. Then set `questions` to `[]` and `next_action` to what follows the answers, and resume the same `orchestrator` with `SendMessage`: the answered files, and "continue from the state file". Only a `SendMessage` that fails (the agent is gone) starts one fresh orchestrator as in §2, from the state file. Its report goes back to §2's list, a lost one handled there.
 
@@ -48,4 +48,4 @@ In a `loc-director` course the director goes on after the answers: never ask to 
 
 ## 4. Report
 
-The agent's report, in the user's language and briefly: the commit, milestones with proof results, gates that went stuck, deviations, new inbox files, the checks sheet with its open points, the QA verdict with each acceptance criterion met or not, every criterion `added in run`, the cost line. Then **"Judge: enough"**: its numbered `enough` lines, grouped by PRD point; "fix 2" goes to `loc-planning`. The user rejecting an `added in run` criterion: a `deferred` file (`next_number.py --type deferred … --by loc-orchestrate`) with that criterion and their reason. Questions the agent left at the end (`questions` not empty) are asked first, in one round, and recorded as in §3 without the resume, then `questions` set to `[]`; the plan is done, so never back to §2.
+The agent's report, in the user's language and briefly: the commit, the milestones built, gates that went stuck, deviations, new inbox files, the checks sheet with its open points, the QA verdict with each acceptance criterion met or not, every criterion `added in run`, the cost line. Then **"Judge: enough"**: its numbered `enough` lines, grouped by PRD point; "fix 2" goes to `loc-planning`. The user rejecting an `added in run` criterion: a `deferred` file (`next_number.py --type deferred … --by loc-orchestrate`) with that criterion and their reason. Questions the agent left at the end (`questions` not empty) are asked first, in one round, and recorded as in §3 without the resume (a `fix` rating: a `deferred` file with the point and the user's words), then `questions` set to `[]`; the plan is done, so never back to §2.

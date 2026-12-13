@@ -67,7 +67,7 @@ class DiagramNeededTest(unittest.TestCase):
 
     def test_orchestrate_draws_only_when_needed(self):
         text = (ROOT / "skills" / "loc-orchestrate" / "references" / "run.md").read_text(encoding="utf-8")
-        journal = [line for line in text.splitlines() if line.startswith("4. **Journal.**")][0]
+        journal = [line for line in text.splitlines() if line.startswith("5. **Journal.**")][0]
         self.assertIn("scripts/diagram_needed.py --state loc/state/<NNN>.json", journal)
         self.assertIn('only when it prints `"needed": true`', journal)
 

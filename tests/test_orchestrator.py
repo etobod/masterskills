@@ -75,15 +75,17 @@ class OrchestratorAgentTest(unittest.TestCase):
         self.assertFalse((ROOT / "skills" / "loc-orchestrate" / "references" / "tests.md").exists())
         self.assertFalse((ROOT / "agents" / "test-author.md").exists())
 
-    def test_a_milestone_runs_its_proof_and_the_fast_tests(self):
-        # The full suite runs once, in the QA step; a code milestone runs the fast layer (022 B-03).
+    def test_a_milestone_runs_no_tests(self):
+        # The whole suite, e2e included, runs once, in the QA step; a milestone runs none (issue #61).
         run = read("skills/loc-orchestrate/references/run.md")
-        self.assertIn("a code milestone's proofs include the project's `Fast tests:` command", run)
+        self.assertIn("No check here, not a test, a run of the program or a review", run)
+        self.assertIn("`**Proof:**` and `**Performer:**` lines of an older plan are not run", run)
+        self.assertNotIn("Fast tests", run)
         plan = read("skills/loc-planning/references/plan.md")
-        self.assertIn("A milestone that changes code runs the project's `Fast tests:` command", plan)
-        self.assertIn("Never the full suite: QA runs it once at the end.", plan)
+        self.assertIn("**A milestone holds no check**", plan)
+        self.assertNotIn("Fast tests", plan)
         self.assertNotIn("after every", read("templates/loc/TEST-PLAN.md"))
-        self.assertIn("runs `ui_check.py` on the pages it changes", plan)
+        self.assertIn("no `ui_check.py`", plan)
 
     def test_a_proof_runs_in_the_foreground(self):
         # A proof sent to the background and polled forever kept shells running into the final review.
@@ -94,7 +96,7 @@ class OrchestratorAgentTest(unittest.TestCase):
                      "No fourth round or code change: stop your background commands", "killed included, never an endless `until` loop",
                      "count the round as failed, cause `exceeds the time limit`, never a code fix",
                      "Before a milestone becomes `done` or `stuck`, before the QA step and every stop or report",
-                     "Run it as **Long commands** above says.", "6. Stop your background commands (**Long commands**)"):
+                     "4. Stop your background commands (**Long commands**)"):
             self.assertIn(part, run)
 
     def test_resume_ways(self):
@@ -114,8 +116,8 @@ class OrchestratorAgentTest(unittest.TestCase):
 
     def test_run_md_holds_the_milestone_and_the_end(self):
         run = read("skills/loc-orchestrate/references/run.md")
-        for part in ("## 2. Each milestone", "**Snapshot** `--point start`", "**Implement**", "**Proof gate**",
-                     "**Manual check**", "## 3. Deviations from the plan", "## 5. At the end", "**The QA step**",
+        for part in ("## 2. Each milestone", "**Snapshot** `--point start`", "**Implement**",
+                     "**Checks sheet**", "## 3. Deviations from the plan", "## 5. At the end", "**The QA step**",
                      "`references/qa.md`", "**Journal.**", "**Commit**",
                      "Status: done | waiting: questions | stopped: permissions"):
             self.assertIn(part, run)

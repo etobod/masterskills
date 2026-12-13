@@ -242,7 +242,7 @@ Funkcja `greet` wita po polsku i po angielsku.
 Zestaw testów z jednym testem dymnym i plikiem loc/TEST-PLAN.md.
 **Bez testów:** pierwszy kamień tworzy zestaw
 **Wykonawca:** auto
-**Dowód:** `python -m unittest` → `OK`
+**Dowód:** `python app.py` → `OK`
 
 ### M2 — język powitania
 Parametr `lang`.
@@ -250,7 +250,7 @@ Parametr `lang`.
 - K1: `greet("Ann", "pl")` zwraca `"Cześć, Ann"` → `test_app.py::test_polish`
 - K2 (zachowanie): nieznany język daje powitanie po angielsku → `test_app.py::test_unknown`
 **Wykonawca:** auto
-**Dowód:** `python -m unittest test_app` → `OK`
+**Dowód:** `python app.py --lang pl` → `Cześć, Ann`
 
 ### M3 — wygląd
 Kolor tekstu.
@@ -259,7 +259,7 @@ Kolor tekstu.
 - K4: tekst jest czytelny na telefonie → ręcznie
 **Wykonawca:** użytkownik (blokujący)
 **Sprawdzenie ręczne:** tekst czytelny na telefonie
-**Dowód:** `python -m unittest test_app` → `OK`
+**Dowód:** `python app.py --contrast` → `4.5`
 
 ## Ryzyka i decyzje
 - Decyzja B-01 i pytanie loc/inbox/007-pytanie-kropka.md.
@@ -601,7 +601,7 @@ class PriorityMigrationTest(unittest.TestCase):
 
     def test_priorities_and_old_plans(self):
         out = self.migrate()
-        self.assertEqual((out["from"], out["to"]), (3, 6))
+        self.assertEqual((out["from"], out["to"]), (3, 7))
         prd = (self.project / "loc/PRD.md").read_text(encoding="utf-8")
         self.assertLess(prd.index("## Decisions"), prd.index("## Priorities"))
         self.assertLess(prd.index("## Priorities"), prd.index("## Directions"))
@@ -621,7 +621,7 @@ class PriorityMigrationTest(unittest.TestCase):
 
         before = {p: p.read_bytes() for p in self.project.rglob("*") if p.is_file()}
         again = self.migrate()
-        self.assertEqual((again["from"], again["to"]), (6, 6))
+        self.assertEqual((again["from"], again["to"]), (7, 7))
         self.assertEqual({p: p.read_bytes() for p in self.project.rglob("*") if p.is_file()}, before)
 
     def test_template_has_priorities(self):
