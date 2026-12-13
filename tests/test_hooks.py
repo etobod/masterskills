@@ -328,7 +328,9 @@ class SessionStartTest(unittest.TestCase):
         self.assertLess(text.index("## Project frame missing"), text.index("## Inbox"))
         (project / "loc" / "PRD.md").write_text("# PRD\n\n## Goal\nGreet.\n\n## Core idea\n- Fast.\n\n"
                                                 "## Scenarios\n1. A visitor is greeted.\n", encoding="utf-8")
-        (project / "CLAUDE.md").write_text("## Commands\n- Tests: `npm test`\n", encoding="utf-8")
+        (project / "CLAUDE.md").write_text("## Commands\n- Tests: `npm test`\n\n## Invariants\n- none\n\n"
+                                           "## Limits\n- none\n\n## User language\nEnglish\n", encoding="utf-8")
+        (project / "loc" / "VERSION").write_text("5\n", encoding="utf-8")
         self.assertNotIn("frame missing", self.context(project))
         bare = scratch_dir(self)
         self.assertNotIn("frame missing", self.context(bare))

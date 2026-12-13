@@ -78,7 +78,7 @@ flowchart TD
         V["variants<br/>you pick"] --> W["milestones, criteria, proofs"] --> G{"plan gate<br/>rubber-duck · plan check"}
     end
     PL --> F
-    F{"frame<br/>goal · scenarios · test command"} --> M
+    F{"frame<br/>goal · scenarios · test command<br/>invariants · limits · format"} --> M
     subgraph M["orchestrator agent · every milestone"]
         direction LR
         T["test-author<br/>tests first"] --> R{"red gate"}
@@ -89,7 +89,7 @@ flowchart TD
     Q --> J["<b>journal</b><br/>lessons · cost · diagram if the structure changed"]
 ```
 
-`loc-orchestrate` checks the frame and the plan, then hands the plan to the `orchestrator` agent: the plan's whole work runs in the agent's context, and your session sees only the start, one round of questions and the report. No work starts without the project's frame: its goal, core idea and scenarios in `loc/PRD.md` and a test command in `CLAUDE.md`. Each plan's journal entry ends with its cost, e.g. `1.8M tokens: orchestrator 55%, rubber-duck 25%, main 5%`.
+`loc-orchestrate` checks the frame and the plan, then hands the plan to the `orchestrator` agent: the plan's whole work runs in the agent's context, and your session sees only the start, one round of questions and the report. No work starts without the project's frame: its goal, core idea and scenarios in `loc/PRD.md`; a test command and the `Invariants`, `Limits` and `User language` the reviewers weigh by in `CLAUDE.md`; and `loc/` in the current format. When something is missing, `loc-planning`, `loc-orchestrate` and `loc-director` first ask one question naming each repair step, with drafts to accept: yes repairs and carries on, no stops with nothing changed. Each plan's journal entry ends with its cost, e.g. `1.8M tokens: orchestrator 55%, rubber-duck 25%, main 5%`.
 
 ### Proof and search milestones, divergent choices
 

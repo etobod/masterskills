@@ -14,11 +14,11 @@ The course lives in `loc/PRD.md` `## Course`; only `course.py` changes it. Run e
 
 - **`status`** (or the user asks in words while you work): run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/course.py status --mark` and show its output as it is. Then carry on.
 - **`stop`** (or the user says "stop"): `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/course.py stop --reason "the user said stop"`, then the stop report.
-- **Anything else**: with an open course, resume from its `**Next:**`; without one, agree a course.
+- **Anything else**: the frame first (§1 step 1); then with an open course, resume from its `**Next:**`; without one, agree a course.
 
 ## 1. Agree the course
 
-1. The frame: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`; not `ok`: `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md` first. Read the open `loc/inbox/` files and `loc/PRD.md`.
+1. The frame, before the table and anything else: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`; not `ok`: the one repair question of `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md`; "no" stops, no course. Read the open `loc/inbox/` files and `loc/PRD.md`.
 2. In one step, call the `pm` agent (order of the plans and of the `deferred`, `stuck` and `review` files) and the `architect` agent in Triage mode (what each `stuck`, `deferred` and `review` file needs: a plan, a decision, nothing).
 3. Show a table in the user's language: item, source file, what follows (`loc-planning`, `loc-orchestrate`, waits for you), in the pm's order. `U` files wait for the user; they are not items. Never start without it.
    Stuck files are not items either: under the table show the `text` of `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/stuck_list.py`. The user answers in one line ("1 and 3 plan, the rest let go"); per file, `stuck_list.py --approve <NNN> --words "<their words>"` (then an item) or `--let-go <NNN>` with the same (its points go to the source plan's `## Review notes`).

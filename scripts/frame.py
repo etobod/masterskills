@@ -4,11 +4,15 @@
 The frame is what every plan and review is weighed against:
   - `loc/PRD.md` `## Goal`, `## Core idea` and `## Scenarios`, each with more than the
     template's comments and placeholders (a missing heading counts as empty);
-  - a test command in `CLAUDE.md` `## Commands` (a line naming `test` or `spec`).
+  - a test command in `CLAUDE.md` `## Commands` (a line naming `test` or `spec`);
+  - `CLAUDE.md` `## Invariants`, `## Limits` and `## User language`, which the judge,
+    the architect and the critics weigh by (a missing heading counts as empty, an
+    explicit `- none` as filled);
+  - `loc/` in the current format (`scripts/migrate.py` `FORMAT`).
 
 Prints JSON `{"ok": bool, "missing": ["loc/PRD.md ## Goal", ...]}` and exits 1 when
-something is missing. The missing parts are drafted and asked in the main session
-(`skills/loc-init/references/frame.md`), never filled without the user.
+something is missing. The repair is asked in the main session, one blocking question
+naming each step (`skills/loc-init/references/frame.md`); nothing is filled without the user.
 
 Usage: frame.py [--project <dir>]
 """
@@ -22,6 +26,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from init_project import PRD_FRAME, empty_sections  # noqa: E402
+from migrate import FORMAT, read_format  # noqa: E402
+
+# The CLAUDE.md sections every judge, architect and critic weighs a change by.
+WEIGHED = ["Invariants", "Limits", "User language"]
 
 COMMENT = re.compile(r"<!--.*?-->", re.S)
 TEST_NAME = re.compile(r"test|spec", re.I)
@@ -47,6 +55,12 @@ def missing(project: Path) -> list:
         gaps = [f"loc/PRD.md ## {name}" for name in PRD_FRAME]
     if not has_test_command(project):
         gaps.append("CLAUDE.md ## Commands: test command")
+    claude = project / "CLAUDE.md"
+    empty = empty_sections(claude, WEIGHED, missing_is_empty=True) if claude.is_file() else WEIGHED
+    gaps += [f"CLAUDE.md ## {name}" for name in empty]
+    version = read_format(project / "loc")
+    if version is not None and version < FORMAT:
+        gaps.append(f"loc/ format {version}: migrate to format {FORMAT}")
     return gaps
 
 

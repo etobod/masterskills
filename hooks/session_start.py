@@ -119,7 +119,7 @@ def frame_section(project: Path) -> str:
     if not gaps:
         return ""
     return ("## Project frame missing\n" + ", ".join(f"`{gap}`" for gap in gaps) + ". The frame first, before "
-            "any plan or other work: draft it and ask the user, as `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/"
+            "any plan or other work: one repair question to the user, as `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/"
             "references/frame.md` says.\n\n")
 
 

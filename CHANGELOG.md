@@ -2,6 +2,12 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.32.16 — 2026-12-12
+
+- The frame check covers what the reviewers weigh by: `frame.py` also reports `CLAUDE.md` `## Invariants`, `## Limits` and `## User language` (a missing heading counts as empty, an explicit `- none` as filled) and a `loc/` older than the current format. Before, a project with a developer `CLAUDE.md` and a format-1 `loc/` passed, and plans ran with nothing for the judge, the architect and the critics to weigh by.
+- One repair question before anything else: `loc-planning`, `loc-orchestrate` and `loc-director` (also on a resumed course) ask one blocking question listing each repair step with its drafted text: **Repair now** migrates `loc/` through `loc-init`, writes the accepted drafts and carries on with the command; **No, stop** changes nothing and starts no agent. `frame.md` drafts `Invariants`, `Limits` and `User language` from the code and the conversation.
+- Budgets: `loc-planning` `SKILL.md` 960, `loc-director` `SKILL.md` 910.
+
 ## 2.32.15 — 2026-12-12
 
 - `opencode-install.bat` always installs `origin/main`: it fetches `main` and builds from a detached worktree in `tmp/opencode-main`, so the branch and files checked out in the repository are left alone. Before, it ran `git pull` and built the working tree, so a clone on a feature branch installed that branch. `opencode/build.py --source` names the repository whose installer `open-code.bat` calls, so projects never call the worktree's copy.
