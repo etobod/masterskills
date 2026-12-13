@@ -206,18 +206,20 @@ def ensure_claude_md(project: Path, report: dict) -> None:
     report["updated"].append({"path": "CLAUDE.md", "added": [name for name, _ in missing]})
 
 
-OVERLAP_KEY = "never cover what a project `qa-*` skill checks"
+OVERLAP_KEY = "skill never checks what the plugin's part and e2e tests"
+# The 2.32.19 wording, the other way round; replaced by the rule above.
+OLD_OVERLAP = re.compile(r"(?m)^- The plugin's part and e2e tests .*never cover what a project `qa-\*` skill checks.*\n?")
 
 
 def overlap_rule() -> str:
-    """The `## Tests` rule line of templates/CLAUDE.md: plugin tests leave the `qa-*` skills' checks to them."""
+    """The `## Tests` rule line of templates/CLAUDE.md: a `qa-*` skill never repeats a mapped test."""
     return next(line for name, block in claude_sections() if name == "Tests"
                 for line in block.splitlines() if OVERLAP_KEY in line)
 
 
 def ensure_overlap_rule(project: Path, report: dict) -> None:
     """Add the rule to a `## Tests` section of `CLAUDE.md` that lacks it (a missing section comes
-    with it from `ensure_claude_md`)."""
+    with it from `ensure_claude_md`), in place of the 2.32.19 rule that said it the other way round."""
     path = project / "CLAUDE.md"
     if not path.is_file():
         return
@@ -227,10 +229,10 @@ def ensure_overlap_rule(project: Path, report: dict) -> None:
     section = re.search(r"(?ms)^## Tests[ \t]*\n(.*?)(?=^## |\Z)", text)
     if not section or OVERLAP_KEY in section.group(1):
         return
-    body = section.group(1).rstrip("\n")
+    body = OLD_OVERLAP.sub("", section.group(1)).rstrip("\n")
     body = (body + "\n" if body else "") + overlap_rule() + "\n\n"
     write(path, (text[:section.start(1)] + body + text[section.end(1):]).replace("\n", nl))
-    report["updated"].append({"path": "CLAUDE.md", "added": ["## Tests: the plugin's tests leave the qa-* skills' checks to them"]})
+    report["updated"].append({"path": "CLAUDE.md", "added": ["## Tests: a qa-* skill never checks what the plugin's tests cover"]})
 
 
 def ensure_gitignore(project: Path, report: dict) -> None:

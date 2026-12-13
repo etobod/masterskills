@@ -4,7 +4,7 @@
 
 ## Tests
 <!-- How the plugin's tests relate to the project's own checks. -->
-- The plugin's part and e2e tests (the parts map of `loc/TEST-PLAN.md`) never cover what a project `qa-*` skill checks: two tests of one thing cost twice and drift apart.
+- A project `qa-*` skill never checks what the plugin's part and e2e tests (the parts map of `loc/TEST-PLAN.md`) already cover: two tests of one thing cost twice and drift apart.
 
 ## Invariants
 <!-- Correctness rules that every review checks. -->

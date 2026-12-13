@@ -38,6 +38,22 @@ class ScenarioRunnerTest(unittest.TestCase):
         self.assertEqual([i["id"] for i in items if i["seeded"]], ["E5", "E6", "E7"])
         self.assertEqual([i["id"] for i in items if i["cmd"] is None], ["E15"])
 
+    def test_a_waiting_question_is_found(self):
+        # Issue #57: a run that stops on a question is answered as recommended, not counted as failed checks.
+        project = self.work / "p"
+        (project / "loc" / "inbox").mkdir(parents=True)
+        (project / "loc" / "state").mkdir()
+        self.assertEqual(run.waiting(project), [])
+        (project / "loc" / "inbox" / "003-question-done.md").write_text("x", encoding="utf-8")
+        (project / "loc" / "state" / "001.json").write_text('{"phase": "done", "questions": [{"file": "x"}]}',
+                                                            encoding="utf-8")
+        self.assertEqual(run.waiting(project), [])
+        (project / "loc" / "state" / "002.json").write_text('{"phase": "qa", "questions": [{"file": "x"}]}',
+                                                            encoding="utf-8")
+        (project / "loc" / "inbox" / "004-U-question-plan-002.md").write_text("x", encoding="utf-8")
+        self.assertEqual(run.waiting(project), ["004-U-question-plan-002.md", "002.json"])
+        self.assertIn("as recommended", run.ANSWER)
+
     def test_the_setup_leaves_a_project_ready_to_plan(self):
         project = self.work / "06"
         run.prepare(self.scenario, project, ROOT)

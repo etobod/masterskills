@@ -17,7 +17,6 @@ when an item fails; `--list` prints the items without checking anything.
 """
 import argparse
 import copy
-import fnmatch
 import json
 import os
 import re
@@ -42,7 +41,6 @@ FINISHED = re.compile(r"(?m)^\*\*Status:\*\*[ \t]*(done|closed|needs rework)\b",
 OLD_CRITERIA = re.compile(r"(?m)^\*\*Criteria:\*\*")
 OLD_GATE = re.compile(r"(^|/)(red|code-review)$|^final-review$")
 CALL = re.compile(r'(?m)^@call "([^"\r\n]*opencode-install\.bat)"')
-QA_PATHS = re.compile(r"(?ms)^qa-paths:[ \t]*(\[[^\]\n]*\]|[^\n]*)\n((?:[ \t]+-[^\n]*\n)*)")
 
 
 def headings(path: Path) -> set:
@@ -107,7 +105,7 @@ def weighed(project: Path, migrating: bool) -> str:
 def overlap(project: Path, migrating: bool) -> str:
     section = re.search(r"(?ms)^## Tests[ \t]*\n(.*?)(?=^## |\Z)", read(project / "CLAUDE.md"))
     return "" if section and init_project.OVERLAP_KEY in section.group(1) else \
-        "CLAUDE.md ## Tests lacks the rule that the plugin's tests never cover what a `qa-*` skill checks"
+        "CLAUDE.md ## Tests lacks the rule that a `qa-*` skill never checks what the plugin's tests cover"
 
 
 def test_plan(project: Path, migrating: bool) -> str:
@@ -125,24 +123,9 @@ def test_plan(project: Path, migrating: bool) -> str:
     return f"test files neither mapped nor unmapped: {', '.join(new)}" if new else ""
 
 
-def qa_skills(project: Path) -> dict:
-    """{skill name: [qa-paths globs]} of the project's `.claude/skills/qa-*/SKILL.md`."""
-    skills = {}
-    for path in sorted((project / ".claude" / "skills").glob("qa-*/SKILL.md")):
-        match = QA_PATHS.search(read(path))
-        if not match:
-            continue
-        inline = match.group(1).strip()
-        globs = re.findall(r"[^\s\[\],'\"]+", inline) if inline else []
-        globs += [line.strip()[1:].strip().strip("'\"") for line in match.group(2).splitlines()]
-        skills[path.parent.name] = [glob for glob in globs if glob]
-    return skills
-
-
 def parts(project: Path, migrating: bool) -> str:
     data = parts_map.read(project)
     problems, seen_parts, seen_files = [], set(), {}
-    skills = qa_skills(project)
     for row in data["rows"]:
         if row["part"] in seen_parts:
             problems.append(f"part {row['part']} twice")
@@ -153,12 +136,6 @@ def parts(project: Path, migrating: bool) -> str:
             if file in seen_files:
                 problems.append(f"{file} covers both {seen_files[file]} and {row['part']}")
             seen_files[file] = row["part"]
-        paths = re.findall(r"`([^`]+)`", row["part"])
-        for name, globs in skills.items():
-            hit = any(fnmatch.fnmatch(path, glob) or fnmatch.fnmatch(path.rstrip("/") + "/x", glob)
-                      for path in paths for glob in globs)
-            if hit and name not in row["left"]:
-                problems.append(f"part {row['part']} matches the qa-paths of {name}, not named in Left to")
     return "; ".join(problems)
 
 
@@ -243,12 +220,12 @@ ITEMS = [
      "loc-init asking", "draft both (`Fast tests: none yet` without a suite) and ask (frame.md)"),
     ("P7-06", "CLAUDE.md ## Invariants, ## Limits and ## User language are filled", weighed,
      "loc-init asking", "draft from the project and ask (frame.md)"),
-    ("P7-07", "CLAUDE.md ## Tests: the plugin's tests never cover what a project `qa-*` skill checks",
+    ("P7-07", "CLAUDE.md ## Tests: a project `qa-*` skill never checks what the plugin's part and e2e tests cover",
      overlap, "script", "add the rule line from the template"),
     ("P7-08", "loc/TEST-PLAN.md has sections (a) to (f), and every test file is mapped or listed as unmapped",
      test_plan, "script", "copy the template or add section (f); list each test file no row names as unmapped"),
-    ("P7-09", "the parts map has each part once with one test file, and names the `qa-*` skill whose qa-paths "
-     "match a part", parts, "loc-qa", "the next plan's QA step merges the duplicates and names the skills"),
+    ("P7-09", "the parts map has each part once, with one test file, and no file under two parts", parts,
+     "loc-qa", "the next plan's QA step merges the duplicates"),
     ("P7-10", "no open plan or unfinished run of the old flow (milestone criteria, red, code-review or "
      "final-review gates)", old_runs, "script", "mark such a plan `needs rework`; keep such a run as NNN.format6.json"),
     ("P7-11", "claude.bat runs claude.exe; open-code.bat is loc-init's launcher and updates from origin/main",

@@ -35,7 +35,7 @@ NO_SUITE = "none yet (no test suite)"
 
 
 def parse(text: str) -> dict:
-    """{"present": bool, "rows": [{"part", "files", "scenarios", "left"}], "unmapped": [...] or None}.
+    """{"present": bool, "rows": [{"part", "files", "scenarios"}], "unmapped": [...] or None}.
     `present` is false without section (f); `unmapped` is None without its line."""
     section = SECTION.search(text.replace("\r\n", "\n"))
     if not section:
@@ -46,10 +46,9 @@ def parse(text: str) -> dict:
         if not line.lstrip().startswith("|"):
             continue
         row = [cell.strip() for cell in line.strip().strip("|").split("|")]
-        if len(row) < 4 or row[0].lower() == "part" or not row[0].strip("-: "):
+        if len(row) < 3 or row[0].lower() == "part" or not row[0].strip("-: "):
             continue
-        rows.append({"part": row[0], "files": TOKEN.findall(row[1]), "scenarios": row[2],
-                     "left": re.findall(r"qa-[\w.-]+", row[3])})
+        rows.append({"part": row[0], "files": TOKEN.findall(row[1]), "scenarios": row[2]})
     match = UNMAPPED.search(body)
     return {"present": True, "rows": rows, "unmapped": None if not match else TOKEN.findall(match.group(1))}
 

@@ -59,18 +59,18 @@ A part is a top-level module (`app.py`, `src/billing/`) or a step of a `loc/PRD.
 named at its first entry. Each part has one test file: a later plan that touches the part
 extends that file, never adds a second. An `e2e: scenario <n>` row is the one flow test of a
 PRD scenario, written once the scenario works (each of its steps has a passing mapped part
-test); it checks only the flow across parts. `Left to`: the project `qa-*` skills whose
-`qa-paths:` match the part; its test leaves out what they check (`CLAUDE.md` `## Tests`).
+test); it checks only the flow across parts. A project `qa-*` skill never checks what a
+mapped test covers (`CLAUDE.md` `## Tests`).
 `Unmapped:` lists the suite's test files no row names yet (`none` when all are mapped).
 Example:
-| Part | Test file | Scenarios | Left to |
-|---|---|---|---|
-| `app.py` greeting | `tests/test_app.py` | 1, 2 | — |
-| `api/` endpoints | `tests/test_api.py` | 2 | `qa-api` |
-| e2e: scenario 1 | `tests/e2e/test_greet_flow.py` | 1 | — |
+| Part | Test file | Scenarios |
+|---|---|---|
+| `app.py` greeting | `tests/test_app.py` | 1, 2 |
+| `api/` endpoints | `tests/test_api.py` | 2 |
+| e2e: scenario 1 | `tests/e2e/test_greet_flow.py` | 1 |
 -->
 
-| Part | Test file | Scenarios | Left to |
-|---|---|---|---|
+| Part | Test file | Scenarios |
+|---|---|---|
 
 Unmapped: none yet (no test suite)

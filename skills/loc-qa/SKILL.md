@@ -95,9 +95,11 @@ Find `.claude/skills/qa-*/SKILL.md` in the project and read each header:
 - has `qa-paths:`, nothing matches → **INFO** "no matching changes".
 - no `qa-paths:` → **INFO** "available, not run", plus once: "add `qa-paths:` to its header to run it automatically".
 
+A check a skill makes that a parts map test already makes → **OVERLAP**, with the skill's `file:line` and the test (`CLAUDE.md` `## Tests`).
+
 ## 6. Verdict and QA file
 
-**APPROVED** only when there is no FAIL and no SKIPPED gate layer. SKIPPED is allowed only in optional layers (report, model behaviour, CI only).
+**APPROVED** only when there is no FAIL and no SKIPPED gate layer. SKIPPED is allowed only in optional layers (report, model behaviour, CI only). OVERLAP does not block it.
 
 Write the QA file in English:
 
@@ -119,4 +121,4 @@ Then the rows for tests written by `loc-qa` (file and name) and new `deferred` f
 
 ## 7. Report
 
-Return: the verdict, the QA file's path, each FAIL and SKIPPED with its reason, tests written, new inbox files. The caller records the `qa` gate; do not edit the state file.
+Return: the verdict, the QA file's path, each FAIL, SKIPPED and OVERLAP with its reason, tests written, new inbox files. The caller records the `qa` gate; do not edit the state file.
