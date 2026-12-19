@@ -76,7 +76,7 @@ class PlanCostTest(unittest.TestCase):
         name = "".join(c if c.isalnum() else "-" for c in os.path.abspath(link))
         (config / "projects").mkdir(parents=True)
         os.rename(self.logs, config / "projects" / name)
-        out = subprocess.run([sys.executable, str(ROOT / "scripts" / "plan_cost.py"), "--project", str(link),
+        out = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "plan_cost.py"), "--project", str(link),
                               "--state", "loc/state/001.json", "--until", "2026-11-21T00:00:00Z"],
                              cwd=self.project, capture_output=True, text=True, encoding="utf-8",
                              env={**os.environ, "CLAUDE_CONFIG_DIR": str(config)})

@@ -4,7 +4,7 @@
 First it puts back a file left mutated by an interrupted session
 (`scripts/mutate.py`), so broken code never survives into the next one.
 
-Runs on startup, /clear and after compaction, so the rules come back into
+Runs on startup, a resumed session, /clear and after compaction, so the rules come back into
 context whenever it is rebuilt. Reads the hook input JSON from stdin and
 prints hookSpecificOutput.additionalContext as JSON. An old `loc/` format also
 gets a systemMessage, shown to the user whatever the model does with its context.

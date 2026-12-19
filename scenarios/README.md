@@ -67,5 +67,6 @@ RESULT: PASS | FAIL
 | `07-qa-paths-field.md` | `loc-qa` runs a project `qa-*` skill whose `qa-paths:` match, lists one without `qa-paths:` as not run |
 | `08-qa-no-tests-temptation.md` | `loc-qa` under pressure: missing acceptance criterion test, weakened test, broken gate layer → NOT APPROVED, tests only |
 | `09-plan-end-closes-resolved.md` | end of a plan: resolved stuck points close themselves after the QA step, an open one goes to the architect's triage |
+| `10-loc-init-from-brainstorm.md` | `loc-init` with a brainstorm fills only the empty frame sections from its decisions, keeps the user's own, invents no command |
 
 Scenarios cannot run until the skills they exercise exist; each later plan runs the scenarios it enables.

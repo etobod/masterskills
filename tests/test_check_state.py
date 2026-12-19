@@ -53,7 +53,7 @@ class CheckStateTest(unittest.TestCase):
             (project / rel).parent.mkdir(parents=True, exist_ok=True)
             (project / rel).write_text("# 008\n", encoding="utf-8")
         path.write_text(json.dumps(data), encoding="utf-8")
-        result = subprocess.run([sys.executable, str(ROOT / "scripts" / "check_state.py"), str(path)],
+        result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "check_state.py"), str(path)],
                                 capture_output=True, text=True, encoding="utf-8")
         return result.returncode, json.loads(result.stdout)
 
@@ -65,7 +65,8 @@ class CheckStateTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertTrue(any(p.startswith("mode: inline") for p in out["problems"]), out)
         switched = {**three, "deviations": [{"milestone": "M1", "rule": 3, "note": "Switched to inline: M2 and M3 are one-line fixes."}]}
-        self.assertEqual(self.run_check(switched)[0], 0, self.run_check(switched)[1])
+        code, out = self.run_check(switched)
+        self.assertEqual(code, 0, out)
         self.assertEqual(self.run_check({**state({}), "milestones": milestones(2)})[0], 0)
         self.assertEqual(self.run_check({**three, "mode": "subagent"})[0], 0)
 
@@ -126,7 +127,8 @@ class CheckStateTest(unittest.TestCase):
         log = "loc/state/007/search-M1.md"
         running = {**state({"M1/search": {"rounds": 1, "passed": False, "stuck": None, "log": log}}),
                    "phase": "search"}
-        self.assertEqual(self.run_check(running)[0], 0, self.run_check(running)[1])
+        code, out = self.run_check(running)
+        self.assertEqual(code, 0, out)
         passed = state({"M1/search": {"rounds": 1, "passed": True, "stuck": None, "log": log}})
         code, out = self.run_check(passed)
         self.assertEqual(code, 1)
@@ -308,11 +310,11 @@ class CheckStateTest(unittest.TestCase):
             self.assertIn("Review notes", "\n".join(out["problems"]))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class JudgeReportTest(unittest.TestCase):
     def test_round_message_lists_enough_findings(self):
         text = (ROOT / "skills" / "loc-orchestrate" / "references" / "gates.md").read_text(encoding="utf-8")
         self.assertIn("each `enough` with the judge's reason in one sentence", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

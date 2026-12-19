@@ -27,7 +27,7 @@ class MutateTest(unittest.TestCase):
         self.app.write_text('def greet(name):\n    return "Hello, " + name\n', encoding="utf-8")
 
     def run_mutate(self, *args: str) -> tuple:
-        result = subprocess.run([sys.executable, str(ROOT / "scripts" / "mutate.py"), *args], cwd=self.project,
+        result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "mutate.py"), *args], cwd=self.project,
                                 capture_output=True, text=True, encoding="utf-8")
         return result.returncode, json.loads(result.stdout)
 

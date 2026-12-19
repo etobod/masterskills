@@ -4,7 +4,7 @@
 Counts whitespace-separated words in every always-loaded or on-demand text
 file of the plugin and compares them with their limit:
 
-    rules/*.md                    525 words in total (one always-loaded block)
+    rules/*.md                    595 words in total (one always-loaded block)
     skills/*/SKILL.md             800 words per skill core
     skills/*/references/*.md      800 words per reference
     agents/*.md                   600 words per agent definition

@@ -124,6 +124,30 @@ class SearchLogTest(unittest.TestCase):
         self.assertEqual((code, out["stop"]), (0, "budget"))
         self.assertEqual(self.run_log("--check"), (0, "ok"))
 
+    def test_close_records_the_full_metric_after_a_budget_stop(self):
+        self.run_log("--start", "--metric", "python score.py", "--quick", "python score.py --failed-only",
+                     "--baseline", "20", "--target", ">= 80", "--budget", "2", "--give-up", "5")
+        self.add("30")
+        code, out = self.add("50")  # kept, below the quick target, on the last try
+        self.assertEqual((out["keep"], out["confirm"], out["stop"]), (True, False, "budget"))
+        code, out = self.run_log("--confirm", "--full", "55")
+        self.assertEqual((code, out["stop"]), (0, "budget"))
+        self.assertIn("| c | 55 | full: below target |", self.log.read_text(encoding="utf-8"))
+        self.assertEqual(self.run_log("--check"), (0, "ok"))
+
+    def test_a_close_measurement_meeting_the_target_stops_on_target(self):
+        self.run_log("--start", "--metric", "m", "--quick", "q", "--quick-target", ">= 90",
+                     "--baseline", "20", "--target", ">= 80", "--budget", "1", "--give-up", "5")
+        self.assertEqual(self.add("60")[1]["stop"], "budget")
+        self.assertEqual(self.run_log("--confirm", "--full", "81")[1]["stop"], "target")
+        self.assertEqual(self.run_log("--check"), (0, "ok"))
+
+    def test_a_search_given_up_by_the_searcher_takes_no_confirmation(self):
+        self.run_log("--start", "--metric", "m", "--quick", "q", "--baseline", "20", "--target", ">= 80",
+                     "--budget", "5", "--give-up", "5")
+        self.run_log("--stop", "--reason", "no idea left")
+        self.assertEqual(self.run_log("--confirm", "--full", "81")[0], 1)
+
     def test_a_quick_target_on_the_quick_scale_asks_for_confirmation(self):
         # The quick set held only earlier failures: a quick 60 already meant a full 80.
         self.run_log("--start", "--metric", "python score.py", "--quick", "python score.py --failed-only",

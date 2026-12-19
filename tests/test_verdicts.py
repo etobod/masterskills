@@ -43,11 +43,11 @@ def state(gates: dict) -> dict:
         "plan": "loc/inbox/007-plan-greeting.md",
         "mode": "inline",
         "milestone": 1,
-        "phase": "code-review",
+        "phase": "qa",
         "milestones": [{"id": "M1", "status": "in_progress", "start": "abc1234", "end": "abc1235"}],
         "gates": gates,
         "deviations": [],
-        "next_action": "Run the M1 code review",
+        "next_action": "Run the QA step",
         "updated": "2026-11-01 10:00",
     }
 
@@ -60,9 +60,12 @@ class VerdictStateTest(unittest.TestCase):
         path = project / "loc" / "state" / "007.json"
         path.parent.mkdir(parents=True)
         path.write_text(json.dumps(state(gates)), encoding="utf-8")
-        out = subprocess.run([sys.executable, str(ROOT / "scripts" / "check_state.py"), str(path)],
+        out = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "check_state.py"), str(path)],
                              capture_output=True, text=True, encoding="utf-8")
-        return [p for p in json.loads(out.stdout)["problems"] if "verdicts" in p]
+        return json.loads(out.stdout)["problems"]
+
+    def verdict_problems(self, gates: dict) -> list:
+        return [p for p in self.check(gates) if "verdicts" in p]
 
     def gate(self, verdicts) -> dict:
         return {"rounds": 1, "passed": False, "stuck": None, "verdicts": verdicts}
@@ -75,11 +78,11 @@ class VerdictStateTest(unittest.TestCase):
         for bad in ({"confirmed": 1}, {"confirmed": 1, "needs_validation": 0, "rejected": -1},
                     {"confirmed": 1, "needs_validation": 0, "rejected": 0, "maybe": 1},
                     {"confirmed": True, "needs_validation": 0, "rejected": 0}, [1, 0, 0]):
-            self.assertTrue(self.check({"qa": self.gate(bad)}), bad)
+            self.assertTrue(self.verdict_problems({"qa": self.gate(bad)}), bad)
 
     def test_other_gates_have_none(self):
         good = {"confirmed": 1, "needs_validation": 0, "rejected": 0}
-        self.assertTrue(self.check({"M1/proof": self.gate(good)}))
+        self.assertTrue(self.verdict_problems({"M1/proof": self.gate(good)}))
 
 
 if __name__ == "__main__":

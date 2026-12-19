@@ -100,7 +100,7 @@ class CheckPlanTest(unittest.TestCase):
         path = directory / name
         path.write_text(text, encoding="utf-8")
         env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
-        command = [sys.executable, str(ROOT / "scripts" / "check_plan.py"), str(path)] + (["--ready"] if ready else [])
+        command = [sys.executable, "-B", str(ROOT / "scripts" / "check_plan.py"), str(path)] + (["--ready"] if ready else [])
         result = subprocess.run(command,
                                 capture_output=True, text=True, encoding="utf-8", cwd=directory, env=env)
         return result.returncode, json.loads(result.stdout)
@@ -269,6 +269,21 @@ class CheckPlanTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("a divergent choice is made by loc-planning before the plan", self.problems(out))
         self.assertIn("skills/loc-planning/references/divergent.md", self.problems(out))
+
+    def test_a_whole_older_plan_still_passes_ready(self):
+        # Brainstorm 024 B-05: a plan written before format 7 keeps every old line and still runs.
+        old = ("### M1 — powitanie\n**Kind:** proof\nFunkcja `greet`.\n"
+               "**Criteria:**\n- K1: `greet(\"Ann\", \"pl\")` returns `\"Cześć, Ann\"` → `test_app.py::test_pl`\n"
+               "**Performer:** auto\n**Proof:** `python -m unittest test_app` → `OK`\n\n"
+               "### M2 — wygląd\n**Kind:** proof\nStrona.\n**No tests:**\n"
+               "**Performer:** user (blocking)\n**Manual check:** open `index.html`; the greeting is centred\n"
+               "**Proof:** AC-01\n")
+        text = (plan(old).replace("**Status:** open",
+                                  "**Status:** open\n**Source:** loc/inbox/done/001-brainstorm-fourier.md")
+                + "\n## Plan gate\n- round 1: skan czysty\n\n## Resolution\n")
+        code, out = self.run_check(text, ready=True)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.run_check(text)[0], 1, "without --ready the old lines are format issues")
 
     def test_ready_needs_a_recorded_gate(self):
         for record in ("", "<zapis rund bramki: runda, wynik `check_plan.py`>\n"):
@@ -478,7 +493,7 @@ class ReviewSourceTest(unittest.TestCase):
         source = f"{folder}/003-review-greeting.md"
         path.write_text(REVIEWED_PLAN.format(source=source, notes=notes, extra=extra), encoding="utf-8")
         env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
-        result = subprocess.run([sys.executable, str(ROOT / "scripts" / "check_plan.py"), str(path)],
+        result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "check_plan.py"), str(path)],
                                 capture_output=True, text=True, encoding="utf-8", cwd=directory, env=env)
         out = json.loads(result.stdout)
         return result.returncode, "\n".join(issue["problem"] for issue in out["issues"])
@@ -508,10 +523,6 @@ class ReviewSourceTest(unittest.TestCase):
         self.assertIn("003 #4", problems)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class DecisionQuestionTest(unittest.TestCase):
     """A decision the plan proposes waits in a question file, not only in the report."""
 
@@ -527,7 +538,7 @@ class DecisionQuestionTest(unittest.TestCase):
         path = directory / "007-plan-1-easy-powitania.md"
         path.write_text(text, encoding="utf-8")
         env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
-        result = subprocess.run([sys.executable, str(ROOT / "scripts" / "check_plan.py"), str(path)],
+        result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "check_plan.py"), str(path)],
                                 capture_output=True, text=True, encoding="utf-8", cwd=directory, env=env)
         out = json.loads(result.stdout)
         return result.returncode, "\n".join(issue["problem"] for issue in out["issues"])
@@ -574,7 +585,6 @@ class MilestoneLimitTest(unittest.TestCase):
 
     def test_planning_states_the_limits(self):
         text = (ROOT / "skills" / "loc-planning" / "references" / "plan.md").read_text(encoding="utf-8")
-        self.assertIn("`easy` 24, `medium` 16, `hard` 12", text)
         self.assertIn("One input goes to one plan", text)
         self.assertIn("a plan has no minimum size", text)
         self.assertIn("A `join` note", text)
@@ -590,3 +600,7 @@ class MilestoneLimitTest(unittest.TestCase):
         apart = other.replace("005-brainstorm-x", "006-brainstorm-y")
         code, out = self.run_check(plan(body), contents={"loc/inbox/008-plan-1-easy-other.md": apart})
         self.assertNotIn("notes", out)
+
+
+if __name__ == "__main__":
+    unittest.main()

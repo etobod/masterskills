@@ -35,7 +35,7 @@ class FrameTest(unittest.TestCase):
         if claude is not None:
             (project / "CLAUDE.md").write_text(claude, encoding="utf-8")
         env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
-        result = subprocess.run([sys.executable, str(ROOT / "scripts" / "frame.py"), "--project", str(project)],
+        result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "frame.py"), "--project", str(project)],
                                 capture_output=True, text=True, encoding="utf-8", env=env)
         return result.returncode, json.loads(result.stdout)
 

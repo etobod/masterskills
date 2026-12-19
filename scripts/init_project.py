@@ -19,8 +19,9 @@ repository in `SOURCE`) updates the plugin from that repository and starts
 OpenCode. A launcher it creates names this machine's paths or session, so
 it also goes into `.gitignore`.
 
-A differing `open-code.bat` is rewritten when this machine's OpenCode build is
-known, so it always updates the plugin from origin/main.
+An existing `open-code.bat` is upgraded, never renewed, when this machine's OpenCode
+build is known: only its masterskills block (`@rem masterskills: begin` … `end`) is
+replaced, so it updates the plugin from origin/main, and the project's own lines stay.
 
 `format` is `format_check.check`: the format 7 items (`references/format.md` of
 `loc-init`) and which of them still fail.
@@ -74,12 +75,19 @@ OLD_CLAUDE_BAT = re.compile(r'\A@rem Resumes the Claude Code session in which lo
                             r'@where claude >nul 2>nul \|\| set "CLAUDE=%USERPROFILE%\\\.local\\bin\\claude\.exe"\r?\n'
                             r'@"%CLAUDE%" --resume ([\w-]+) %\*\r?\n@exit /b %ERRORLEVEL%\r?\n\Z')
 OPENCODE_BAT = """@rem Updates masterskills for OpenCode, then starts OpenCode in this project.
+@rem masterskills: begin
 @cd /d "%~dp0"
 @call "{installer}"
 @cd /d "%~dp0"
+@rem masterskills: end
 @call opencode %*
 @exit /b %ERRORLEVEL%
 """
+# The plugin's block of `open-code.bat`: loc-init replaces only it, so a project's own lines
+# (e.g. a bridge that starts the project's local server) survive an upgrade.
+BEGIN, END = "@rem masterskills: begin", "@rem masterskills: end"
+INSTALLER_CALL = re.compile(r'^@call ".*opencode-install\.bat"\s*$', re.IGNORECASE)
+CD_HERE = '@cd /d "%~dp0"'
 
 NO_GIT = (
     "This directory is not the root of a git repository. masterskills needs git: plans take a "
@@ -147,6 +155,33 @@ def ensure_launcher(project: Path, report: dict, session: str) -> None:
         write_launcher(project, report, name, text)
 
 
+def upgrade_opencode(current: str, template: str) -> str:
+    """`current` with the masterskills block of `template` in place of its own; every other line kept.
+
+    A file without the markers (made before them) has its installer call, with the `cd` lines
+    around it, replaced by the block; with no installer call the block goes after the leading
+    `@rem`/`@echo` lines."""
+    lines = template.splitlines()
+    block = lines[lines.index(BEGIN):lines.index(END) + 1]
+    have = current.splitlines()
+    if BEGIN in have and END in have and have.index(BEGIN) < have.index(END):
+        start, end = have.index(BEGIN), have.index(END) + 1
+    else:
+        calls = [i for i, line in enumerate(have) if INSTALLER_CALL.match(line.strip())]
+        if calls:
+            start, end = calls[0], calls[0] + 1
+            while start > 0 and have[start - 1].strip() == CD_HERE:
+                start -= 1
+            while end < len(have) and have[end].strip() == CD_HERE:
+                end += 1
+        else:
+            start = 0
+            while start < len(have) and have[start].lower().startswith(("@rem", "@echo")):
+                start += 1
+            end = start
+    return "\n".join(have[:start] + block + have[end:]) + "\n"
+
+
 def write_launcher(project: Path, report: dict, name: str, text) -> None:
     path = project / name
     current = path.read_bytes().decode("utf-8", errors="replace").replace("\r\n", "\n") if path.is_file() else None
@@ -154,10 +189,11 @@ def write_launcher(project: Path, report: dict, name: str, text) -> None:
     if old:
         write(path, CLAUDE_BAT.format(session=old.group(1)).replace("\n", "\r\n"))
         report["updated"].append({"path": name, "added": ["runs claude.exe, not claude.bat itself"]})
-    elif name == "open-code.bat" and current is not None and text and current != text:
+    elif name == "open-code.bat" and current is not None and text and upgrade_opencode(current, text) != current:
         # It must update from this machine's installer, which always builds origin/main.
-        write(path, text.replace("\n", "\r\n"))
-        report["updated"].append({"path": name, "added": ["updates the plugin from origin/main of its repository"]})
+        write(path, upgrade_opencode(current, text).replace("\n", "\r\n"))
+        report["updated"].append({"path": name, "added": ["the masterskills block updates the plugin from "
+                                                          "origin/main; the project's own lines are kept"]})
     elif path.exists():
         report["existing"].append(name)
     elif text is None:

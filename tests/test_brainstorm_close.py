@@ -51,7 +51,7 @@ class BrainstormCloseTest(unittest.TestCase):
 
     def run_close(self, project: Path, plan: str, covers: str) -> tuple:
         env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
-        result = subprocess.run([sys.executable, str(ROOT / "scripts" / "brainstorm_close.py"), "--project",
+        result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "brainstorm_close.py"), "--project",
                                  str(project), "--brainstorm", "004", "--plan", plan, "--covers", covers],
                                 capture_output=True, text=True, encoding="utf-8", env=env)
         return result.returncode, json.loads(result.stdout)

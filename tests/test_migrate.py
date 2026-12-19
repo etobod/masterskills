@@ -314,7 +314,7 @@ FILES = {
 
 
 def run(script: str, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, str(ROOT / "scripts" / script), *args],
+    return subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / script), *args],
                           capture_output=True, text=True, encoding="utf-8")
 
 
@@ -586,13 +586,13 @@ class PriorityMigrationTest(unittest.TestCase):
     def test_ready_plan_waits_for_its_rework(self):
         # An old loc/ is part of the frame; once migrated, a plan of the old flow is reworked first.
         path = self.project / "loc/inbox/070-plan-easy-ready.md"
-        command = [sys.executable, str(ROOT / "scripts" / "check_plan.py"), "--ready", str(path)]
+        command = [sys.executable, "-B", str(ROOT / "scripts" / "check_plan.py"), "--ready", str(path)]
         before = subprocess.run(command, capture_output=True, text=True, encoding="utf-8",
                                 env={**os.environ, "CLAUDE_PROJECT_DIR": str(self.project)})
         self.assertEqual(before.returncode, 1)
         self.assertIn("loc/ format 3", before.stdout)
         self.migrate()
-        result = subprocess.run([sys.executable, str(ROOT / "scripts" / "check_plan.py"), "--ready", str(path)],
+        result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "check_plan.py"), "--ready", str(path)],
                                 capture_output=True, text=True, encoding="utf-8",
                                 env={**os.environ, "CLAUDE_PROJECT_DIR": str(self.project)})
         self.assertEqual(result.returncode, 1, result.stdout)
@@ -711,10 +711,6 @@ class ChecksSheetMigrationTest(unittest.TestCase):
         self.assertEqual({p: p.read_bytes() for p in self.project.rglob("*") if p.is_file()}, before)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class LighterRunsMigrationTest(unittest.TestCase):
     """Step 5 -> 6: open plans wait for their rework, a run in progress stops."""
 
@@ -737,7 +733,7 @@ class LighterRunsMigrationTest(unittest.TestCase):
             (self.project / rel).write_bytes(body.encode("utf-8"))
 
     def migrate(self) -> dict:
-        result = subprocess.run([sys.executable, str(ROOT / "scripts" / "migrate.py"), "--project", str(self.project)],
+        result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "migrate.py"), "--project", str(self.project)],
                                 capture_output=True, text=True, encoding="utf-8")
         return json.loads(result.stdout)
 
@@ -757,3 +753,6 @@ class LighterRunsMigrationTest(unittest.TestCase):
         again = self.migrate()
         self.assertEqual((again["from"], again["rework"], again["stopped"]), (6, [], []))
 
+
+if __name__ == "__main__":
+    unittest.main()

@@ -6,26 +6,21 @@ import os
 import subprocess
 import shutil
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+from migrate import FORMAT  # noqa: E402  the current loc/ format
 # Scratch projects stay inside the repository (nothing is written outside it), in an ignored directory.
-SCRATCH = ROOT / "tmp" / "scratch" / "tests"
-
-
-def scratch_dir(test: unittest.TestCase) -> Path:
-    SCRATCH.mkdir(parents=True, exist_ok=True)
-    path = Path(tempfile.mkdtemp(dir=SCRATCH))
-    test.addCleanup(shutil.rmtree, path, True)
-    return path
+sys.path.insert(0, str(ROOT / "tests"))
+from test_scripts import SCRATCH, scratch_dir  # noqa: E402
 PY_SH = f'sh "{ROOT.as_posix()}/scripts/py.sh"'
 
 
 def run_hook(name: str, data: dict, env: dict = None) -> dict:
     result = subprocess.run(
-        [sys.executable, str(ROOT / "hooks" / name)],
+        [sys.executable, "-B", str(ROOT / "hooks" / name)],
         input=json.dumps(data), capture_output=True, text=True, encoding="utf-8",
         env={**os.environ, **(env or {})}, check=True,
     )
@@ -306,6 +301,13 @@ class SessionStartTest(unittest.TestCase):
         self.assertIn("loc/inbox/001-question-a.md", text)
         self.assertIn("mv loc/inbox/<file> loc/inbox/done/", text)
 
+    def test_runs_on_a_resumed_session(self):
+        hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+        matchers = [g["matcher"] for g in hooks["SessionStart"]
+                    if any("session_start.py" in h["command"] for h in g["hooks"])]
+        self.assertEqual(len(matchers), 1)
+        self.assertEqual(set(matchers[0].split("|")), {"startup", "resume", "clear", "compact"})
+
     def test_inbox_command_follows_the_python_of_opencode(self):
         project = scratch_dir(self)
         (project / "loc" / "inbox" / "done").mkdir(parents=True)
@@ -330,7 +332,7 @@ class SessionStartTest(unittest.TestCase):
                                                 "## Scenarios\n1. A visitor is greeted.\n", encoding="utf-8")
         (project / "CLAUDE.md").write_text("## Commands\n- Tests: `npm test`\n- Fast tests: none yet\n\n## Invariants\n- none\n\n"
                                            "## Limits\n- none\n\n## User language\nEnglish\n", encoding="utf-8")
-        (project / "loc" / "VERSION").write_text("7\n", encoding="utf-8")
+        (project / "loc" / "VERSION").write_text(f"{FORMAT}\n", encoding="utf-8")
         self.assertNotIn("frame missing", self.context(project))
         bare = scratch_dir(self)
         self.assertNotIn("frame missing", self.context(bare))
@@ -349,7 +351,7 @@ class SessionStartTest(unittest.TestCase):
         project = scratch_dir(self)
         (project / "loc" / "inbox").mkdir(parents=True)
         self.assertIn("/masterskills:loc-init to migrate loc/ to format 7", self.context(project))
-        (project / "loc" / "VERSION").write_text("7\n", encoding="utf-8")
+        (project / "loc" / "VERSION").write_text(f"{FORMAT}\n", encoding="utf-8")
         self.assertNotIn("migrate", self.context(project))
 
     def test_session_start_asks_for_the_overview_on_a_new_plugin_version(self):
@@ -406,7 +408,7 @@ class SessionStartTest(unittest.TestCase):
         (project / "loc" / "inbox").mkdir(parents=True)
         out = run_hook("session_start.py", {"cwd": str(project)}, {"CLAUDE_PROJECT_DIR": str(project)})
         self.assertIn("/masterskills:loc-init", out.get("systemMessage", ""))
-        (project / "loc" / "VERSION").write_text("7\n", encoding="utf-8")
+        (project / "loc" / "VERSION").write_text(f"{FORMAT}\n", encoding="utf-8")
         out = run_hook("session_start.py", {"cwd": str(project)}, {"CLAUDE_PROJECT_DIR": str(project)})
         self.assertNotIn("systemMessage", out)
 
@@ -421,7 +423,7 @@ class SessionStartTest(unittest.TestCase):
         app = project / "app.py"
         app.write_text("good\n", encoding="utf-8")
         original = hashlib.sha256(app.read_bytes()).hexdigest()
-        subprocess.run([sys.executable, str(ROOT / "scripts" / "mutate.py"), "backup", "app.py"], cwd=project,
+        subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "mutate.py"), "backup", "app.py"], cwd=project,
                        capture_output=True, check=True)
         app.write_text("mutated\n", encoding="utf-8")
         text = self.context(project)
@@ -431,13 +433,13 @@ class SessionStartTest(unittest.TestCase):
         self.assertNotIn("Interrupted mutation", self.context(project))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class UserTestRuleTest(unittest.TestCase):
     def test_core_rules_lead_user_tests_step_by_step(self):
         text = (ROOT / "rules" / "core.md").read_text(encoding="utf-8")
         self.assertIn("**Tests with the user.**", text)
         self.assertIn("`Step 1/N`", text)
         self.assertIn("paste the reply", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -35,7 +35,7 @@ Tekst. Details: loc/inbox/done/001-plan-a.md
 
 class MemoryIndexTest(unittest.TestCase):
     def run_index(self, *args: str) -> dict:
-        result = subprocess.run([sys.executable, str(ROOT / "scripts" / "memory_index.py"),
+        result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "memory_index.py"),
                                  "--file", str(self.path), *args],
                                 capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

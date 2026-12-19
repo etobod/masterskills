@@ -123,11 +123,19 @@ def writable(function, path, _error) -> None:
     function(path)
 
 
+def remove_tree(path: Path) -> None:
+    """`shutil.rmtree` with `writable`: `onexc` from Python 3.12, `onerror` before it."""
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=writable)
+    else:
+        shutil.rmtree(path, onerror=writable)
+
+
 def prepare(scenario: dict, project: Path, plugin: Path) -> None:
     if scenario["setup"] is None:
         raise ScenarioError(f"{scenario['name']}: ## Setup has no ```sh block, so it is not automated")
     if project.exists():
-        shutil.rmtree(project, onexc=writable)
+        remove_tree(project)
     project.mkdir(parents=True)
     out = subprocess.run([bash(), "-e", "-c", scenario["setup"]], cwd=project, env=env_for(plugin),
                          capture_output=True, text=True, encoding="utf-8", errors="replace")

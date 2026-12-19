@@ -153,7 +153,10 @@ class OptionLabelTest(unittest.TestCase):
 
     def test_question_template_letters_only_options(self):
         template = read("templates/loc/inbox/question.md")
-        self.assertIn("not lettered", template)
+        options = template.split("## Options\n", 1)[1].split("\n## ", 1)[0].strip().splitlines()
+        self.assertGreaterEqual(len(options), 2)
+        for letter, line in zip("ABCDEFGH", options):
+            self.assertRegex(line, rf"^- \*\*{letter}\b")
 
 
 class ArchitectFirstTest(unittest.TestCase):

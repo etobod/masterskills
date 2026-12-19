@@ -30,7 +30,7 @@ GREET = "def greet(name):\n    name = name.strip()\n    if not name:\n        na
 
 
 def run(project: Path) -> tuple:
-    result = subprocess.run([sys.executable, str(ROOT / "scripts" / "test_copies.py")],
+    result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "test_copies.py")],
                             cwd=project, capture_output=True, text=True, encoding="utf-8")
     return result.returncode, json.loads(result.stdout)
 

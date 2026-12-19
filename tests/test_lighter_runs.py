@@ -117,7 +117,7 @@ class ReworkFrameTest(unittest.TestCase):
         (project / "loc" / "inbox").mkdir(parents=True)
         (project / "loc" / "inbox" / "012-plan-1-easy-x.md").write_text(f"# Plan\n\n**Status:** {status}\n", encoding="utf-8")
         env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
-        out = subprocess.run([sys.executable, str(ROOT / "scripts" / "frame.py"), "--project", str(project)],
+        out = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "frame.py"), "--project", str(project)],
                              capture_output=True, text=True, encoding="utf-8", env=env)
         return json.loads(out.stdout)
 

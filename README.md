@@ -45,7 +45,7 @@ Restart Claude Code, open your project and run:
 /masterskills:loc-init
 ```
 
-To update later: `/plugin marketplace update masterskills`, then run `/masterskills:loc-init` again in each project. It only adds what is missing, and checks the project against the acceptance criteria of `loc/` format 7 (`scripts/format_check.py`, listed in `skills/loc-init/references/format.md`): the frame filled, a test command, the parts map, no plan or run of the old flow, `open-code.bat` updating from origin/main. An upgrade writes format 7 only when every item is met; what a script cannot add, `loc-init` asks you in one question.
+To update later: `/plugin marketplace update masterskills`, then run `/masterskills:loc-init` again in each project. It only adds what is missing, and checks the project against the acceptance criteria of `loc/` format 7 (`scripts/format_check.py`, listed in `skills/loc-init/references/format.md`): the frame filled, a test command, the parts map, no plan or run of the old flow, `open-code.bat` updating from origin/main (only its `masterskills` block is replaced, so your own lines in it, such as a local server start, stay). An upgrade writes format 7 only when every item is met; what a script cannot add, `loc-init` asks you in one question.
 
 <details>
 <summary><b>Requirements</b></summary>
@@ -106,7 +106,7 @@ Most milestones are **build** milestones: work described so it can be built with
 **Hold-out:** `eval/holdout/`, scored at the start and the end only
 ```
 
-Measuring stays in proportion to the work: a result the project already has is the baseline, tries run on a quick metric, and the full one only confirms a gain that meets the target and runs once at the end. Each try is one change with a hypothesis from a fresh `searcher` agent; `search_log.py` decides keep or revert and keeps the log, so a search resumes after `/clear`. The budget is 50 tries by default and more only with your consent. The metric changes only when the `judge` agrees it was wrong, at most twice. The result reads `64 → 78 (target >= 80), stopped: budget`, with ideas for going further kept as a deferred item.
+Measuring stays in proportion to the work: a result the project already has is the baseline, tries run on a quick metric, and the full one only confirms a gain that meets the target and runs once at the end, also after a budget or give-up stop. Each try is one change with a hypothesis from a fresh `searcher` agent; `search_log.py` decides keep or revert and keeps the log, so a search resumes after `/clear`. The budget is 50 tries by default and more only with your consent. The metric changes only when the `judge` agrees it was wrong, at most twice. The result reads `64 → 78 (target >= 80), stopped: budget`, with ideas for going further kept as a deferred item.
 
 A search also follows a stuck gate: when what a gate could not fix in its rounds is a number short of its target (a threshold, a time, a pass rate), the `architect` can order a search plan of 20 tries instead of asking you.
 
@@ -191,7 +191,7 @@ Both cover the road from an idea through a plan and test-driven development to r
 | **Interruptions** | The `architect` decides what you need not; your questions wait in files with a recommended option while work continues; `loc-director` runs a course overnight |
 | **Review loops** | At most three rounds per gate, then recorded and carried on; the `judge` stops fixes the project does not need |
 | **Tests you can trust** | Every plan has acceptance criteria you accepted; QA tests each with expected values from the criterion, never from the code, and compares the final tests with the plan's starting copy |
-| **Across sessions** | Plans, decisions, questions and lessons in `loc/`; the open inbox is injected at every session start, `/clear` and compaction |
+| **Across sessions** | Plans, decisions, questions and lessons in `loc/`; the open inbox is injected at every session start, resumed session, `/clear` and compaction |
 | **Project knowledge** | Project facts live in your `CLAUDE.md` and `loc/PRD.md`, never in the skills, so the skills stay the same in every project |
 | **Understanding the code** | Diagrams drawn from the code with `file:line`, refreshed after every plan |
 | **Other tools** | The same skills build for OpenCode |

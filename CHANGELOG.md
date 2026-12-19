@@ -2,6 +2,17 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.34.1 — 2026-12-19
+
+Fixes of the reviews of 2.34.0 (issue #65; brainstorm 024, reviews 026–028).
+
+- `loc-init` upgrades an existing `open-code.bat` instead of renewing it: only the block between `@rem masterskills: begin` and `@rem masterskills: end` is replaced, so a project's own lines (a bridge that starts a local server) survive. A launcher made before the markers keeps every line that is not the plugin's and gets the block in place of its installer call. Format item P7-11 checks only that block.
+- The SessionStart hook also runs on a resumed session (`--resume`, `--continue`), so the core rules and the open inbox are there too.
+- `search_log.py --confirm` records the full metric after a quick-metric search stopped on its budget or by giving up; a result meeting the target ends as `stopped: target`. The search reference's Close step says so.
+- `scenarios/run.py` removes a test project on Python before 3.12 too (`onerror`; `onexc` only from 3.12).
+- `scenarios/README.md` lists scenario 10.
+- Tests: a whole older plan still passes `check_plan.py --ready`; every test script runs with `python -B`; `__main__` blocks end their files; duplicated checks removed; the OpenCode build tests share one build.
+
 ## 2.34.0 — 2026-12-13
 
 - A milestone holds no check: no proof, test, `ui_check.py`, design review or performer (issue #61; brainstorm 022, B-17 and B-26 replaced). The orchestrator builds the milestones one after another, and one QA step at the plan's end checks everything once: the tests of `## Acceptance criteria`, the whole suite with its e2e tests, `ui_check.py` and screenshots of the changed pages with the full design review, the code review. Before, every code milestone ran the project's `Fast tests:` command in each gate round, so a plan ran the same suite many times for changes of seconds.

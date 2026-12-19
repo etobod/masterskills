@@ -20,6 +20,23 @@ def front(text: str) -> str:
 
 
 class OpenCodeBuildTest(unittest.TestCase):
+    shared = None  # one build of the plugin that tests only read, made on first use
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls.shared:
+            shutil.rmtree(cls.shared, True)
+            cls.shared = None
+
+    def built(self) -> Path:
+        """The build output for a test that only reads it: built once per class, never changed."""
+        if OpenCodeBuildTest.shared is None:
+            SCRATCH.mkdir(parents=True, exist_ok=True)
+            out = Path(tempfile.mkdtemp(dir=SCRATCH))
+            self.run_build("--out", str(out))
+            OpenCodeBuildTest.shared = out
+        return OpenCodeBuildTest.shared
+
     def scratch(self) -> Path:
         SCRATCH.mkdir(parents=True, exist_ok=True)
         path = Path(tempfile.mkdtemp(dir=SCRATCH))
@@ -36,8 +53,7 @@ class OpenCodeBuildTest(unittest.TestCase):
         return result
 
     def test_every_skill_and_agent_is_built_without_the_plugin_root(self):
-        out = self.scratch()
-        self.run_build("--out", str(out))
+        out = self.built()
         for skill in (ROOT / "skills").iterdir():
             self.assertTrue((out / "skills" / skill.name / "SKILL.md").is_file(), skill.name)
         for agent in (ROOT / "agents").glob("*.md"):
@@ -52,8 +68,7 @@ class OpenCodeBuildTest(unittest.TestCase):
         self.assertIn(f"{out.resolve().as_posix()}/masterskills/scripts/check_plan.py", orchestrate)
 
     def test_skill_front_matter_is_what_opencode_reads(self):
-        out = self.scratch()
-        self.run_build("--out", str(out))
+        out = self.built()
         for path in (out / "skills").glob("*/SKILL.md"):
             head = front(path.read_text(encoding="utf-8"))
             name = re.search(r"^name: (.+)$", head, re.M).group(1)
@@ -71,8 +86,7 @@ class OpenCodeBuildTest(unittest.TestCase):
         self.assertIn("subtask: true", qa)
 
     def test_agents_are_subagents_with_permissions(self):
-        out = self.scratch()
-        self.run_build("--out", str(out))
+        out = self.built()
         judge = front((out / "agents" / "judge.md").read_text(encoding="utf-8"))
         self.assertIn("mode: subagent", judge)
         self.assertIn("edit: deny", judge)
@@ -85,8 +99,7 @@ class OpenCodeBuildTest(unittest.TestCase):
     def test_agents_get_only_their_listed_tools(self):
         # Claude Code limits an agent to its `tools:`; OpenCode would otherwise give it
         # the web and every MCP server.
-        out = self.scratch()
-        self.run_build("--out", str(out))
+        out = self.built()
         for name in ("rubber-duck", "judge", "code-review"):
             head = front((out / "agents" / f"{name}.md").read_text(encoding="utf-8"))
             lines = head.splitlines()
@@ -109,8 +122,7 @@ class OpenCodeBuildTest(unittest.TestCase):
 
     def test_only_the_orchestrator_and_planner_start_agents(self):
         # The orchestrator and the planner run workers with `task`; code-review is one of them, so no third level.
-        out = self.scratch()
-        self.run_build("--out", str(out))
+        out = self.built()
         for name in ("orchestrator.md", "planner.md"):
             lines = front((out / "agents" / name).read_text(encoding="utf-8")).splitlines()
             self.assertIn("mode: subagent", lines)
@@ -129,8 +141,7 @@ class OpenCodeBuildTest(unittest.TestCase):
 
     def test_resume_is_a_fresh_task(self):
         # OpenCode has no SendMessage: the answers go on in a fresh agent from the note or the state file.
-        out = self.scratch()
-        self.run_build("--out", str(out))
+        out = self.built()
         planning = (out / "skills" / "loc-planning" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn('task(subagent_type: "planner"', planning)
         self.assertIn("Otherwise start one fresh planner with the same prompt as §3: it goes on from the note.", planning)
@@ -143,8 +154,7 @@ class OpenCodeBuildTest(unittest.TestCase):
 
     def test_agent_gate_in_opencode(self):
         # The agent gate sees OpenCode's `task` as Claude Code's `Agent`, so it guards both.
-        out = self.scratch()
-        self.run_build("--out", str(out))
+        out = self.built()
         plugin = (out / "plugins" / "masterskills.ts").read_text(encoding="utf-8")
         self.assertIn('return [{ name: "Agent", input: { subagent_type: `masterskills:${args.subagent_type}`, '
                       'prompt: args.prompt } }]', plugin)
@@ -157,8 +167,7 @@ class OpenCodeBuildTest(unittest.TestCase):
 
     def test_date_runs_in_powershell_too(self):
         # OpenCode on Windows runs commands in PowerShell, where `date "+%Y-%m-%d"` fails.
-        out = self.scratch()
-        self.run_build("--out", str(out))
+        out = self.built()
         built = [p.read_text(encoding="utf-8") for p in out.rglob("*.md")]
         self.assertFalse([t for t in built if 'date "+' in t])
         state = (out / "skills" / "loc-orchestrate" / "references" / "state.md").read_text(encoding="utf-8")
@@ -170,8 +179,7 @@ class OpenCodeBuildTest(unittest.TestCase):
 
     def test_code_review_is_an_agent(self):
         # Claude Code's code-review skill is built in; OpenCode gets an agent instead.
-        out = self.scratch()
-        self.run_build("--out", str(out))
+        out = self.built()
         for path in out.rglob("*.md"):
             self.assertNotIn('Skill(skill: "code-review"', path.read_text(encoding="utf-8"), path)
         for rel, args in (("skills/loc-orchestrate/references/qa.md", '"<changed files> medium'),
@@ -184,8 +192,7 @@ class OpenCodeBuildTest(unittest.TestCase):
         self.assertIn("bash: deny", agent)
 
     def test_ask_user_question_becomes_the_question_tool(self):
-        out = self.scratch()
-        self.run_build("--out", str(out))
+        out = self.built()
         for path in out.rglob("*.md"):
             self.assertNotIn("AskUserQuestion", path.read_text(encoding="utf-8"), path)
         rules = (out / "masterskills" / "rules" / "core.md").read_text(encoding="utf-8")
@@ -219,8 +226,7 @@ class OpenCodeBuildTest(unittest.TestCase):
         self.assertEqual(items["opencode/agents/code-review.md"]["kind"], "agent")
 
     def test_the_hooks_plugin_points_at_the_install(self):
-        out = self.scratch()
-        self.run_build("--out", str(out))
+        out = self.built()
         plugin = (out / "plugins" / "masterskills.ts").read_text(encoding="utf-8")
         self.assertNotIn("@@", plugin)
         self.assertIn(f'"{out.resolve().as_posix()}/masterskills"', plugin)
@@ -266,8 +272,7 @@ console.log(JSON.stringify({ counts, sent }))
 
     def test_script_commands_run_without_sh(self):
         # OpenCode on Windows runs commands in PowerShell, which has no `sh`.
-        out = self.scratch()
-        self.run_build("--out", str(out))
+        out = self.built()
         for top in ("skills", "commands", "agents"):
             for path in (out / top).rglob("*.md"):
                 self.assertNotIn("py.sh", path.read_text(encoding="utf-8"), path)
@@ -276,8 +281,7 @@ console.log(JSON.stringify({ counts, sent }))
 
     def test_divergent_choices_translate_unchanged(self):
         # plan 86: the new scripts and the critic's divergent mode need nothing of their own in OpenCode.
-        out = self.scratch()
-        self.run_build("--out", str(out))
+        out = self.built()
         root = out.resolve().as_posix()
         divergent = (out / "skills" / "loc-planning" / "references" / "divergent.md").read_text(encoding="utf-8")
         for script in ("divergent_log.py", "seed.py", "moves.py"):
