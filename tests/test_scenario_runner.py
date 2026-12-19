@@ -30,6 +30,24 @@ class ScenarioRunnerTest(unittest.TestCase):
     def by_id(self, rows) -> dict:
         return {r["id"]: r["status"] for r in rows}
 
+    def test_every_scenario_has_a_row_in_the_readme(self):
+        readme = (ROOT / "scenarios" / "README.md").read_text(encoding="utf-8")
+        for path in sorted((ROOT / "scenarios").glob("[0-9][0-9]-*.md")):
+            with self.subTest(scenario=path.name):
+                self.assertIn(f"| `{path.name}` |", readme)
+
+    def test_remove_tree_clears_read_only_files_on_any_python(self):
+        from unittest import mock
+        for version in ((3, 11, 0), (3, 12, 0)):
+            with self.subTest(version=version):
+                tree = self.work / f"tree-{version[1]}"
+                (tree / "objects").mkdir(parents=True)
+                (tree / "objects" / "pack").write_text("x", encoding="utf-8")
+                (tree / "objects" / "pack").chmod(0o444)
+                with mock.patch.object(run.sys, "version_info", version):
+                    run.remove_tree(tree)
+                self.assertFalse(tree.exists())
+
     def test_scenario_06_is_automated(self):
         self.assertEqual(self.scenario["steps"], ["/masterskills:loc-planning 001", "/masterskills:loc-orchestrate"])
         self.assertIn("init_project.py", self.scenario["setup"])

@@ -35,7 +35,7 @@ class CommitPlanTest(unittest.TestCase):
 
     def start_plan(self) -> Path:
         """Take the plan's first snapshot and write the state file."""
-        out = subprocess.run([sys.executable, str(ROOT / "scripts" / "snapshot.py"), "--project", str(self.project)],
+        out = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "snapshot.py"), "--project", str(self.project)],
                              capture_output=True, text=True, encoding="utf-8")
         state = self.project / "loc" / "state" / "001.json"
         state.parent.mkdir(parents=True, exist_ok=True)
@@ -44,7 +44,7 @@ class CommitPlanTest(unittest.TestCase):
         return state
 
     def commit(self, *args: str) -> tuple:
-        result = subprocess.run([sys.executable, str(ROOT / "scripts" / "commit_plan.py"),
+        result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "commit_plan.py"),
                                  "--project", str(self.project), "--state", "loc/state/001.json", *args],
                                 capture_output=True, text=True, encoding="utf-8")
         return result.returncode, json.loads(result.stdout)

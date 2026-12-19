@@ -18,7 +18,7 @@
 | P7-08 | `loc/TEST-PLAN.md` has sections (a) to (f); every test file in the project is in a row of the parts map or on its `Unmapped:` line | script |
 | P7-09 | the parts map has each part once, with one test file, and no file under two parts | loc-qa |
 | P7-10 | no open plan holds a milestone `**Criteria:**`, and no unfinished run has red, code-review or final-review gates (the flow before format 6) | script: the plan gets `needs rework`, the run is kept as `NNN.format6.json` |
-| P7-11 | `claude.bat`, when there, runs `claude.exe`; `open-code.bat`, when there, is the launcher `loc-init` writes, calling an `opencode-install.bat` that builds `origin/main` | script: rewritten from this machine's OpenCode build; without one, run `opencode-install.bat`, then `loc-init` |
+| P7-11 | `claude.bat`, when there, runs `claude.exe`; `open-code.bat`, when there, has the masterskills block of the launcher `loc-init` writes, calling an `opencode-install.bat` that builds `origin/main` | script: only that block is upgraded from this machine's OpenCode build, the project's own lines stay; without one, run `opencode-install.bat`, then `loc-init` |
 | P7-12 | `.gitignore` ignores `loc/`; `.claude/settings.json` has every value of the template | script |
 | P7-13 | `loc/` has `PRD.md`, `PATTERNS.md`, `MEMORY.md` and `moves.md` | script |
 

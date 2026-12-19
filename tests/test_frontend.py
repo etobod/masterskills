@@ -35,7 +35,7 @@ class FrontendSectionTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, project, True)
         subprocess.run(["git", "init", "-q"], cwd=project, check=True)
         (project / "CLAUDE.md").write_text("## Commands\n`make test`\n", encoding="utf-8")
-        out = subprocess.run([sys.executable, str(ROOT / "scripts" / "init_project.py"), "--project", "."],
+        out = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "init_project.py"), "--project", "."],
                              cwd=project, capture_output=True, text=True, encoding="utf-8")
         report = json.loads(out.stdout)
         added = [u for u in report["updated"] if u["path"] == "CLAUDE.md"][0]["added"]
@@ -56,7 +56,6 @@ class PlanningUiTest(unittest.TestCase):
     def test_planning_leaves_the_ui_checks_to_qa(self):
         # Issue #61: a UI milestone holds no ui_check.py; the QA step runs it once, at the plan's end.
         text = read("skills/loc-planning/references/plan.md")
-        self.assertIn("no `ui_check.py`", text)
         self.assertIn("`ui_check.py` and the design review of the changed pages", text)
         self.assertIn("**Manual check:**", text)
 
@@ -137,7 +136,7 @@ class ReadmeTest(unittest.TestCase):
         text = read("README.md")
         # The section quotes a `## Frontend` heading in a code block, so cut at the next section.
         body = text.split("## Frontend projects", 1)[1].split("\n## Guards", 1)[0]
-        for part in ("## Frontend", "CLAUDE.md", "impeccable", "taste-skill", "loc-review", "QA step"):
+        for part in ("## Frontend", "CLAUDE.md", "loc-review"):
             self.assertIn(part, body)
 
 

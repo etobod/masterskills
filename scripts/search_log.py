@@ -17,7 +17,8 @@ The orchestrator measures; this script decides, so a model never judges its own 
   --confirm --log <path> --full <x>
       records the full metric of the kept change; meeting the target stops the search ("target"),
       otherwise it goes on, or stops ("budget") when that try was the last. Not a try: it uses
-      no iteration. Prints {"stop"}.
+      no iteration. After a `budget` or `give-up` stop it records the Close step's full metric on
+      the best, which stops on "target" when met. Prints {"stop"}.
   --metric-change --log <path> --reason "<why>" --baseline <x> --best <x>
       records a metric change the judge approved, with the baseline and best measured again;
       at most 2 per search, a third prints {"ok": false, "question": true} and exits 1.
@@ -183,15 +184,22 @@ def add(args) -> int:
 def confirm(args) -> int:
     path = Path(args.log)
     log = read(path)
-    if log["stopped"]:
-        return fail(f"the search stopped: {log['stopped']}")
     if "Quick metric" not in log["fields"]:
         return fail("no quick metric: the score of every try is already the full one")
+    closing = log["stopped"] in ("budget", "give-up")
+    if log["stopped"] and not closing:
+        return fail(f"the search stopped: {log['stopped']}")
     full = number(args.full)
     higher, goal = target(log["fields"]["Target"])
     met = reached(full, higher, goal)
     append(path, f"| c | {full:g} | {'full: target met' if met else 'full: below target'} | full metric | - |\n")
     used_up = state(log)["tries"] >= int(log["fields"]["Budget"])
+    if closing:  # the Close step: the full metric on the best of a search the budget or give-up ended
+        stop = "target" if met else log["stopped"]
+        if met:
+            append(path, "\n**Stopped:** target\n")
+        print(json.dumps({"stop": stop}))
+        return 0
     stop = "target" if met else ("budget" if used_up else None)
     if stop:
         append(path, f"\n**Stopped:** {stop}\n")

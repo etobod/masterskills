@@ -167,10 +167,11 @@ def launchers(project: Path, migrating: bool) -> str:
         expected = init_project.opencode_launcher()
         call = CALL.search(opencode)
         installer = Path(call.group(1)) if call else None
-        if expected and opencode != expected:
+        # Only the masterskills block is loc-init's; the project's own lines around it are theirs.
+        if expected and init_project.upgrade_opencode(opencode, expected) != opencode:
             problems.append("open-code.bat does not call this machine's opencode-install.bat")
-        elif not installer or opencode != OPENCODE_BAT.format(installer=installer):
-            problems.append("open-code.bat is not the launcher loc-init writes")
+        elif not installer or init_project.upgrade_opencode(opencode, OPENCODE_BAT.format(installer=installer)) != opencode:
+            problems.append("open-code.bat has no masterskills block of the launcher loc-init writes")
         elif not installer.is_file():
             problems.append(f"open-code.bat calls {installer}, which does not exist")
         elif "origin/main" not in read(installer):

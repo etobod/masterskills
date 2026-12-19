@@ -52,10 +52,11 @@ class WalkthroughTest(unittest.TestCase):
         self.assertIn("judge only the stories", duck)
         self.assertIn("Skip the plan and diff checks", duck)
 
-    def test_the_release_is_2_33_0(self):
+    def test_the_release_is_at_least_2_33_0(self):
         import json
         version = json.loads(read(".claude-plugin/plugin.json"))["version"]
-        self.assertRegex(version, r"^2\.3[3-9]\.\d+$")
+        self.assertRegex(version, r"^\d+\.\d+\.\d+$")
+        self.assertGreaterEqual(tuple(int(n) for n in version.split(".")), (2, 33, 0))
         self.assertIn(f"## {version} —", read("CHANGELOG.md"))
 
 

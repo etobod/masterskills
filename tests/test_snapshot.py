@@ -1,7 +1,4 @@
-import shutil
-import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -9,18 +6,12 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import snapshot  # noqa: E402
-
-
-def scratch_dir(test: unittest.TestCase) -> Path:
-    base = ROOT / "tmp" / "scratch" / "tests"
-    base.mkdir(parents=True, exist_ok=True)
-    path = Path(tempfile.mkdtemp(dir=base))
-    test.addCleanup(shutil.rmtree, path, True)
-    return path
+sys.path.insert(0, str(ROOT / "tests"))
+from test_scripts import scratch_dir  # noqa: E402
 
 
 def git(project: Path, *args: str) -> str:
-    return subprocess.run(["git", *args], cwd=project, capture_output=True, text=True, check=True).stdout
+    return snapshot.git(list(args), project)
 
 
 class SnapshotTest(unittest.TestCase):

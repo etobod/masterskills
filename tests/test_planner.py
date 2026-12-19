@@ -59,7 +59,7 @@ class PlannerStarterTest(unittest.TestCase):
 
     def test_starter_steps(self):
         skill = self.skill()
-        for part in ("scripts/frame.py", "references/prd.md", "PRD check: done",
+        for part in ("references/prd.md", "PRD check: done",
                      'Agent(subagent_type: "masterskills:planner"'):
             self.assertIn(part, skill)
         frame = skill.index("scripts/frame.py")

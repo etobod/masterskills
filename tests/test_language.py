@@ -1,7 +1,8 @@
 """The plugin speaks English: no Polish letters in what it ships.
 
-The only Polish left on purpose is the list of undecided phrases in
-`scripts/check_plan.py`, which also catches a plan written in Polish.
+The only Polish left on purpose: the list of undecided phrases in `scripts/check_plan.py`,
+which also catches a plan written in Polish, and the old-format names `scripts/migrate.py`
+translates, always inside a string or code quote.
 """
 
 import re
@@ -13,7 +14,7 @@ POLISH = re.compile(r"[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]")
 SHIPPED = ["templates", "scripts", "hooks", "skills", "agents", "rules", "scenarios"]
 SUFFIXES = {".md", ".py", ".json", ".ts", ".sh"}
 # file -> the only lines that may hold Polish
-ALLOWED = {"scripts/migrate.py": re.compile(""),
+ALLOWED = {"scripts/migrate.py": re.compile(r".*[\"`]"),  # a quoted old-format name it translates
            "scripts/check_plan.py": re.compile(r"^\s+\"(do |sprawdzić|zobaczymy|jeśli|ewentualnie|być|prawdopodobnie)")}
 
 

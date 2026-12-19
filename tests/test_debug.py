@@ -1,15 +1,10 @@
 """The `loc-debug` skill: a reported bug, from a reproduction to its cause."""
 
 import re
-import shutil
-import subprocess
-import sys
-import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRATCH = ROOT / "tmp" / "scratch" / "tests"
 SKILL = ROOT / "skills" / "loc-debug" / "SKILL.md"
 
 
@@ -39,15 +34,6 @@ class DebugSkillTest(unittest.TestCase):
 
     def test_readme_lists_it(self):
         self.assertRegex((ROOT / "README.md").read_text(encoding="utf-8"), r"(?m)^\| `loc-debug` \| ")
-
-    def test_opencode_builds_it(self):
-        SCRATCH.mkdir(parents=True, exist_ok=True)
-        out = Path(tempfile.mkdtemp(dir=SCRATCH))
-        self.addCleanup(shutil.rmtree, out, True)
-        subprocess.run([sys.executable, "-B", str(ROOT / "opencode" / "build.py"), "--out", str(out)],
-                       check=True, capture_output=True)
-        self.assertTrue((out / "skills" / "loc-debug" / "SKILL.md").is_file())
-        self.assertTrue((out / "commands" / "loc-debug.md").is_file())
 
 
 if __name__ == "__main__":

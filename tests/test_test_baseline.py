@@ -24,7 +24,7 @@ TEST_PLAN = """# Test plan
 
 
 def run(project: Path, *args: str) -> tuple:
-    result = subprocess.run([sys.executable, str(ROOT / "scripts" / "test_baseline.py"), "--plan", "007", *args],
+    result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "test_baseline.py"), "--plan", "007", *args],
                             cwd=project, capture_output=True, text=True, encoding="utf-8")
     return result.returncode, json.loads(result.stdout)
 

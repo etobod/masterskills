@@ -10,6 +10,9 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+from migrate import FORMAT  # noqa: E402  the current loc/ format
+import init_project  # noqa: E402
 # Scratch projects stay inside the repository (nothing is written outside it), in an ignored directory.
 SCRATCH = ROOT / "tmp" / "scratch" / "tests"
 
@@ -22,7 +25,7 @@ def scratch_dir(test: unittest.TestCase) -> Path:
 
 
 def run(script: str, *args: str, cwd: Path) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, str(ROOT / "scripts" / script), *args], cwd=cwd,
+    return subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / script), *args], cwd=cwd,
                           capture_output=True, text=True, encoding="utf-8")
 
 
@@ -54,7 +57,7 @@ class InitProjectTest(unittest.TestCase):
 
     def test_new_loc_gets_the_current_format_and_an_old_one_does_not(self):
         run("init_project.py", "--project", ".", cwd=self.project)
-        self.assertEqual((self.project / "loc" / "VERSION").read_text(encoding="utf-8").strip(), "7")
+        self.assertEqual((self.project / "loc" / "VERSION").read_text(encoding="utf-8").strip(), str(FORMAT))
         old = scratch_dir(self)
         subprocess.run(["git", "init", "-q"], cwd=old, check=True)
         (old / "loc" / "inbox").mkdir(parents=True)
@@ -306,7 +309,7 @@ class LauncherTest(unittest.TestCase):
         self.assertIn("claude.bat", report["created"])
         self.assertIn("open-code.bat", report["created"])
         self.assertIn(f'call "{ROOT / "opencode-install.bat"}"', (self.project / "open-code.bat").read_text(encoding="utf-8"))
-        # Any other open-code.bat is rewritten: it must update from origin/main (format 7, P7-11).
+        # Any other open-code.bat gets the block: it must update from origin/main (format 7, P7-11).
         (self.project / "open-code.bat").write_bytes(b"@git pull\r\n@opencode\r\n")
         report = self.init("--session", self.SESSION)
         self.assertIn("open-code.bat", [item["path"] for item in report["updated"]])
@@ -314,6 +317,30 @@ class LauncherTest(unittest.TestCase):
         source.write_text(str(self.config) + "\n", encoding="utf-8")  # no installer there
         (self.project / "open-code.bat").unlink()
         self.assertNotIn("open-code.bat", self.init("--session", self.SESSION)["created"])
+
+    def test_open_code_bat_is_upgraded_not_renewed(self):  # brainstorm 024 AC-01
+        source = self.config / "opencode" / "masterskills" / "SOURCE"
+        source.parent.mkdir(parents=True)
+        source.write_text(str(ROOT) + "\n", encoding="utf-8")
+        fresh = init_project.opencode_launcher()
+        launcher = self.project / "open-code.bat"
+        old = ('@rem Updates masterskills for OpenCode, then starts OpenCode in this project.\n'
+               '@cd /d "%~dp0"\n@call "C:/old/place/opencode-install.bat"\n@cd /d "%~dp0"\n'
+               'start "" node bridge.js\n@call opencode %*\n@exit /b %ERRORLEVEL%\n')
+        for before in (old, fresh.replace("@call opencode %*", 'start "" node bridge.js\n@call opencode %*')
+                       .replace(str(ROOT / "opencode-install.bat"), "C:/old/place/opencode-install.bat")):
+            with self.subTest(markers=init_project.BEGIN in before):
+                launcher.write_bytes(before.replace("\n", "\r\n").encode())
+                report = self.init("--session", self.SESSION)
+                self.assertIn("open-code.bat", [item["path"] for item in report["updated"]])
+                after = launcher.read_bytes().decode("utf-8").replace("\r\n", "\n")
+                self.assertEqual(after, fresh.replace("@call opencode %*", 'start "" node bridge.js\n@call opencode %*'))
+        # A launcher with no line of its own becomes exactly the template.
+        launcher.write_bytes(old.replace('start "" node bridge.js\n', "").replace("\n", "\r\n").encode())
+        self.init("--session", self.SESSION)
+        self.assertEqual(launcher.read_bytes().decode("utf-8").replace("\r\n", "\n"), fresh)
+        # Already current: left alone.
+        self.assertIn("open-code.bat", self.init("--session", self.SESSION)["existing"])
 
     def test_open_code_bat_updates_the_plugin(self):
         build = scratch_dir(self)
@@ -330,10 +357,6 @@ class LauncherTest(unittest.TestCase):
         self.assertEqual(ignored().count("open-code.bat"), 1)
         self.assertIn("open-code.bat", self.init("--session", "x", scripts=build / "masterskills" / "scripts")["existing"])
         self.assertEqual(ignored().count("open-code.bat"), 1)
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class PlanQueueTest(unittest.TestCase):
@@ -412,3 +435,7 @@ class PlanQueueTest(unittest.TestCase):
         orchestrate = (ROOT / "skills" / "loc-orchestrate" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("plan_queue.py --set", planning)
         self.assertIn("plan_queue.py", orchestrate)
+
+
+if __name__ == "__main__":
+    unittest.main()

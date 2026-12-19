@@ -191,7 +191,13 @@ class FormatCheckTest(Project, unittest.TestCase):
         shutil.copy(ROOT / "opencode-install.bat", installer)
         self.assertTrue(self.items()["P7-11"]["ok"])
         launcher.write_bytes(b"@git pull\r\n@opencode\r\n")
-        self.assertIn("not the launcher", self.items()["P7-11"]["problem"])
+        self.assertIn("no masterskills block", self.items()["P7-11"]["problem"])
+        # A project's own line beside the block is theirs (brainstorm 024 B-01).
+        own = init_project.OPENCODE_BAT.format(installer=installer).replace(
+            "@call opencode %*", 'start "" node bridge.js\n@call opencode %*')
+        launcher.write_bytes(own.replace("\n", "\r\n").encode())
+        self.assertTrue(self.items()["P7-11"]["ok"], self.items()["P7-11"])
+        launcher.write_bytes(b"@git pull\r\n@opencode\r\n")
         # With this machine's OpenCode build known, loc-init rewrites it.
         source = self.config / "opencode" / "masterskills" / "SOURCE"
         source.parent.mkdir(parents=True)
