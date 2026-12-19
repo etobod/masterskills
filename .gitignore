@@ -6,3 +6,6 @@ CLAUDE.md
 claude.bat
 __pycache__/
 *.pyc
+
+# masterskills: launcher for this machine, never in git
+open-code.bat
