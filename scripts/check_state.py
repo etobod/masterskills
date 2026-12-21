@@ -8,14 +8,15 @@
       "plan": "loc/inbox/018-plan-csv-export.md",   # or loc/inbox/done/..., NNN = file name
       "mode": "agent" | "inline" | "subagent",    # agent: the orchestrator agent; inline/subagent: older runs
       "milestone": 1,                            # current one, 1-based
-      "phase": "start" | "implement" | "proof" | "search" | "qa" | "journal" | "done",
+      "phase": "start" | "implement" | "proof" | "search" | "review" | "qa" | "journal" | "done",
       "milestones": [
         {"id": "M1", "status": "pending" | "in_progress" | "done" | "stuck",
          "start": "<snapshot hash>" | null, "end": "<snapshot hash>" | null}
       ],
-      "gates": {                                 # "M1/search", "qa"; "M1/proof", "M1/design" from older runs
-        "M1/proof": {"rounds": 3, "passed": false, "stuck": "plan"},
-        "qa": {"rounds": 1, "passed": true, "stuck": null}
+      "gates": {                                 # "M1/search", "review", "qa"; "M1/proof", "M1/design" from older runs
+        "M1/search": {"rounds": 3, "passed": false, "stuck": "plan", "log": "loc/state/018/search-M1.md"},
+        "review": {"rounds": 6, "passed": false, "left": "loc/inbox/019-U-user-plan-018-csv.md"},
+        "qa": {"rounds": 1, "passed": true}
       },
       "deviations": [{"milestone": "M1", "rule": 1-4, "note": "...",
                       "question": "loc/inbox/NNN-U-question-....md"}],   # rule 4: question or ruling
@@ -24,9 +25,15 @@
       "questions": [{"file": "loc/inbox/NNN-U-question-....md", "ask": "one line"}]  # optional
     }
 
-The flow of `loc/` format 6: no tests before the code and no per-milestone
-code review; the plan's end is one QA step, the `qa` gate
-(skills/loc-orchestrate/references/qa.md). Gates of older runs
+The current flow: no checks inside a milestone; the plan's end is the
+review (gate `review`), then `loc-qa` (gate `qa`), as
+skills/loc-orchestrate/references/qa.md says. Both follow the golden rule:
+at most 6 rounds (3 alone, 3 with the architect); what is left goes to the
+file `leftover.py` wrote (a `U` file, or a stuck file in a course), named in
+the gate's `left`. They have no `stuck` or `triage`. A failed round 6 of the
+review needs `left`. `journal` and `done` need a review that passed or was
+left and loc-qa's verdict; `done` needs the plan's `**Status:**` `done <date>`.
+A run without a `review` gate is an older run of format 6, checked as below. Gates of older runs
 (`M<n>/red`, `M<n>/code-review`, `final-review`) are unknown: format 6 stops
 such a run and its plan is reworked.
 
@@ -50,7 +57,7 @@ The plan's `## Review notes` section, when present, holds review findings
 that are not fixed, one per line: `- suggestion (<gate>): <finding>`,
 `- unrealistic (<gate>): <finding> Who produces it: <answer, 3+ words>`,
 `- enough (<gate>): <finding> Reason: <the judge's reason, 3+ words>` or
-`- let go (architect): <finding>`, where <gate> is `qa`, `M<n> design` or
+`- let go (architect): <finding>`, where <gate> is `review`, `qa`, `M<n> design` or
 `planning` (judged by `loc-planning`); plans of older runs also have
 `non-blocking`, `M<n> code-review` and `final-review` lines.
 
@@ -69,19 +76,21 @@ KEYS = {"plan", "mode", "milestone", "phase", "milestones", "gates", "deviations
         "next_action", "updated"}
 OPTIONAL = {"commit", "questions"}
 MODES = {"agent", "inline", "subagent"}
-PHASES = {"start", "implement", "proof", "search", "qa", "journal", "done"}
+PHASES = {"start", "implement", "proof", "search", "review", "qa", "journal", "done"}
 STATUSES = {"pending", "in_progress", "done", "stuck"}
 MAX_ROUNDS = 3
+GOLDEN = 6  # the golden rule: 3 rounds alone, 3 with the architect, then leftover.py
 TRIAGE = {"retry", "plan", "search", "let go", "ask"}
 FINAL = ("plan", "search", "let go", "ask")  # a verdict that ends the triage
 VERDICTS = {"confirmed", "needs_validation", "rejected"}
 INLINE_MAX = 2
 PLAN = re.compile(r"^loc/inbox/(done/)?(\d{3,})-plan-[^/]+\.md$")
-GATE = re.compile(r"^(M\d+)/(proof|search|design)$|^(qa)$")
+GATE = re.compile(r"^(M\d+)/(proof|search|design)$|^(review|qa)$")
 SEARCH_LOG = re.compile(r"^loc/state/\d{3,}/search-M\d+\.md$")
+LEFT = re.compile(r"^loc/inbox/(done/)?(\d{3,})-(U-user|U-stuck|stuck)-[^/]+\.md$")
 STUCK = re.compile(r"^loc/inbox/(done/)?(\d{3,})-(U-)?stuck-[^/]+\.md$")
 NOTES = "Review notes"
-NOTE = re.compile(r"^- (non-blocking|suggestion|unrealistic|enough|let go) \((M\d+ (?:code-review|design)|qa|final-review|planning|architect)\): (.+)$")
+NOTE = re.compile(r"^- (non-blocking|suggestion|unrealistic|enough|let go) \((M\d+ (?:code-review|design)|review|qa|final-review|planning|architect)\): (.+)$")
 PRODUCER = re.compile(r"Who produces it:\s*(.+)$")
 REASON = re.compile(r"Reason:\s*(.+)$")
 QUESTION = re.compile(r"^loc/inbox/(done/)?\d{3,}-(U-)?question-[^/]+\.md$")
@@ -143,7 +152,7 @@ def check_gates(data: dict, ids: list, project: Path, problems: list) -> None:
     for name, gate in gates.items():
         match = GATE.match(name)
         if not match:
-            problems.append(f"gates: unknown gate {name!r} (M<n>/proof, M<n>/search, M<n>/design, qa; "
+            problems.append(f"gates: unknown gate {name!r} (M<n>/search, review, qa; M<n>/proof, M<n>/design of older runs; "
                             "red, code-review and final-review gates belong to runs before loc/ format 6)")
             continue
         if match.group(1) and match.group(1) not in ids:
@@ -157,6 +166,9 @@ def check_gates(data: dict, ids: list, project: Path, problems: list) -> None:
             continue
         if not isinstance(passed, bool):
             problems.append(f"gates.{name}.passed: expected true or false")
+        if name == "review" or (name == "qa" and golden(data)):
+            check_golden(name, gate, project, problems)
+            continue
         triage = gate.get("triage", [])
         if "triage" in gate and name != "qa":
             problems.append(f"gates.{name}.triage: only the qa gate has one")
@@ -192,10 +204,39 @@ def check_gates(data: dict, ids: list, project: Path, problems: list) -> None:
                 problems.append(f"gates.{name}.log: {log} does not exist")
 
 
+def golden(data: dict) -> bool:
+    """A run of the current flow: the review gate comes before loc-qa (older runs had only qa)."""
+    return isinstance(data.get("gates"), dict) and "review" in data["gates"]
+
+
+def check_golden(name: str, gate: dict, project: Path, problems: list) -> None:
+    """The review and loc-qa gates: at most 6 rounds, then what is left goes to leftover.py's file."""
+    rounds, passed, left = gate["rounds"], gate.get("passed"), gate.get("left")
+    for key in ("stuck", "triage"):
+        if key in gate:
+            problems.append(f"gates.{name}.{key}: the golden rule has no {key}; "
+                            "what is left goes to the file leftover.py names, in 'left'")
+    if "verdicts" in gate:
+        check_verdicts(name, gate["verdicts"], problems)
+    if rounds > GOLDEN:
+        problems.append(f"gates.{name}: {rounds} rounds, the limit is {GOLDEN}")
+    if left is None:
+        if name == "review" and passed is False and rounds >= GOLDEN:
+            problems.append(f"gates.{name}: {GOLDEN} failed rounds without 'left', "
+                            "the file leftover.py wrote (references/qa.md)")
+        return
+    match = LEFT.match(str(left))
+    if not match:
+        problems.append(f"gates.{name}.left: expected loc/inbox/NNN-U-user-....md or NNN-stuck-....md")
+    elif not any(any((project / "loc" / folder).glob(f"{match.group(2)}-*.md"))
+                 for folder in ("inbox", "inbox/done")):
+        problems.append(f"gates.{name}.left: {left} does not exist")
+
+
 def check_verdicts(name: str, verdicts, problems: list) -> None:
     """The last round's finding verdicts, kept by the qa gate."""
-    if name != "qa":
-        problems.append(f"gates.{name}.verdicts: only the qa gate has them")
+    if name not in ("review", "qa"):
+        problems.append(f"gates.{name}.verdicts: only the review and qa gates have them")
     elif not (isinstance(verdicts, dict) and set(verdicts) == VERDICTS
               and all(is_int(v) and v >= 0 for v in verdicts.values())):
         problems.append(f"gates.{name}.verdicts: expected counts >= 0 of {sorted(VERDICTS)}")
@@ -246,7 +287,8 @@ def plan_text(project: Path, plan) -> str:
 
 
 def finished_gate(gate) -> bool:
-    return isinstance(gate, dict) and (gate.get("passed") is True or bool(gate.get("stuck")))
+    return isinstance(gate, dict) and (gate.get("passed") is True or bool(gate.get("stuck"))
+                                       or bool(gate.get("left")))
 
 
 def check_end(data: dict, project: Path, problems: list) -> None:
@@ -256,6 +298,16 @@ def check_end(data: dict, project: Path, problems: list) -> None:
     gates = data.get("gates") if isinstance(data.get("gates"), dict) else {}
     plan = data.get("plan")
     qa = gates.get("qa")
+    if golden(data):
+        if not finished_gate(gates.get("review")):
+            problems.append("gates.review: journal and done need a review that passed or was left")
+        if not finished_gate(qa) and not (isinstance(qa, dict) and qa.get("passed") is False):
+            problems.append("gates.qa: journal and done need loc-qa's verdict")
+        status = STATUS.search(plan_text(project, plan))
+        if data.get("phase") == "done" and not (status and status.group(1).startswith("done")):
+            problems.append("plan: phase done but the plan's **Status:** is not 'done <date>' "
+                            "(a plan always closes to done; unmet criteria go under ## Resolution)")
+        return
     if not finished_gate(qa):
         problems.append("gates.qa: journal and done need a QA step that passed or went stuck")
     elif qa.get("passed") is not True and (qa.get("triage") or ["retry"])[-1] not in FINAL:

@@ -84,9 +84,10 @@ class RunTest(unittest.TestCase):
 
     def test_the_qa_step_fixes_small_findings_and_counts_added_criteria(self):  # AC-09, AC-22, AC-27, AC-29
         qa = read("skills/loc-orchestrate/references/qa.md")
-        for part in ("An `enough` Non-blocking finding of a few lines in a file this run changed is fixed in the same round too, with no review note and no `deferred` file.",
-                     "That round counts toward the 3.", "the `design-critic` agent in `full` mode", "A `retry` gives rounds 4–6, once."):
+        for part in ("An `enough` Non-blocking finding of a few lines, in a file this run changed, is fixed in the same round too, with no review note.",
+                     "the `design-critic` agent in `full` mode", "After a failed round 6", "There is no round 7."):
             self.assertIn(part, qa)
+        self.assertNotIn("`retry`", qa)
         self.assertIn("every criterion `added in run` (the user may reject one: it becomes a `deferred` file)",
                       read("skills/loc-orchestrate/references/run.md"))
 
@@ -106,7 +107,8 @@ class JudgeTest(unittest.TestCase):
                      "3. **Unsure → `fix`.**"):
             self.assertIn(part, judge)
         qa = read("skills/loc-orchestrate/references/qa.md")
-        self.assertIn("after the answer, add the text, then the criterion, and run the round again", qa)
+        # 024 B-54: a question never stops the run; it goes to the plan's U file and the work goes on.
+        self.assertIn("Send it through `leftover.py --part questions` with the judge's recommended text. The work goes on.", qa)
 
 
 class ReworkFrameTest(unittest.TestCase):

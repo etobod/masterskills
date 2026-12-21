@@ -69,9 +69,9 @@ class OrchestratorAgentTest(unittest.TestCase):
         for gone in ("final-review", "red gate", "test-author", "M<n>/code-review"):
             self.assertNotIn(gone, run)
         stuck = read("skills/loc-orchestrate/references/stuck.md")
-        self.assertIn("telling the architect that QA has run, so no `retry`", stuck)
-        self.assertIn("the architect gets only the stuck file's `## qa` section", stuck)
-        self.assertIn("then `qa`, `journal`, `done`", read("skills/loc-orchestrate/references/state.md"))
+        self.assertIn("never a second stuck file", stuck)
+        self.assertNotIn("**retry**", stuck)
+        self.assertIn("then `review`, `qa`, `journal`, `done`", read("skills/loc-orchestrate/references/state.md"))
         self.assertFalse((ROOT / "skills" / "loc-orchestrate" / "references" / "tests.md").exists())
         self.assertFalse((ROOT / "agents" / "test-author.md").exists())
 

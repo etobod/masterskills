@@ -247,7 +247,6 @@ class LeanReviewTest(unittest.TestCase):
         ask = ("a test that cannot fail on wrong code: it compares with values copied "
                "from the source instead of taken from it, matches part of a value where the whole is meant, compares "
                "numbers as text, or re-implements a helper the code exports")
-        self.assertIn(ask, self.read("skills/loc-orchestrate/references/qa.md"))
         self.assertIn(ask, self.read("skills/loc-review/SKILL.md"))
         duck = self.read("agents/rubber-duck.md")
         for part in ("- **Tests.**", "it fails on wrong code", "not a copy of it",
@@ -257,8 +256,7 @@ class LeanReviewTest(unittest.TestCase):
         self.assertIn("a test that cannot fail on the wrong result it guards", self.read("skills/loc-orchestrate/references/gates.md"))
         judge = self.read("agents/judge.md")
         self.assertIn("or cannot fail on wrong code (copied values, a partial match", judge)
-        for path in ("skills/loc-orchestrate/references/qa.md", "skills/loc-qa/SKILL.md"):
-            self.assertIn("never copied from the code", self.read(path))
+        self.assertIn("never copied from the code", self.read("skills/loc-qa/SKILL.md"))
         self.assertIn("Report it at every level, as `high`.", self.read("opencode/agents/code-review.md"))
 
     def test_no_review_per_milestone_one_at_the_end(self):
@@ -278,7 +276,7 @@ class LeanReviewTest(unittest.TestCase):
         for part in ("a wrong result", "data lost or distorted", "a crash or a hang", "a failing test",
                      "a broken `## Invariants` entry", "Nothing else is blocking.",
                      "the `judge` gets the Blocking and Non-blocking findings not `rejected`",
-                     "## Rounds 2 and 3",
+                     "## Later rounds", "the rubber-duck's and code-review's alike",
                      "**A challenged decision.**"):
             self.assertIn(part, gates)
         final = gates.split("## The judge", 1)[1]
@@ -325,11 +323,13 @@ class PlanGateLoopTest(unittest.TestCase):
 
     def test_a_failed_plan_from_a_stuck_plan_gate_merges_into_it(self):
         # Each failed replan made a new stuck file and left the plans before it open.
-        gate = read("skills/loc-orchestrate/references/stuck.md").split("## Plan gate", 1)[1].split("\n## ", 1)[0]
-        self.assertIn("makes no stuck file of its own", gate)
-        self.assertIn("`**Status:** closed — replaced by <new plan>`", gate)
-        self.assertIn("`**Status:** closed — merged into <stuck file>`", gate)
-        self.assertIn("the stuck file stays open", gate)
+        # The golden rule (024 B-54, B-57): after round 6 what is left goes to leftover.py, never a new stuck file.
+        stuck = read("skills/loc-orchestrate/references/stuck.md")
+        gate = stuck.split("## The plan gate", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("`leftover.py --plan <the plan> --part errors`", gate)
+        self.assertIn("`open — gate failed`", gate)
+        self.assertIn("never built", gate)
+        self.assertIn("`**Status:** closed — replaced by <new plan>`", stuck)
         self.assertNotIn("**Ruling:**", gate)
         self.assertNotIn("stuck plan gate", read("agents/architect.md"))
         self.assertIn("except a stuck `## plan gate` (`stuck.md`)", read("skills/loc-planning/references/plan.md"))
@@ -450,10 +450,11 @@ class StuckLadderTest(unittest.TestCase):
 
     def test_one_replan_per_stuck_file_then_only_ask(self):
         triage = read("agents/architect.md").split("## Triage", 1)[1].split("## Report", 1)[0]
-        self.assertIn("A plan made from a stuck file that got stuck again: only **ask**", triage)
+        self.assertIn("After round 6 nobody asks you again", triage)
+        for gone in ("**retry**", "**search**", "**let go**"):
+            self.assertNotIn(gone, triage)
         stuck = read("skills/loc-orchestrate/references/stuck.md")
-        self.assertIn("A plan whose `**Source:**` is a stuck file gets only **ask**", stuck)
-        self.assertIn("after Triage (now only **ask**) the new plan", stuck)
+        self.assertIn("A plan made from a stuck file that fails again leaves a `U` file, never a second stuck file", stuck)
         self.assertIn("a `stuck` also gets `**Replanned:** <plan NNN>`", read("skills/loc-planning/references/plan.md"))
 
     def test_architect_escalates_by_a_checkable_list(self):
@@ -465,7 +466,7 @@ class StuckLadderTest(unittest.TestCase):
 
     def test_questions_of_a_plan_come_together(self):
         self.assertIn("a plan keeps one, a `###` per matter, asked together at its end", read("rules/core.md"))
-        self.assertIn("asks them all in one round when the plan ends", read("skills/loc-orchestrate/references/stuck.md"))
+        self.assertIn("`leftover.py --part questions`", read("skills/loc-orchestrate/references/qa.md"))
         self.assertIn("every matter in one `AskUserQuestion` round", read("skills/loc-orchestrate/SKILL.md"))
         self.assertIn("`Plan <NNN>: questions`", read("templates/loc/inbox/question.md"))
 
