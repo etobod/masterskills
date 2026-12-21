@@ -1,0 +1,104 @@
+"""leftover.py: what a plan leaves after the golden rule goes to one U file, or a stuck file in a course."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRATCH = ROOT / "tmp" / "scratch" / "tests"
+PLAN = "loc/inbox/005-plan-2-medium-export.md"
+COURSE = "## Course\n**State:** open\n**Agreed:** 2026-12-21 10:00 — go\n**Limit:** goal\n**Steps:** 0 of 11\n" \
+         "**Next:** the first open item\n- [ ] plan 005 — agreed\n"
+
+
+def project(test: unittest.TestCase, source: str = "conversation", course: bool = False) -> Path:
+    SCRATCH.mkdir(parents=True, exist_ok=True)
+    path = Path(tempfile.mkdtemp(dir=SCRATCH))
+    test.addCleanup(shutil.rmtree, path, True)
+    (path / "loc" / "inbox" / "done").mkdir(parents=True)
+    (path / PLAN).write_text(f"# 005 — Export\n\n**Status:** open\n**Source:** {source}\n", encoding="utf-8")
+    (path / "loc" / "PRD.md").write_text("# PRD\n\n## Goal\nx\n" + (f"\n{COURSE}" if course else ""),
+                                         encoding="utf-8")
+    return path
+
+
+def leftover(cwd: Path, part: str, text: str, plan: str = PLAN) -> dict:
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+    result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "leftover.py"), "--project", str(cwd),
+                             "--plan", plan, "--part", part, "--text", text],
+                            capture_output=True, text=True, encoding="utf-8", env=env)
+    return {"code": result.returncode, **json.loads(result.stdout or "{}")}
+
+
+def section(path: Path, heading: str) -> str:
+    text = path.read_text(encoding="utf-8")
+    body = text.split(heading + "\n", 1)[1]
+    return body.split("\n## ", 1)[0]
+
+
+class LeftoverTest(unittest.TestCase):
+    def test_without_a_course_errors_go_to_one_user_file(self):
+        cwd = project(self)
+        first = leftover(cwd, "errors", "`app.py:4` — the export drops the last row")
+        self.assertEqual((first["code"], first["kind"], first["created"]), (0, "user", True))
+        self.assertRegex(first["file"], r"^loc/inbox/006-U-user-plan-005-")
+        second = leftover(cwd, "errors", "`app.py:9` — an empty list crashes")
+        self.assertEqual((second["file"], second["created"]), (first["file"], False))
+        errors = section(cwd / first["file"], "## Errors")
+        self.assertIn("- `app.py:4` — the export drops the last row", errors)
+        self.assertIn("- `app.py:9` — an empty list crashes", errors)
+        self.assertEqual(len(list((cwd / "loc" / "inbox").glob("*-U-user-*.md"))), 1)
+
+    def test_parts_land_under_their_own_heading(self):
+        cwd = project(self)
+        leftover(cwd, "look", "open the page and check the colours")
+        result = leftover(cwd, "questions", "### Which format?\n- **A (recommended)** — CSV\n- **B** — JSON")
+        path = cwd / result["file"]
+        self.assertIn("- open the page and check the colours", section(path, "## To look at"))
+        self.assertIn("### Which format?", section(path, "## Questions"))
+        self.assertNotIn("Which format", section(path, "## Errors"))
+
+    def test_in_a_course_errors_go_to_a_stuck_file(self):
+        cwd = project(self, course=True)
+        result = leftover(cwd, "errors", "`app.py:4` — the export drops the last row")
+        self.assertEqual(result["kind"], "stuck")
+        self.assertRegex(result["file"], r"^loc/inbox/006-stuck-plan-005-")
+        self.assertIn("- `app.py:4`", section(cwd / result["file"], "## Left after round 6"))
+        self.assertFalse(list((cwd / "loc" / "inbox").glob("*-U-*")))
+
+    def test_in_a_course_look_and_questions_still_go_to_the_user(self):
+        cwd = project(self, course=True)
+        self.assertEqual(leftover(cwd, "look", "check the colours")["kind"], "user")
+        self.assertEqual(leftover(cwd, "questions", "### Which format?\n- **A (recommended)** — CSV")["kind"], "user")
+
+    def test_a_plan_made_from_a_stuck_file_leaves_a_user_file(self):
+        cwd = project(self, source="loc/inbox/done/004-stuck-plan-003-export.md", course=True)
+        result = leftover(cwd, "errors", "`app.py:4` — still drops the last row")
+        self.assertEqual(result["kind"], "user")
+        self.assertFalse(list((cwd / "loc" / "inbox").glob("*-stuck-*")))
+
+    def test_a_closed_course_is_no_course(self):
+        cwd = project(self)
+        (cwd / "loc" / "PRD.md").write_text("# PRD\n\n" + COURSE.replace("**State:** open",
+                                            "**State:** closed 2026-12-21 12:00 — done"), encoding="utf-8")
+        self.assertEqual(leftover(cwd, "errors", "x")["kind"], "user")
+
+    def test_a_missing_plan_is_an_error(self):
+        cwd = project(self)
+        self.assertEqual(leftover(cwd, "errors", "x", plan="loc/inbox/009-plan-1-easy-none.md")["code"], 1)
+
+    def test_the_plan_moved_to_done_still_finds_its_file(self):
+        cwd = project(self)
+        first = leftover(cwd, "errors", "x")
+        (cwd / PLAN).rename(cwd / "loc" / "inbox" / "done" / Path(PLAN).name)
+        second = leftover(cwd, "look", "y", plan="loc/inbox/done/005-plan-2-medium-export.md")
+        self.assertEqual(second["file"], first["file"])
+
+
+if __name__ == "__main__":
+    unittest.main()

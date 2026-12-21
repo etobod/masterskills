@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Record what a plan leaves for later, by the golden rule: one `U` file per plan, or a stuck file.
+
+    leftover.py --plan <plan path> --part errors|look|questions --text "<the entry>"
+
+Every loop that fixes in rounds (the plan check, the review, loc-qa's tests, loc-debug)
+gets 3 rounds alone and 3 with the architect. What is still wrong after that is an
+`errors` entry:
+
+- in an open `loc-director` course (`## Course` in `loc/PRD.md`, state open), when the
+  plan was not made from a stuck file, it goes to the plan's stuck file: the director
+  plans and builds it once more;
+- otherwise, and always for `look` (what only a person can judge) and `questions`, it
+  goes to the plan's one `U` file (`NNN-U-user-…`), with the parts Errors, To look at
+  and Questions.
+
+The file of the plan is found by its `**Source:**` naming the plan's file; the first entry
+creates it with `next_number.py`, so a second failure never makes a second file. An
+`errors` or `look` entry is one `- ` line; a `questions` entry is written as given
+(a `### <matter>` block with its options).
+
+Prints JSON {"file": "loc/inbox/031-U-user-plan-030.md", "part": "errors", "kind": "user",
+"created": true}. Exit 1 when the plan file does not exist, 2 on a bad argument.
+"""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import course  # noqa: E402
+
+PARTS = {"errors": "## Errors", "look": "## To look at", "questions": "## Questions"}
+STUCK_PART = "### What remains"
+SOURCE = re.compile(r"^\*\*Source:\*\*\s*(.*)$", re.M)
+STUCK_NAME = re.compile(r"\d{3,}-(?:U-)?stuck-[^\s`/\\)]+\.md")
+PLAN_NAME = re.compile(r"^(\d{3,})-plan-(.+)\.md$")
+NEXT_NUMBER = Path(__file__).resolve().parent / "next_number.py"
+
+
+def plan_file(project: Path, plan: str):
+    name = Path(plan).name
+    for folder in ("inbox", "inbox/done"):
+        path = project / "loc" / folder / name
+        if path.is_file():
+            return path
+    return None
+
+
+def in_course(project: Path) -> bool:
+    try:
+        text = (project / "loc" / "PRD.md").read_text(encoding="utf-8")
+    except OSError:
+        return False
+    _, section, _ = course.split(text)
+    return section is not None and course.is_open(section)
+
+
+def from_stuck(plan_text: str) -> bool:
+    source = SOURCE.search(plan_text)
+    return bool(source and STUCK_NAME.search(source.group(1)))
+
+
+def find(project: Path, kind: str, plan_name: str):
+    pattern = "*-U-user-*.md" if kind == "user" else "*-stuck-*.md"
+    for path in sorted((project / "loc" / "inbox").glob(pattern)):
+        source = SOURCE.search(path.read_text(encoding="utf-8", errors="replace"))
+        if source and plan_name in source.group(1):
+            return path
+    return None
+
+
+def create(project: Path, kind: str, plan_path: Path) -> Path:
+    match = PLAN_NAME.match(plan_path.name)
+    number, topic = (match.group(1), match.group(2)) if match else ("?", plan_path.stem)
+    title = f"Plan {number}: for you" if kind == "user" else f"Plan {number}: left after round 6"
+    rel = f"loc/inbox/{'done/' if plan_path.parent.name == 'done' else ''}{plan_path.name}"
+    result = subprocess.run(
+        [sys.executable, "-B", str(NEXT_NUMBER), "--project", str(project), "--type", kind,
+         "--slug", f"plan-{number}-{topic}"[:50], "--title", title, "--source", rel, "--by", "leftover.py"],
+        capture_output=True, text=True, encoding="utf-8")
+    data = json.loads(result.stdout or "{}")
+    if result.returncode != 0 or not data.get("path"):
+        raise SystemExit(f"next_number.py failed: {result.stdout}{result.stderr}")
+    return project / data["path"]
+
+
+def add(path: Path, heading: str, entry: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    lines = text.split("\n")
+    start = next(i for i, line in enumerate(lines) if line.strip() == heading)
+    end = next((i for i in range(start + 1, len(lines))
+                if lines[i].startswith("## ") or (heading.startswith("### ") and lines[i].startswith("### "))),
+               len(lines))
+    while end > start + 1 and not lines[end - 1].strip():
+        end -= 1
+    block = entry.strip("\n").split("\n")
+    if block[0].startswith("### "):
+        block = ["", *block]
+    lines[end:end] = block
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--project", type=Path,
+                        default=Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()))
+    parser.add_argument("--plan", required=True, help="the plan's path, in loc/inbox/ or loc/inbox/done/")
+    parser.add_argument("--part", required=True, choices=sorted(PARTS))
+    parser.add_argument("--text", required=True)
+    args = parser.parse_args()
+    if not args.text.strip():
+        parser.error("--text is empty")
+    project = args.project.resolve()
+    plan_path = plan_file(project, args.plan)
+    if plan_path is None:
+        print(json.dumps({"error": f"no plan {args.plan}"}))
+        return 1
+    stuck = (args.part == "errors" and in_course(project)
+             and not from_stuck(plan_path.read_text(encoding="utf-8", errors="replace")))
+    kind = "stuck" if stuck else "user"
+    path = find(project, kind, plan_path.name)
+    created = path is None
+    if created:
+        path = create(project, kind, plan_path)
+    text = args.text.strip()
+    if args.part != "questions" and not text.startswith("- "):
+        text = f"- {text}"
+    add(path, STUCK_PART if stuck else PARTS[args.part], text)
+    print(json.dumps({"file": path.relative_to(project).as_posix(), "part": args.part, "kind": kind,
+                      "created": created}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -5,7 +5,7 @@ The number is max(NNN in `loc/inbox/` and `loc/inbox/done/`) + 1, zero-padded to
 digits; an empty inbox gives `001`. Never count files by hand: counting gives
 repeated numbers once files move to `loc/inbox/done/`.
 
-A file that waits for the user carries `U` after its number: `question` and `brainstorm`
+A file that waits for the user carries `U` after its number: `question`, `brainstorm` and `user`
 always, `deferred`, `review` and `stuck` with `--user`, a `plan` never.
 
 With `--type` and `--title` (and `--slug`, else made from the title) the file
@@ -31,8 +31,8 @@ from pathlib import Path
 
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES = PLUGIN_ROOT / "templates" / "loc" / "inbox"
-TYPES = ["brainstorm", "plan", "question", "deferred", "review", "stuck"]
-USER_TYPES = {"question", "brainstorm"}  # always wait for the user when created
+TYPES = ["brainstorm", "plan", "question", "deferred", "review", "stuck", "user"]
+USER_TYPES = {"question", "brainstorm", "user"}  # always wait for the user when created
 NUMBER = re.compile(r"^(\d{3,})-")
 SECTIONS = {"what": "What was deferred", "why": "Why not now", "when": "When to return"}
 

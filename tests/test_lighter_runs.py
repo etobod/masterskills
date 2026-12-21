@@ -60,9 +60,9 @@ class BrainstormAndTemplatesTest(unittest.TestCase):
         self.assertNotIn("**Criteria:**", plan)
         self.assertNotIn("K1", plan)
 
-    def test_the_stuck_template_has_a_qa_section(self):  # AC-28
+    def test_the_stuck_template_follows_the_golden_rule(self):  # 024 B-57
         stuck = read("templates/loc/inbox/stuck.md")
-        self.assertIn("qa", stuck)
+        self.assertIn("## Left after round 6", stuck)
         self.assertNotIn("final-review", stuck)
 
 

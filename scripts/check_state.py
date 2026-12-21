@@ -90,7 +90,7 @@ HASH = re.compile(r"^[0-9a-f]{7,40}$")
 STATUS = re.compile(r"^\*\*Status:\*\*\s*(.*?)\s*$", re.MULTILINE)
 COMMIT = re.compile(r"^([0-9a-f]{7,64}|none|skipped: \S.*)$")
 CLOSED = re.compile(r"^(done\b|open — QA failed)")
-ASKED = re.compile(r"^loc/inbox/\d{3,}-U-(question-[^/]+\.md|checks\.html)$")
+ASKED = re.compile(r"^loc/inbox/\d{3,}-U-((question|user)-[^/]+\.md|checks\.html)$")
 
 
 def check_questions(data: dict, problems: list) -> None:
@@ -102,8 +102,8 @@ def check_questions(data: dict, problems: list) -> None:
     for item in items:
         if not (isinstance(item, dict) and set(item) == {"file", "ask"} and ASKED.match(str(item.get("file")))
                 and isinstance(item.get("ask"), str) and item["ask"].strip()):
-            problems.append(f'questions: {item!r}: expected {{"file": "loc/inbox/NNN-U-question-....md" '
-                            'or "loc/inbox/NNN-U-checks.html", "ask": "<one line>"}')
+            problems.append(f'questions: {item!r}: expected {{"file": "loc/inbox/NNN-U-user-....md", '
+                            'an older "loc/inbox/NNN-U-question-....md" or "NNN-U-checks.html", "ask": "<one line>"}')
 
 
 def is_int(value) -> bool:
