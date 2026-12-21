@@ -28,16 +28,16 @@ List two or three possible causes. For each, a check that tells it apart from th
 
 Temporary logging and probe scripts go to `loc/tmp/` or are marked in the code so you can find them again; step 5 removes them all.
 
-At most 3 rounds of hypotheses (rule 6). When a third round shows no cause, stop changing code: tell the user what was ruled out, with the checks and their results, and what is left; create a `deferred` file with the same, the reproduction and the failing test, so the work can be taken up later.
+Rounds of hypotheses go by the golden rule (rule 6): 3 alone, then 3 more with the `architect` agent in Triage mode (the rounds so far, what was ruled out). When round 6 shows no cause, stop changing code: tell the user what was ruled out, with the checks and their results, and what is left, and write the same with the reproduction and the failing test through `leftover.py` (below), so the work can be taken up later.
 
 ## 4. Fix the cause
 
 Change the code where the cause is, not where the symptom shows: a missing `None` check at the crash hides a caller that should never pass `None`. The smallest change that makes the test pass; keep validation, error handling and the `Invariants`. Then run the failing test (it passes) and the project's fast suite from `CLAUDE.md` `Commands` (nothing else breaks).
 
-When the right fix is larger than one change (a design flaw, several modules, a decision the user must make): fix nothing, and create a `deferred` file with the cause, the reproduction, the failing test and the fix you propose; `loc-planning` makes a plan from it.
+When the right fix is larger than one change (a design flaw, several modules, a decision the user must make): fix nothing, and write the cause, the reproduction, the failing test and the fix you propose through `leftover.py`. It writes the file by the golden rule: a `U` file for the user, or a `stuck` file the `loc-director` course plans once more.
 
 ```sh
-sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type deferred --slug "<bug, few words>" --title "<bug>" --source "loc-debug" --what "<cause, reproduction, failing test, proposed fix>" --why "<why it is larger than one change>" --when "the next loc-planning" --by loc-debug
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --source "loc-debug: <bug, few words>" --part errors --text "<cause or what was ruled out, reproduction, failing test, proposed fix>"
 ```
 
 Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`, so the plugin's permissions cover it.
@@ -50,4 +50,4 @@ Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`
 
 ## 6. Report
 
-Briefly, in the user's language: the reproduction, the cause with `file:line`, the fix, the test that now passes and the suite result; or, after 3 rounds, what was ruled out and the `deferred` file.
+Briefly, in the user's language: the reproduction, the cause with `file:line`, the fix, the test that now passes and the suite result; or, after round 6, what was ruled out and the file `leftover.py` wrote.

@@ -96,18 +96,18 @@ No test suite yet: no milestone sets one up; the QA step of the first plan sets 
 
 With a user interface (`## Frontend` in `CLAUDE.md`), the first such plan starts with a milestone filling `## Frontend` and the tokens file (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/design.md`). A file a test or manual check needs is in git or made by the test; never in `.gitignore`.
 
-## 6. Gate: at most 3 rounds
+## 6. Gate: the golden rule
 
 Each round, recorded as one line in `## Plan gate`:
 
 1. `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/check_plan.py <plan>` must exit `0`. Fix every issue it lists. An unaccounted review finding means step 3 was skipped: do it now, with the judge. A `join` note (another open plan from the same input) is no issue: move this work into that plan unless its limit or an order forbids, and say which in the gate.
 2. The `rubber-duck` agent with **what was asked** (the input) and **what was produced** (the plan path); ask it also whether a milestone does several independent things, and whether the plan contradicts a `D-NN` of `loc/PRD.md` without saying it replaces it (blocking). Fix every Blocking and Non-blocking finding; a finding you reject goes into `## Risks and decisions` with the reason.
 
-The round passes when the script exits `0` and the critic reports nothing blocking. A lost agent report is asked for again (core rule 6a), never a relaunch. After a failed third round, no fourth: a `stuck` file and the `architect` agent's Triage decide what follows (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/stuck.md`, `## Plan gate`).
+The round passes when the script exits `0` and the critic reports nothing blocking. A lost agent report is asked for again (core rule 6a), never a relaunch. Rounds 1–3 alone; rounds 4–6 add the `architect` agent in Triage mode, whose `fix` you follow. After a failed round 6, no seventh: each issue left goes to `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --plan <plan> --part errors --text "<issue>"`, the plan's `**Status:**` becomes `open — gate failed`, and it is never built (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/stuck.md`, "The plan gate").
 
 ## 7. Close the input
 
-Also after a plan that did not pass the gate, except a stuck `## plan gate` (`stuck.md`). Take the date with `date "+%Y-%m-%d"`; never from memory. Move files with `mv` (`loc/` is not in git). Nothing in `loc/inbox/` is ever deleted.
+Also after a plan that did not pass the gate. Take the date with `date "+%Y-%m-%d"`; never from memory. Move files with `mv` (`loc/` is not in git). Nothing in `loc/inbox/` is ever deleted.
 
 **A brainstorm**: `**Source:**` names the decisions the plan covers (`loc/inbox/004-brainstorm-x.md B-01, B-03`); run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/brainstorm_close.py --brainstorm <NNN> --plan <plan NNN> --covers B-01,B-03`. It marks them and closes the file once nothing is left; `closed: true` → `**Source:**` points to `loc/inbox/done/`. Report its `unplanned` decisions.
 
@@ -146,7 +146,7 @@ Then, briefly:
 - the `Not defended against` list, for the user to accept before execution;
 - the queue order with the `pm` agent's reasons (none when the plan is the only one);
 - the plan's acceptance criteria;
-- the gate result (rounds, "scan clean, critic has no blocking notes", or what remains and the `stuck` file);
+- the gate result (rounds, "scan clean, critic has no blocking notes", or what remains and the file `leftover.py` wrote);
 - new `question` files, each with its question in one line;
 - the judge's `enough` lines, numbered;
 - what moved to `loc/inbox/done/`, and what changed in `loc/PRD.md`.

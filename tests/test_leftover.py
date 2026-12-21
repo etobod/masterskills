@@ -27,10 +27,11 @@ def project(test: unittest.TestCase, source: str = "conversation", course: bool 
     return path
 
 
-def leftover(cwd: Path, part: str, text: str, plan: str = PLAN) -> dict:
+def leftover(cwd: Path, part: str, text: str, plan: str = PLAN, *extra: str) -> dict:
     env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+    whose = list(extra) if extra and extra[0] == "--source" else ["--plan", plan, *extra]
     result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "leftover.py"), "--project", str(cwd),
-                             "--plan", plan, "--part", part, "--text", text],
+                             *whose, "--part", part, "--text", text],
                             capture_output=True, text=True, encoding="utf-8", env=env)
     return {"code": result.returncode, **json.loads(result.stdout or "{}")}
 
@@ -102,3 +103,29 @@ class LeftoverTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_work_outside_a_plan_names_itself_with_source(self):
+        # 024 B-54, B-58: loc-debug runs outside a plan and leaves its file by the same rule.
+        cwd = project(self)
+        first = leftover(cwd, "errors", "the cause is not found", PLAN, "--source", "loc-debug: export crash")
+        self.assertEqual((first["code"], first["kind"], first["created"]), (0, "user", True))
+        self.assertRegex(first["file"], r"^loc/inbox/006-U-user-loc-debug-export-crash")
+        again = leftover(cwd, "errors", "ruled out: the encoding", PLAN, "--source", "loc-debug: export crash")
+        self.assertEqual((again["file"], again["created"]), (first["file"], False))
+        self.assertIn("**Source:** loc-debug: export crash", (cwd / first["file"]).read_text(encoding="utf-8"))
+        cwd = project(self, course=True)
+        self.assertEqual(leftover(cwd, "errors", "x", PLAN, "--source", "loc-debug: y")["kind"], "stuck")
+
+    def test_the_same_failure_goes_to_the_earlier_user_file(self):
+        # 024 B-49: the same failure found by a later plan adds to the file that already holds it.
+        cwd = project(self)
+        first = leftover(cwd, "errors", "`e2e/export.test.js` fails: the last row is missing")
+        (cwd / "loc" / "inbox" / "007-plan-3-easy-next.md").write_text("# 007\n\n**Source:** conversation\n",
+                                                                     encoding="utf-8")
+        again = leftover(cwd, "errors", "`e2e/export.test.js` fails again in plan 007",
+                         "loc/inbox/007-plan-3-easy-next.md", "--file", first["file"])
+        self.assertEqual((again["code"], again["file"], again["created"]), (0, first["file"], False))
+        self.assertIn("fails again in plan 007", section(cwd / first["file"], "## Errors"))
+        self.assertEqual(len(list((cwd / "loc" / "inbox").glob("*-U-user-*.md"))), 1)
+        wrong = leftover(cwd, "errors", "x", PLAN, "--file", "loc/inbox/005-plan-2-medium-export.md")
+        self.assertEqual(wrong["code"], 1)

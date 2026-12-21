@@ -332,7 +332,11 @@ class PlanGateLoopTest(unittest.TestCase):
         self.assertIn("`**Status:** closed — replaced by <new plan>`", stuck)
         self.assertNotIn("**Ruling:**", gate)
         self.assertNotIn("stuck plan gate", read("agents/architect.md"))
-        self.assertIn("except a stuck `## plan gate` (`stuck.md`)", read("skills/loc-planning/references/plan.md"))
+        plan_gate = read("skills/loc-planning/references/plan.md").split("## 6. Gate", 1)[1].split("\n## ", 1)[0]
+        for part in ("the golden rule", "Rounds 1–3 alone", "rounds 4–6 add the `architect`", "After a failed round 6",
+                     "scripts/leftover.py --plan <plan> --part errors", "`open — gate failed`", "never built"):
+            self.assertIn(part, plan_gate)
+        self.assertNotIn("third round", plan_gate)
 
     def test_a_plan_that_is_not_ready_goes_to_planning_without_the_architect(self):
         # A run asked the architect (Decide), which rewrote the proofs in place and used up the last gate round.

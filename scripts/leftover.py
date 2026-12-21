@@ -2,6 +2,8 @@
 """Record what a plan leaves for later, by the golden rule: one `U` file per plan, or a stuck file.
 
     leftover.py --plan <plan path> --part errors|look|questions --text "<the entry>"
+    leftover.py --source "loc-debug: <bug>" --part errors --text "<the entry>"
+    leftover.py --plan <plan path> --file loc/inbox/<NNN>-U-user-....md --part errors --text "<the entry>"
 
 Every loop that fixes in rounds (the plan check, the review, loc-qa's tests, loc-debug)
 gets 3 rounds alone and 3 with the architect. What is still wrong after that is an
@@ -18,6 +20,10 @@ The file of the plan is found by its `**Source:**` naming the plan's file; the f
 creates it with `next_number.py`, so a second failure never makes a second file. An
 `errors` or `look` entry is one `- ` line; a `questions` entry is written as given
 (a `### <matter>` block with its options).
+
+Work outside a plan (`loc-debug`) names itself with `--source` in place of `--plan`; its file
+is found by that `**Source:**`. `--file` adds the entry to an open `U` file of an earlier plan
+instead: the same failure found again stays in one file.
 
 Prints JSON {"file": "loc/inbox/031-U-user-plan-030.md", "part": "errors", "kind": "user",
 "created": true}. Exit 1 when the plan file does not exist, 2 on a bad argument.
@@ -74,14 +80,22 @@ def find(project: Path, kind: str, plan_name: str):
     return None
 
 
-def create(project: Path, kind: str, plan_path: Path) -> Path:
-    match = PLAN_NAME.match(plan_path.name)
-    number, topic = (match.group(1), match.group(2)) if match else ("?", plan_path.stem)
-    title = f"Plan {number}: for you" if kind == "user" else f"Plan {number}: left after round 6"
-    rel = f"loc/inbox/{'done/' if plan_path.parent.name == 'done' else ''}{plan_path.name}"
+def slug_of(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:50] or "work"
+
+
+def create(project: Path, kind: str, plan_path: Path = None, source: str = None) -> Path:
+    if plan_path is not None:
+        match = PLAN_NAME.match(plan_path.name)
+        number, topic = (match.group(1), match.group(2)) if match else ("?", plan_path.stem)
+        name, slug = f"Plan {number}", f"plan-{number}-{topic}"[:50]
+        source = f"loc/inbox/{'done/' if plan_path.parent.name == 'done' else ''}{plan_path.name}"
+    else:
+        name, slug = source, slug_of(source)
+    title = f"{name}: for you" if kind == "user" else f"{name}: left after round 6"
     result = subprocess.run(
         [sys.executable, "-B", str(NEXT_NUMBER), "--project", str(project), "--type", kind,
-         "--slug", f"plan-{number}-{topic}"[:50], "--title", title, "--source", rel, "--by", "leftover.py"],
+         "--slug", slug, "--title", title, "--source", source, "--by", "leftover.py"],
         capture_output=True, text=True, encoding="utf-8")
     data = json.loads(result.stdout or "{}")
     if result.returncode != 0 or not data.get("path"):
@@ -109,24 +123,36 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--project", type=Path,
                         default=Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()))
-    parser.add_argument("--plan", required=True, help="the plan's path, in loc/inbox/ or loc/inbox/done/")
+    whose = parser.add_mutually_exclusive_group(required=True)
+    whose.add_argument("--plan", help="the plan's path, in loc/inbox/ or loc/inbox/done/")
+    whose.add_argument("--source", help="work outside a plan, e.g. 'loc-debug: <bug>'")
+    parser.add_argument("--file", help="an open U file of an earlier plan that has the same failure")
     parser.add_argument("--part", required=True, choices=sorted(PARTS))
     parser.add_argument("--text", required=True)
     args = parser.parse_args()
     if not args.text.strip():
         parser.error("--text is empty")
     project = args.project.resolve()
-    plan_path = plan_file(project, args.plan)
-    if plan_path is None:
-        print(json.dumps({"error": f"no plan {args.plan}"}))
-        return 1
-    stuck = (args.part == "errors" and in_course(project)
-             and not from_stuck(plan_path.read_text(encoding="utf-8", errors="replace")))
-    kind = "stuck" if stuck else "user"
-    path = find(project, kind, plan_path.name)
-    created = path is None
-    if created:
-        path = create(project, kind, plan_path)
+    plan_path = None
+    if args.plan:
+        plan_path = plan_file(project, args.plan)
+        if plan_path is None:
+            print(json.dumps({"error": f"no plan {args.plan}"}))
+            return 1
+    if args.file:
+        path = project / "loc" / "inbox" / Path(args.file).name
+        if "-U-user-" not in path.name or not path.is_file():
+            print(json.dumps({"error": f"{args.file} is no open U file in loc/inbox/"}))
+            return 1
+        stuck, kind, created = False, "user", False
+    else:
+        stuck = (args.part == "errors" and in_course(project)
+                 and not (plan_path and from_stuck(plan_path.read_text(encoding="utf-8", errors="replace"))))
+        kind = "stuck" if stuck else "user"
+        path = find(project, kind, plan_path.name if plan_path else args.source)
+        created = path is None
+        if created:
+            path = create(project, kind, plan_path, args.source)
     text = args.text.strip()
     if args.part != "questions" and not text.startswith("- "):
         text = f"- {text}"

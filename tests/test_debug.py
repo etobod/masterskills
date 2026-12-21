@@ -28,7 +28,7 @@ class DebugSkillTest(unittest.TestCase):
     def test_rules(self):
         text = self.text()
         self.assertIn("never fix on a guess", text.lower())
-        for part in ("3 rounds", "`deferred`", "loc/tmp/", "loc/PATTERNS.md",
+        for part in ("golden rule", "`architect` agent in Triage mode", "leftover.py --source \"loc-debug: ", "round 6", "loc/tmp/", "loc/PATTERNS.md",
                      "loc-journal", "CLAUDE.md", "loc/TEST-PLAN.md", "e.g."):
             self.assertIn(part, text)
 
