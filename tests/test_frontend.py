@@ -61,12 +61,10 @@ class PlanningUiTest(unittest.TestCase):
         self.assertIn("`ui_check.py` and the design review of the changed pages", text)
         self.assertIn("**Manual check:**", text)
 
-    def test_brainstorm_records_a_visual_direction(self):
-        text = read("skills/loc-brainstorm/SKILL.md")
-        rule = re.search(r"[^\n]*## Frontend[^\n]*", text).group(0)
-        self.assertIn("visual direction", rule)
-        self.assertIn("decision", rule)
-        self.assertRegex(rule, r"B-\d\d —")
+    def test_the_look_is_picked_in_planning_not_in_a_brainstorm(self):
+        # 024 B-26: a brainstorm takes everything; the visual direction is picked before the plan.
+        self.assertNotIn("visual direction", read("skills/loc-brainstorm/SKILL.md"))
+        self.assertIn("a visual direction or a concept", read("skills/loc-planning/references/plan.md"))
 
 
 class DesignReviewTest(unittest.TestCase):
@@ -95,7 +93,7 @@ class DesignFlowTest(unittest.TestCase):
 
     def test_skills_point_to_the_reference(self):
         for rel in ("skills/loc-orchestrate/references/run.md", "skills/loc-planning/references/plan.md", "skills/loc-review/SKILL.md",
-                    "skills/loc-brainstorm/SKILL.md", "skills/loc-init/SKILL.md"):
+                    "skills/loc-init/SKILL.md"):
             self.assertIn("references/design.md", read(rel), rel)
         orchestrate = read("skills/loc-orchestrate/references/run.md")
         self.assertIn("`designer` agent", orchestrate)

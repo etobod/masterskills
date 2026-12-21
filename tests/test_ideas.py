@@ -45,12 +45,12 @@ class PrdBeforePlanTest(unittest.TestCase):
         self.assertLess(skill.index("What the team will read, before the plan"),
                         skill.index('Agent(subagent_type: "masterskills:planner"'))
         self.assertIn("## 5. Write the plan", read("skills/loc-planning/references/plan.md"))
-        self.assertIn("write no plan until they answer", step)
+        self.assertIn("no plan until they answer", step)
         prd = read("skills/loc-planning/references/prd.md")
         self.assertIn("**Before the plan** (SKILL.md §2 step 5)", prd)
         self.assertIn("`Invariants`, `Limits` and `## Frontend` of `CLAUDE.md`", prd)
         self.assertIn("before the plan, no plan is written", prd)
-        self.assertIn("naming the refused point in `## Risks and decisions`", prd)
+        self.assertIn("A part refused: plan the rest", prd)
         # An unanswered question must not lose the input: it names it and how planning resumes.
         self.assertIn('--source "<input file, or the plan after its gate; a PRD heading or the task text (one line, without double quotes, dollar signs, backticks or backslashes), then key <key>>"', prd)
         self.assertIn("then /masterskills:loc-planning <input NNN>", prd)
@@ -477,6 +477,23 @@ class PlaygroundTest(unittest.TestCase):
         self.assertIn("in one `AskUserQuestion` round", approval)
         self.assertIn("marked `(put off)` and is not planned", approval)
         self.assertLess(approval.index("(put off)"), approval.index("approved <date>"))
+
+
+class OneQuestionRoundTest(unittest.TestCase):
+    """024 B-30 and 029 #2: planning asks once before the plan, and a refusal can end it."""
+
+    def test_the_prd_points_and_criteria_are_asked_in_one_call(self):
+        before = read("skills/loc-planning/SKILL.md").split("## 2. Before the planner", 1)[1].split("## 3.", 1)[0]
+        self.assertIn("steps 5 and 6 ask together", before)
+        self.assertIn("in one `AskUserQuestion` call, never round after round", before)
+        self.assertIn("`Do not plan this`", before)
+
+    def test_a_refused_input_gets_no_plan_and_a_refused_part_is_out_of_scope(self):
+        prd = read("skills/loc-planning/references/prd.md")
+        self.assertIn("The whole input refused: no plan", prd)
+        self.assertIn("`→ no plan (<date>): refused by the user`", prd)
+        self.assertIn("A part refused: plan the rest, the point under `## Out of scope`", prd)
+        self.assertNotIn("plan against them", prd)
 
 
 class StuckLadderTest(unittest.TestCase):

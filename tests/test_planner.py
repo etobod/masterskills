@@ -96,7 +96,7 @@ class PlannerStarterTest(unittest.TestCase):
         self.assertLess(resume, fresh)
         # Only a gone agent gets a fresh one; a lost report stops as in §3, so no second planner (final review).
         self.assertIn("Only a `SendMessage` that fails (the agent is gone) starts one fresh planner", questions)
-        self.assertIn("never start a second planner on it", skill.split("## 3. Run the planner", 1)[1])
+        self.assertIn("never a second planner", skill.split("## 3. Run the planner", 1)[1])
         # An unanswered PRD: or Pick: question leaves the planner waiting (final review).
         self.assertIn("A `PRD:` or `Pick:` question left unanswered: no resume", questions)
         self.assertLess(questions.index("left unanswered: no resume"), resume)

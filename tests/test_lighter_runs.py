@@ -27,7 +27,7 @@ class PlanningTest(unittest.TestCase):
 
     def test_criteria_come_from_the_input(self):  # AC-17, AC-24, AC-25, AC-39
         skill = read("skills/loc-planning/SKILL.md")
-        for part in ("one blocking `AskUserQuestion`", "`Criteria: accepted <date>`", "A hook refuses the planner without it."):
+        for part in ("in one `AskUserQuestion` call", "`Criteria: accepted <date>`", "A hook refuses the planner without it."):
             self.assertIn(part, skill)
         plan = read("skills/loc-planning/references/plan.md")
         for part in ("`- AC-NN (added in run): …`", "the note's `Criteria: accepted <date>` line holds them",
@@ -50,7 +50,7 @@ class PlanningTest(unittest.TestCase):
 
 class BrainstormAndTemplatesTest(unittest.TestCase):
     def test_a_brainstorm_keeps_criteria(self):  # AC-39
-        self.assertIn("`- AC-NN (B-NN): <a check that can be seen as met or not>`", read("skills/loc-brainstorm/SKILL.md"))
+        self.assertIn("`- AC-NN (B-NN): <a check seen as met or not>`", read("skills/loc-brainstorm/SKILL.md"))
         brainstorm = read("templates/loc/inbox/brainstorm.md")
         self.assertLess(brainstorm.index("## Acceptance criteria"), brainstorm.index("## Open"))
 
