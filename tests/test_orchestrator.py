@@ -63,9 +63,9 @@ class OrchestratorAgentTest(unittest.TestCase):
         # Every check ran twice or three times: red gate, milestone review, final review, QA (022 B-02).
         run = read("skills/loc-orchestrate/references/run.md")
         end = run.split("## 5. At the end", 1)[1].split("\n## ", 1)[0]
-        self.assertLess(end.index("1. **The QA step**"), end.index("2. **Close what the plan resolved**"))
-        self.assertIn("Its fixes are the last code changes", end)
-        self.assertIn("no `retry` now, it would change code after QA", end)
+        self.assertLess(end.index("1. **The review**"), end.index("**2. `loc-qa`**"))
+        self.assertLess(end.index("**2. `loc-qa`**"), end.index("3. **Close the plan**"))
+        self.assertIn("`loc-qa`'s fixes are the last code changes", end)
         for gone in ("final-review", "red gate", "test-author", "M<n>/code-review"):
             self.assertNotIn(gone, run)
         stuck = read("skills/loc-orchestrate/references/stuck.md")
@@ -95,7 +95,7 @@ class OrchestratorAgentTest(unittest.TestCase):
                      "A foreground run the timeout kills is no failure", "never with `&` or a detached start",
                      "No fourth round or code change: stop your background commands", "killed included, never an endless `until` loop",
                      "count the round as failed, cause `exceeds the time limit`, never a code fix",
-                     "Before a milestone becomes `done` or `stuck`, before the QA step and every stop or report",
+                     "Before a milestone becomes `done` or `stuck`, before the review and every stop or report",
                      "4. Stop your background commands (**Long commands**)"):
             self.assertIn(part, run)
 
@@ -118,12 +118,24 @@ class OrchestratorAgentTest(unittest.TestCase):
     def test_run_md_holds_the_milestone_and_the_end(self):
         run = read("skills/loc-orchestrate/references/run.md")
         for part in ("## 2. Each milestone", "**Snapshot** `--point start`", "**Implement**",
-                     "**Checks sheet**", "## 3. Deviations from the plan", "## 5. At the end", "**The QA step**",
-                     "`references/qa.md`", "**Journal.**", "**Commit**",
+                     "## 3. Deviations from the plan", "## 5. At the end", "**The review**", "**2. `loc-qa`**",
+                     "`references/qa.md`", "**Close the plan**, always", "**Patterns.**", "**Journal**",
+                     'Agent(subagent_type: "masterskills:journal"', "**Commit**", '--unmet "AC-03,AC-05"',
                      "Status: done | waiting: questions | stopped: permissions"):
             self.assertIn(part, run)
+        # 024 B-33, B-38, B-43, B-51, B-52: the agent writes the diary, the plan always closes to done,
+        # what a person checks goes to the U file, and no diagram step.
+        for gone in ("memory_index.py", "checks.py --add", "diagram_needed.py", "open — QA failed", "**Checks sheet**"):
+            self.assertNotIn(gone, run)
         self.assertNotIn("*inline*", run)
         self.assertNotIn("*subagent*", run)
+
+    def test_the_journal_agent_writes_only_the_diary(self):
+        agent = read("agents/journal.md")
+        for part in ("loc/MEMORY.md", "plan_cost.py", "Never the plan, `loc/PATTERNS.md`", "End of report."):
+            self.assertIn(part, agent)
+        self.assertEqual(tools(agent), {"Read", "Grep", "Glob", "Bash"})
+        self.assertNotIn("PATTERNS", read("skills/loc-journal/SKILL.md"))
 
     def test_the_skill_only_starts_and_asks(self):
         skill = read("skills/loc-orchestrate/SKILL.md")

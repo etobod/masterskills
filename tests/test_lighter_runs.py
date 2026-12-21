@@ -74,7 +74,7 @@ class RunTest(unittest.TestCase):
             text = read(rel)
             self.assertNotIn("test-author", text, rel)
             self.assertNotIn("red gate", text, rel)
-        self.assertIn("A `fix` rating becomes a `deferred` file", read("skills/loc-orchestrate/references/run.md"))
+        self.assertIn("**Close the plan**, always", read("skills/loc-orchestrate/references/run.md"))
 
     def test_no_milestone_review_gate(self):  # AC-02
         for folder in ("skills", "agents", "scripts"):

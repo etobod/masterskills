@@ -51,7 +51,7 @@ the target is not a failure, so it passes whenever the search stopped.
 The `qa` gate may keep `verdicts`, the last round's counts
 {"confirmed": n, "needs_validation": n, "rejected": n}. `journal` and `done`
 need a `qa` gate that passed or went stuck; `done` needs the plan's
-`**Status:**` closed (`done <date>` or `open — QA failed`).
+`**Status:**` closed (`done <date>`; an older run also `open — QA failed`).
 
 The plan's `## Review notes` section, when present, holds review findings
 that are not fixed, one per line: `- suggestion (<gate>): <finding>`,

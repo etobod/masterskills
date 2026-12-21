@@ -86,9 +86,9 @@ class PlanCostTest(unittest.TestCase):
         self.assertEqual(self.cost("--logs", "missing"), "cost unknown")
 
     def test_the_journal_records_the_cost(self):
-        text = (ROOT / "skills" / "loc-orchestrate" / "references" / "run.md").read_text(encoding="utf-8")
-        journal = [line for line in text.splitlines() if line.startswith("5. **Journal.**")][0]
-        self.assertIn("scripts/plan_cost.py --state loc/state/<NNN>.json", journal)
+        # 024 B-33: the journal agent writes the plan's entry, with its cost.
+        journal = (ROOT / "agents" / "journal.md").read_text(encoding="utf-8")
+        self.assertIn("scripts/plan_cost.py --state <state file>", journal)
         self.assertIn("Cost: <its line>", journal)
 
 

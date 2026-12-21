@@ -118,18 +118,12 @@ class SkillsUseTheSheetTest(unittest.TestCase):
     def test_manual_checks_go_to_the_sheet(self):
         # Issue #61: the sheet comes once, after the QA step and before the commit (2.34.0 review: a cut run
         # resumes as done and would lose it); it is never a question, so no work waits for it.
-        run = self.read("skills/loc-orchestrate/references/run.md").split("## 5. At the end", 1)[1]
-        steps = [line for line in run.splitlines() if line[:2] in ("1.", "2.", "3.", "4.", "5.", "6.")]
-        names = [line.split("**")[1] for line in steps]
-        self.assertLess(names.index("Checks sheet"), names.index("Commit"))
-        self.assertLess(names.index("The QA step"), names.index("Checks sheet"))
-        sheet = steps[names.index("Checks sheet")]
-        for part in ("scripts/checks.py --add", "`**Manual check:**`", "never into `questions`", "`deferred` file", "--again",
-                     "delete `loc/tmp/design/shots/<NNN>/`"):
-            self.assertIn(part, sheet)
-        self.assertIn("checks.py --rate", self.read("skills/loc-orchestrate/SKILL.md"))
-        self.assertIn("a `fix` rating: a `deferred` file with the point", self.read("skills/loc-orchestrate/SKILL.md"))
-        self.assertIn("manual check", self.read("skills/loc-qa/SKILL.md"))
+        # 024 B-51: what a person checks goes to the To look at part of the plan's U file, not a sheet.
+        run = self.read("skills/loc-orchestrate/references/run.md")
+        self.assertNotIn("checks.py --add", run)
+        self.assertIn("leftover.py --part look", self.read("skills/loc-orchestrate/references/qa.md"))
+        self.assertIn("`## To look at` are never asked", self.read("skills/loc-orchestrate/SKILL.md"))
+        self.assertNotIn("checks.py", self.read("skills/loc-orchestrate/SKILL.md"))
         self.assertIn("checks sheet", self.read("skills/loc-planning/references/plan.md"))
         self.assertIn("checks.py --rate", self.read("rules/core.md").split("8. ")[1].split("\n9. ")[0])
         director = self.read("skills/loc-director/SKILL.md")

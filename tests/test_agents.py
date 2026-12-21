@@ -90,7 +90,7 @@ class DecisionSkillsTest(unittest.TestCase):
                     found += 1
                     # A command in Python source may continue on the next line.
                     self.assertIn("--by", "\n".join(lines[number:number + 2]), f"{path.relative_to(ROOT)}: {line[:80]}")
-        self.assertGreaterEqual(found, 16)
+        self.assertGreaterEqual(found, 14)  # a plan's questions go to its U file through leftover.py (024 B-51)
 
     def test_stuck_records_the_verdict_on_top(self):
         stuck = read("templates/loc/inbox/stuck.md")
@@ -108,7 +108,7 @@ class DecisionSkillsTest(unittest.TestCase):
         for marker in ("--add <dir>", "--leave <dir>", ".gitignore"):
             self.assertIn(marker, orchestrate)
         self.assertIn("**A blocker only the user can remove**", orchestrate)
-        self.assertIn("a `question` file at once, added to `questions`", orchestrate)
+        self.assertIn("`leftover.py --part questions` at once", orchestrate)
 
     def test_init_offers_git_and_a_project_brainstorm(self):
         init = read("skills/loc-init/SKILL.md")
@@ -161,7 +161,7 @@ class ArchitectFirstTest(unittest.TestCase):
                 if "--type question" in line:
                     found += 1
                     self.assertIn('--by "architect (', line, f"{path.relative_to(ROOT)}: {line[:80]}")
-        self.assertGreaterEqual(found, 4)
+        self.assertGreaterEqual(found, 3)  # a plan's questions go to its U file through leftover.py (024 B-51)
 
     def test_skills_call_the_architect_before_a_question(self):
         planning = read("skills/loc-planning/references/plan.md").split("## 4.")[1].split("## 5.")[0]

@@ -78,7 +78,7 @@ class InitProjectTest(unittest.TestCase):
         self.assertIn("## Diagrams", (self.project / "CLAUDE.md").read_text(encoding="utf-8"))
         root = Path(__file__).resolve().parent.parent
         orchestrate = (root / "skills" / "loc-orchestrate" / "references" / "run.md").read_text(encoding="utf-8")
-        self.assertIn('Skill(skill: "masterskills:loc-diagram", args: "overview")', orchestrate)
+        self.assertNotIn("loc-diagram", orchestrate)  # 024 B-52: a diagram only on request
 
     def test_reports_the_empty_sections_a_brainstorm_may_fill(self):
         fresh = json.loads(run("init_project.py", "--project", ".", cwd=self.project).stdout)["empty"]
