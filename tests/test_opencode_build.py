@@ -131,7 +131,7 @@ class OpenCodeBuildTest(unittest.TestCase):
         self.assertNotIn("`code-review`, `loc-review`", body)  # code-review is an agent here, not a skill
         self.assertIn("`code-review` you run as the procedure calls it", body)
         for path in (out / "agents").glob("*.md"):
-            if path.name not in ("orchestrator.md", "planner.md"):
+            if path.name not in ("orchestrator.md", "planner.md", "qa.md"):
                 self.assertNotIn("  task: allow", front(path.read_text(encoding="utf-8")).splitlines(), path.name)
         skill = (out / "skills" / "loc-orchestrate" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn('task(subagent_type: "orchestrator"', skill)

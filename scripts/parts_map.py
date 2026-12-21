@@ -3,10 +3,10 @@
 
 Section `## (f) Parts map` holds a table, one row per part (a top-level module or a
 step of a `loc/PRD.md` scenario) with its one test file, the scenarios it serves and
-the project `qa-*` skills it leaves to; an `e2e: scenario <n>` row holds the one flow
-test of a scenario. Below the table, `Unmapped:` lists the suite's test files no row
+the project `qa-*` skills it leaves to; an `e2e: <what changed>` row holds the e2e
+test of one change a plan made (rows of older runs say `e2e: scenario <n>`). Below the table, `Unmapped:` lists the suite's test files no row
 names yet: `none` when every file is mapped, `none yet (no test suite)` before there
-is a suite. `loc-qa` writes the rows in a plan's QA step; this script reads them and
+is a suite. `loc-qa` writes the rows at a plan's end; this script reads them and
 keeps the `Unmapped:` line up to date (`add_unmapped`, run by the format 7 migration
 and by `init_project.py`), and never changes a row or a test file.
 

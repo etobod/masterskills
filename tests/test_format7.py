@@ -336,20 +336,20 @@ class PartsMapTest(Project, unittest.TestCase):
 
 class TextTest(unittest.TestCase):
     def test_qa_follows_the_parts_map(self):
-        # AC-15, AC-35, B-54: one file per part, one e2e test per working scenario; the tests are the base
-        # and a qa-* check that repeats one is reported, never the test dropped.
+        # AC-15, AC-35, B-54: one file per part; 024 B-34: an e2e test of each change enters the e2e plan;
+        # the tests are the base and a qa-* check that repeats one is reported, never the test dropped.
         skill = read(ROOT / "skills" / "loc-qa" / "SKILL.md")
         self.assertIn("`references/parts.md`", skill)
         parts = read(ROOT / "skills" / "loc-qa" / "references" / "parts.md")
-        for phrase in ("Never add a second file for the part", "One e2e test per PRD scenario",
-                       "each of its steps has a passing mapped part test", "the tests are the base",
+        for phrase in ("Never add a second file for the part", "**E2e tests of each change.**",
+                       "so the e2e set grows plan by plan", "the tests are the base",
                        "scripts/parts_map.py"):
             self.assertIn(phrase, parts)
         self.assertNotIn("Left to", parts)
         self.assertIn("**OVERLAP**", skill)
         self.assertIn("OVERLAP does not block it", skill)
-        qa = read(ROOT / "skills" / "loc-orchestrate" / "references" / "qa.md")
-        self.assertIn("fixed by removing the check from the skill, never the test", qa)
+        self.assertIn("fixed by removing the check from the skill, never the test", skill)
+        self.assertNotIn("One e2e test per PRD scenario", parts)
 
     def test_templates_carry_the_map_and_the_rule(self):
         plan = read(ROOT / "templates" / "loc" / "TEST-PLAN.md")

@@ -104,9 +104,10 @@ class OrchestratorAgentTest(unittest.TestCase):
         self.assertIn("A resume comes as a message to this same agent or as a fresh start from the state file", agent)
 
     def test_only_the_orchestrator_and_the_planner_start_agents(self):
-        # Two levels: the orchestrator or the planner and its workers; a worker never starts another agent.
+        # The orchestrator or the planner and its workers; of the workers only `qa` starts the judge and the
+        # architect (024 B-35, B-42): three levels below the main session, the default depth limit.
         for path in sorted((ROOT / "agents").glob("*.md")):
-            if path.name not in ("orchestrator.md", "planner.md"):
+            if path.name not in ("orchestrator.md", "planner.md", "qa.md"):
                 self.assertFalse(tools(path.read_text(encoding="utf-8")) & {"Agent", "Task"}, path.name)
 
     def test_nothing_the_agent_reads_asks_the_user(self):

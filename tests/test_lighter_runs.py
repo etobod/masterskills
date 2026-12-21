@@ -93,10 +93,14 @@ class RunTest(unittest.TestCase):
 
     def test_qa_writes_criterion_tests_and_may_edit_the_test_plan(self):  # AC-23, AC-26
         skill = read("skills/loc-qa/SKILL.md")
-        for part in ("**Change test files and `loc/TEST-PLAN.md` only**", "**No test suite yet**",
-                     "For every line `- AC-NN: …` of the plan's `## Acceptance criteria`, `(added in run)` ones included:"):
+        for part in ("**No test suite yet**", "Every new test enters the e2e plan of `loc/TEST-PLAN.md`",
+                     "For every line `- AC-NN: …` of the plan's `## Acceptance criteria`, `(added in run)` ones included,",
+                     "**fixing nothing**", "drops none", "scripts/leftover.py --plan", "No limit on entries."):
             self.assertIn(part, skill)
-        self.assertIn("loc/TEST-PLAN.md", read("agents/qa.md"))
+        self.assertNotIn("Change test files", skill)  # 024 B-35: loc-qa fixes the code too
+        agent = read("agents/qa.md")
+        self.assertIn("loc/TEST-PLAN.md", agent)
+        self.assertIn("**Fix by the golden rule.**", agent)
 
 
 class JudgeTest(unittest.TestCase):

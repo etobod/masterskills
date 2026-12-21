@@ -57,9 +57,10 @@ Example:
 <!-- Which test file covers which part of the product, so no part is tested twice.
 A part is a top-level module (`app.py`, `src/billing/`) or a step of a `loc/PRD.md` scenario,
 named at its first entry. Each part has one test file: a later plan that touches the part
-extends that file, never adds a second. An `e2e: scenario <n>` row is the one flow test of a
-PRD scenario, written once the scenario works (each of its steps has a passing mapped part
-test); it checks only the flow across parts. A project `qa-*` skill never checks what a
+extends that file, never adds a second. The `e2e: <what changed>` rows are the e2e plan:
+`loc-qa` adds one for each change a plan makes, so the e2e set grows plan by plan; each
+checks the change from outside, across the parts it crosses, and a change to a flow that
+already has a row extends its file. A project `qa-*` skill never checks what a
 mapped test covers (`CLAUDE.md` `## Tests`).
 `Unmapped:` lists the suite's test files no row names yet (`none` when all are mapped).
 Example:
@@ -67,7 +68,7 @@ Example:
 |---|---|---|
 | `app.py` greeting | `tests/test_app.py` | 1, 2 |
 | `api/` endpoints | `tests/test_api.py` | 2 |
-| e2e: scenario 1 | `tests/e2e/test_greet_flow.py` | 1 |
+| e2e: greeting in the user's language | `tests/e2e/test_greet_flow.py` | 1 |
 -->
 
 | Part | Test file | Scenarios |
