@@ -89,7 +89,7 @@ With a plan, each point goes to its file; never pick the file yourself:
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --plan <plan path> --part errors --text "<test> — <failure line>; judge: <its word and reason>"
 ```
 
-`--part look` for what a person must see, `--part questions` for a `question` with the judge's recommended text. Outside a `loc-director` course the file is the plan's `U` file; in a course a failure lands in its stuck file.
+`--part look` for what a person must see, `--part questions` for a `question` with the judge's recommended text. Outside a `loc-director` course the file is the plan's `U` file; in a course a failure lands in its stuck file. A failure an open `loc/inbox/*-U-user-*.md` already lists (the same test): add `--file <that file>`, so it stays in one file.
 
 Then `loc/PATTERNS.md`: every command that failed and worked another way, and every lesson worth remembering, `✅` and `❌` with **When to use**; correct an entry this run proved wrong. No limit on entries.
 

@@ -295,6 +295,20 @@ class SkillTest(unittest.TestCase):
             self.assertIn(marker, skill)
 
 
+    def test_a_user_file_or_a_question_holds_back_only_what_depends_on_it(self):
+        # 024 B-49, B-57, B-61; 029 #7: one U file or one PRD question stopped the whole course.
+        skill = (ROOT / "skills" / "loc-director" / "SKILL.md").read_text(encoding="utf-8")
+        run = skill.split("## 2. Run it", 1)[1].split("\n## ", 1)[0]
+        for part in ("a course's `stuck` file goes in at once, without asking", "failing again, it leaves a `U` file",
+                     "holds back only items whose plan's `## Code context` names a file of those errors",
+                     "the plans from its input wait on that `U` file until answered; the rest goes on"):
+            self.assertIn(part, run)
+        self.assertIn("an open `PRD:` question named as the cause", skill)
+        qa = (ROOT / "skills" / "loc-qa" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("add `--file <that file>`, so it stays in one file", qa)
+        orchestrate = (ROOT / "skills" / "loc-orchestrate" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("an open `PRD:` `question` names this plan or its input in its `**Source:**`", orchestrate)
+
 
 class CourseNeverAsksTest(unittest.TestCase):
     def test_the_skills_a_course_runs_never_ask_to_continue(self):
