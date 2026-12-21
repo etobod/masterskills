@@ -233,7 +233,7 @@ class LeanReviewTest(unittest.TestCase):
     def test_a_bare_review_asks_what_to_cover(self):
         review = self.read("skills/loc-review/SKILL.md")
         for part in ("**No range, paths or requirements**", "`AskUserQuestion`",
-                     "`Recent changes` (recommended)", "`Whole product`: `--from empty --exclude <test paths>`",
+                     "`Everything` (recommended): `Whole product`, then `Whole test suite`, then `Walkthroughs`", "one `review` file", "`Whole product`: `--from empty --exclude <test paths>`",
                      "`Whole test suite`: `--from empty --paths <test paths>`", "can it fail on wrong code",
                      "first says how many files `files` holds", "`**/tests/`",
                      "`Whole test suite` says the project has no tests and stops",
@@ -477,6 +477,22 @@ class PlaygroundTest(unittest.TestCase):
         self.assertIn("in one `AskUserQuestion` round", approval)
         self.assertIn("marked `(put off)` and is not planned", approval)
         self.assertLess(approval.index("(put off)"), approval.index("approved <date>"))
+
+
+class ReviewJudgeTest(unittest.TestCase):
+    """024 B-48: a standalone review is judged before its file is written; planning takes those verdicts."""
+
+    def test_the_review_file_carries_the_judges_verdicts(self):
+        review = read("skills/loc-review/SKILL.md")
+        merge = review.split("## 3. Merge", 1)[1].split("## 4.", 1)[0]
+        self.assertIn("Then the `judge` agent, at once", merge)
+        self.assertIn("`Judge: fix — <reason>` or `Judge: enough — <reason> [<PRD point>]`", merge)
+        self.assertIn("with no second `judge`", review)
+        self.assertNotIn("Recent changes", review)
+
+    def test_planning_takes_the_verdicts_of_a_judged_review(self):
+        plan = read("skills/loc-planning/references/plan.md")
+        self.assertIn("A `review` whose every Blocking and Non-blocking finding ends with `Judge:` brings its verdicts: take them, no second judge.", plan)
 
 
 class OneQuestionRoundTest(unittest.TestCase):
