@@ -30,15 +30,16 @@ It prints JSON with `path`; the file already has the header and sections. Write 
 
 Every reply in which something new was said updates the file **before** you answer. Content:
 
+- **`## User's section`**: the user's (its comment says how). Write there only when the user names it ("in my section"); "add this to the brainstorm" goes to your part. You may read and ask about what they wrote there; never change it unasked.
 - **`## Topic`**: what the conversation is about, one paragraph. Keep it current.
-- **`## Notes`**: what the user said and what you found (facts from the code with `file:line`). Append; no length limit. Record substance, not a transcript.
-- **`## Decisions`**: each decision the user made, numbered `B-01`, `B-02`… in order, one line each with the reason. Numbers are never reused. A decision the user changes is struck through (`~~B-02 …~~ → replaced by B-04`) and the new one gets the next number, so plans can refer to them safely.
-- **`## Acceptance criteria`**: for each decision that changes something, `- AC-NN (B-NN): <a check that can be seen as met or not>` (`AC-03 (B-02): an empty list gives the message "nothing to export", no error`), numbered in order, never reused; a struck decision strikes its criteria. The user accepts them with the decisions; the plan copies them and QA tests them at its end.
-- **`## Open`**: what is still undecided, each with your recommendation when you have one. Remove an item when it becomes a decision.
+- **`## Notes`**: what the user said and what you found (code facts with `file:line`). Append, no limit; substance, not a transcript.
+- **`## Decisions`**: each decision the user made, `B-01`, `B-02`… in order, one line each with the reason; numbers never reused. A changed one is struck through (`~~B-02 …~~ → replaced by B-04`) and the new one gets the next number.
+- **`## Acceptance criteria`**: for each decision that changes something, `- AC-NN (B-NN): <a check seen as met or not>` (`AC-03 (B-02): an empty list says "nothing to export", no error`), numbered in order, never reused; a struck decision strikes its criteria. The plan copies them; QA tests them.
+- **`## Open`**: what is undecided, each with your recommendation if any; removed once decided.
 
 Record only what the user decided as a decision. Your suggestion stays in `## Open` until they agree.
 
-When the project has a user interface (a filled `## Frontend` in `CLAUDE.md`, HTML, a UI framework), a new screen or page needs its visual direction as a decision before planning (e.g. `B-05 — calm editorial look, one accent colour, real photos`); propose two or three in `## Open`, each from a reference page when `References: on` (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/design.md`).
+A brainstorm is a playground: everything goes, contradictions and fantasies too. Write them down as said; a contradiction gets one line in `## Open`, and you ask for no choice between them now.
 
 ## 3. Answer
 
@@ -50,7 +51,7 @@ When the open list is empty or the user says the idea is ready, mention that `/m
 
 ## Grill mode
 
-When the user asks to be grilled ("grill me", "przepytaj mnie"), lead instead of waiting: ask one question at a time about the weakest point of the idea, each with the answer you recommend and why. Record each answer as usual (a decision or a note) before the next question. Stop when `## Open` is empty and nothing important is unasked, or when the user says so.
+Asked to grill ("grill me", "przepytaj mnie"), lead: one question at a time about the idea's weakest point, each with your recommended answer and why. Record each answer (a decision or a note) before the next. Stop when `## Open` is empty and nothing important is unasked, or the user says so.
 
 ## Rules
 
@@ -60,10 +61,10 @@ When the user asks to be grilled ("grill me", "przepytaj mnie"), lead instead of
 
 ## Approval
 
-A new brainstorm is `**Status:** open` and carries `U`: it waits for the user. When the user says to go with its decisions ("let's go with this"), set `**Status:** approved <date>` (date from `date "+%Y-%m-%d"`) and hand it over, so it becomes work to plan:
+A new brainstorm is `**Status:** open` and carries `U`: it waits for the user. When the user says to go with its decisions ("let's go with this"), first clear it, so it reaches planning clean: every contradiction and open item in one `AskUserQuestion` round, each with your recommended answer. Record each answer as a decision; an item the user puts off stays in `## Open` marked `(put off)` and is not planned. Then set `**Status:** approved <date>` (date from `date "+%Y-%m-%d"`) and hand it over, so it becomes work to plan:
 
 ```sh
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/inbox_owner.py --number <NNN> --director
 ```
 
-Its open items then go through planning like any unknown. A new decision after approval sets it back to `open` (`--user`).
+A new decision after approval sets it back to `open` (`--user`).

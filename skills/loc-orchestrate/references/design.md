@@ -38,7 +38,7 @@ Design plugin: none
 
 ## References
 
-With `References: on`, before the first UI milestone of a plan and when a brainstorm needs visual directions, the `researcher` agent finds 3–5 good pages on the subject. Its query uses general words about the subject ("bike repair shop booking page"), never the project's name, files or the user's text. Screenshot each one:
+With `References: on`, before the first UI milestone of a plan and when `loc-planning` offers visual directions to pick from, the `researcher` agent finds 3–5 good pages on the subject. Its query uses general words about the subject ("bike repair shop booking page"), never the project's name, files or the user's text. Screenshot each one:
 
 ```sh
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/ui_check.py --url <address> --widths 1440,375 --out loc/tmp/design/references --name ref-<k>
@@ -48,7 +48,7 @@ Then a note per reference, `loc/tmp/design/references/ref-<k>.md`: its address, 
 
 ## A UI milestone
 
-**Build**: the `designer` agent, with the milestone, the visual direction (its brainstorm or PRD decision), the tokens file, the reference notes and screenshots and the files it may change. No check here: the milestone ends when it is built.
+**Build**: the `designer` agent, with the milestone, the visual direction (the user's pick or a PRD decision), the tokens file, the reference notes and screenshots and the files it may change. No check here: the milestone ends when it is built.
 
 ## End of the plan
 

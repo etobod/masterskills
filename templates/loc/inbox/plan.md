@@ -6,6 +6,9 @@
 **Source:** {SOURCE}
 **Created by:** {BY}
 
+## User's section
+<!-- The user's scratchpad, for a human. Nothing goes from it to the decisions, criteria, plan, review findings or code. A model writes here only when the user names this section ("in my section"), then for a human: in the user's language, a picture first, then short numbered points; a pasted text word for word. It changes nothing the user wrote here unless asked. -->
+
 ## Goal
 <what works after the plan is executed, in one paragraph>
 

@@ -12,7 +12,8 @@ Checks, in order:
     before the code, so a milestone has no `**Criteria:**`);
   - no forbidden phrase that marks an undecided plan ("do ustalenia", "TODO"...),
     outside inline code and outside the `## Plan gate`, `## Review notes`, `## PRD fragment`
-    and `## Resolution` sections, which record history rather than instructions;
+    and `## Resolution` sections, which record history rather than instructions, and the
+    `## User's section`, the human's scratchpad, which no check reads;
   - no unfilled template placeholder such as `<co powstaje>`;
   - milestones (`### ` headings under `## Milestones`) are counted; a milestone holds no
     check: no `**Proof:**`, `**Performer:**` or `**No tests:**` line (older plans had them;
@@ -66,7 +67,7 @@ import frame  # noqa: E402
 
 REQUIRED = ["Goal", "Acceptance criteria", "Out of scope", "Not defended against", "Code context", "Milestones", "Risks and decisions"]
 DEFENCE = "Not defended against"
-HISTORY = {"Plan gate", "Review notes", "PRD fragment", "Resolution"}
+HISTORY = {"Plan gate", "Review notes", "PRD fragment", "Resolution", "User's section"}
 FORBIDDEN = [
     "do ustalenia", "do decyzji", "do rozstrzygnięcia", "do sprawdzenia", "sprawdzić, czy",
     "zobaczymy", "jeśli się okaże", "ewentualnie", "być może", "prawdopodobnie",

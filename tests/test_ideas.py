@@ -450,6 +450,35 @@ class ProjectFrameTest(unittest.TestCase):
         self.assertIn("an empty one is filled by asking", read("rules/core.md"))
 
 
+class UsersSectionTest(unittest.TestCase):
+    """024 B-20 to B-25: a brainstorm and a plan open with the human's scratchpad, which no model fills unasked."""
+
+    def test_the_brainstorm_and_the_planner_leave_it_to_the_user(self):
+        template = read("templates/loc/inbox/brainstorm.md")
+        self.assertLess(template.index("## User's section"), template.index("## Topic"))
+        self.assertIn("A model writes here only when the user names this section", template)
+        brainstorm = read("skills/loc-brainstorm/SKILL.md")
+        self.assertIn("Write there only when the user names it", brainstorm)
+        self.assertIn("\"add this to the brainstorm\" goes to your part", brainstorm)
+        self.assertIn("Leave `## User's section` empty", read("skills/loc-planning/references/plan.md"))
+
+
+class PlaygroundTest(unittest.TestCase):
+    """024 B-26, B-27, B-29: a brainstorm takes everything and is cleared once, when the user says to go with it."""
+
+    def test_a_brainstorm_asks_for_no_look_and_no_choice(self):
+        brainstorm = read("skills/loc-brainstorm/SKILL.md")
+        self.assertNotIn("visual direction", brainstorm)
+        self.assertIn("contradictions and fantasies too", brainstorm)
+        self.assertIn("you ask for no choice between them now", brainstorm)
+
+    def test_go_with_it_clears_the_brainstorm_in_one_round(self):
+        approval = read("skills/loc-brainstorm/SKILL.md").split("## Approval", 1)[1]
+        self.assertIn("in one `AskUserQuestion` round", approval)
+        self.assertIn("marked `(put off)` and is not planned", approval)
+        self.assertLess(approval.index("(put off)"), approval.index("approved <date>"))
+
+
 class StuckLadderTest(unittest.TestCase):
     """poe: 28 architect calls, no question to the user after day one, stuck 017 -> plan 024 -> stuck 021."""
 

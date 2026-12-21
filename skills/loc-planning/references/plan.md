@@ -58,7 +58,7 @@ Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`
 
 `<group>`: the highest group in the queue of open plans (`sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/plan_queue.py`) + 1, an empty queue gives `1`; the `pm` agent sets its real place in step 7. Several plans from one input: create them in dependency order.
 
-The file comes from the template with all sections. Fill them in English:
+The file comes from the template with all sections. Leave `## User's section` empty: it is the user's. Fill the rest in English:
 
 - **Goal**: what works afterwards, in terms the user can check.
 - **Acceptance criteria**: what QA checks at the plan's end (below).

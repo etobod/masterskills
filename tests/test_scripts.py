@@ -174,6 +174,7 @@ class NewProjectTest(unittest.TestCase):
         self.assertEqual(self.files(), ["loc", "loc/inbox", "loc/inbox/001-U-brainstorm-project.md", "loc/inbox/done"])
         text = (self.project / report["brainstorm"]).read_text(encoding="utf-8")
         self.assertIn("## Project\n- **For:** <", text)
+        self.assertLess(text.index("## User's section"), text.index("## Topic"))  # 024 B-20, AC-14
         again = json.loads(self.init().stdout)
         self.assertEqual(again["brainstorm"], report["brainstorm"])
         self.assertEqual(again["created"], [])

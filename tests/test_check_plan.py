@@ -112,6 +112,15 @@ class CheckPlanTest(unittest.TestCase):
         text = plan("### M1 — opis\n")
         return text.replace("## Not defended against\n- none\n", section)
 
+    def test_the_users_section_is_not_checked(self):
+        # 024 B-21, AC-15: the human's scratchpad passes whatever it says; no milestone comes from it.
+        text = plan("### M1 — opis\n").replace("## Goal\n", "## User's section\n- TODO <ask Ann>: add dark mode\n\n## Goal\n", 1)
+        code, out = self.run_check(text)
+        self.assertEqual((code, out["issues"]), (0, []))
+        self.assertEqual(out["milestones"], 1)
+        template = (ROOT / "templates" / "loc" / "inbox" / "plan.md").read_text(encoding="utf-8")
+        self.assertLess(template.index("## User's section"), template.index("## Goal"))
+
     def test_a_milestone_holds_no_check(self):
         # Issue #61: one check, at the plan's end; a milestone holds no proof, test run or performer.
         for line, what in (("**Proof:** `python app.py` → `OK`", "**Proof:**"),
