@@ -100,10 +100,6 @@ class LeftoverTest(unittest.TestCase):
         second = leftover(cwd, "look", "y", plan="loc/inbox/done/005-plan-2-medium-export.md")
         self.assertEqual(second["file"], first["file"])
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def test_work_outside_a_plan_names_itself_with_source(self):
         # 024 B-54, B-58: loc-debug runs outside a plan and leaves its file by the same rule.
         cwd = project(self)
@@ -129,3 +125,7 @@ if __name__ == "__main__":
         self.assertEqual(len(list((cwd / "loc" / "inbox").glob("*-U-user-*.md"))), 1)
         wrong = leftover(cwd, "errors", "x", PLAN, "--file", "loc/inbox/005-plan-2-medium-export.md")
         self.assertEqual(wrong["code"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

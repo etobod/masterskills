@@ -109,7 +109,13 @@ def next_step(section: list, text: str) -> list:
     plan = PLAN.search(text)
     current = None if previous.startswith(OPEN) else PLAN.search(previous)
     steps = STEPS.match(info.get("Steps", ""))
-    if plan and steps and not (current and current[1] == plan[1]):
+    new_plan = plan and not (current and current[1] == plan[1])
+    until = UNTIL.match(info.get("Limit", ""))
+    if new_plan and until and datetime.datetime.now() >= datetime.datetime.strptime(until[1], TIME):
+        # 029 #1: the Stop hook looks at the clock only at the end of a turn.
+        print(json.dumps({"error": f"time limit reached ({until[1]}): start no new plan, check the stop rules"}))
+        return None
+    if new_plan and steps:
         if int(steps[1]) >= int(steps[2]):
             # A plan started past the cap would be stopped by the Stop hook mid-run.
             print(json.dumps({"error": f"step cap reached ({steps[1]} of {steps[2]}): start no new plan, "

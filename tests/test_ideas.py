@@ -58,7 +58,7 @@ class PrdBeforePlanTest(unittest.TestCase):
         # A second run on the same input must not ask again: the director looped, one question per pass.
         self.assertIn("An open `PRD:` question with this input as `**Source:**` already asks it: unanswered, point to it", step)
         self.assertIn("answered under `## Resolution`, apply the answer (`references/prd.md`), then plan", step)
-        self.assertIn("the item waits for the user on that `U` file, never run again before its answer",
+        self.assertIn("it and the plans from its input wait on that `U` file until answered",
                       read("skills/loc-director/SKILL.md"))
 
 

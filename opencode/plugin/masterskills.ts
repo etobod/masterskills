@@ -99,8 +99,8 @@ export const Masterskills = async ({ directory, client }: { directory: string; c
 
   // The Stop hooks (the director's course). OpenCode has no Stop event: when the main session
   // goes idle the hook runs, and a "block" sends its reason as the next message. After one push,
-  // the next idle counts as `stop_hook_active`, as in Claude Code, so a waiting session is not
-  // pushed in a loop. Agents' sessions (with a parent) are never pushed.
+  // the next idle counts as `stop_hook_active`, as in Claude Code; the hook pushes it again only
+  // while no step is started, a few times at most. Agents' sessions (with a parent) are never pushed.
   async function stop(id: string) {
     const names = hooksFor("Stop", "")
     if (!id || !names.length) return

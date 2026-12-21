@@ -197,6 +197,38 @@ class StopHookTest(unittest.TestCase):
         self.assertIn("**State:** open", section(cwd))
         self.assertIn("**Steps:** 1 of 11", section(cwd))
 
+    def test_a_second_stop_with_no_step_started_blocks_again_a_few_times(self):
+        # 029 #8: two stops in a row ended the turn with the queue unfinished and no stop report.
+        cwd = project(self)
+        course(cwd, "start", "--limit", "goal", "--agreed", "x", "--item", "plan 084")
+        self.assertEqual(json.loads(stop_hook(cwd).stdout)["decision"], "block")
+        self.assertEqual(json.loads(stop_hook(cwd, active=True).stdout)["decision"], "block")
+        self.assertEqual(json.loads(stop_hook(cwd, active=True).stdout)["decision"], "block")
+        self.assertEqual(stop_hook(cwd, active=True).stdout.strip(), "")
+        self.assertIn("**State:** open", section(cwd))
+
+    def test_no_new_plan_starts_past_the_time_limit(self):
+        # 029 #1: the clock was checked only at the end of a turn, so a plan started after 21:00.
+        cwd = project(self)
+        course(cwd, "start", "--limit", f"until {minutes(-5)}", "--agreed", "x", "--item", "plan 084")
+        result = course(cwd, "next", "--text", "loc-orchestrate 084")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("time limit reached", json.loads(result.stdout)["error"])
+        self.assertIn("**Steps:** 0 of 11", section(cwd))
+
+    def test_the_time_limit_lets_a_running_plan_finish(self):
+        cwd = project(self)
+        course(cwd, "start", "--limit", f"until {minutes(60)}", "--agreed", "x", "--item", "plan 084")
+        course(cwd, "next", "--text", "loc-orchestrate 084")
+        prd = cwd / "loc" / "PRD.md"
+        prd.write_text(re.sub(r"\*\*Limit:\*\* until .*", f"**Limit:** until {minutes(-5)}",
+                              prd.read_text(encoding="utf-8")), encoding="utf-8")
+        stop_hook(cwd)
+        self.assertIn("**State:** open", section(cwd))
+        course(cwd, "done", "--item", "plan 084")
+        stop_hook(cwd)
+        self.assertIn("**State:** stopping — time limit", section(cwd))
+
     def test_time_limit_stops_even_while_waiting(self):
         cwd = project(self)
         course(cwd, "start", "--limit", f"until {minutes(-5)}", "--agreed", "x", "--item", "plan 084")

@@ -90,7 +90,7 @@ class DecisionSkillsTest(unittest.TestCase):
                     found += 1
                     # A command in Python source may continue on the next line.
                     self.assertIn("--by", "\n".join(lines[number:number + 2]), f"{path.relative_to(ROOT)}: {line[:80]}")
-        self.assertGreaterEqual(found, 14)  # a plan's questions go to its U file through leftover.py (024 B-51)
+        self.assertGreaterEqual(found, 13)  # a plan's questions and loc-debug's leftovers go through leftover.py (024 B-51, B-58)
 
     def test_stuck_records_the_verdict_on_top(self):
         stuck = read("templates/loc/inbox/stuck.md")
