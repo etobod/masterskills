@@ -32,6 +32,16 @@ class DebugSkillTest(unittest.TestCase):
                      "loc-journal", "CLAUDE.md", "loc/TEST-PLAN.md", "e.g."):
             self.assertIn(part, text)
 
+    def test_a_fixed_bugs_test_enters_the_e2e_plan_and_an_unfixed_ones_leaves_the_tree(self):
+        # 024 B-45, B-46, B-60 (029 #4).
+        text = self.text()
+        fix = text.split("## 4. Fix the cause", 1)[1]
+        self.assertIn("an `e2e: <the bug>` row in section (f) of `loc/TEST-PLAN.md`", fix)
+        self.assertIn("the failing test's full text", text.split("## 3. Hypotheses", 1)[1].split("## 4.", 1)[0])
+        self.assertIn("then remove the test from the tree", fix)
+        self.assertIn("An unfixed bug's test never enters `loc/TEST-PLAN.md`", fix)
+        self.assertIn("goes to `loc/PATTERNS.md`", text.split("## 5. Record", 1)[1])
+
     def test_readme_lists_it(self):
         self.assertRegex((ROOT / "README.md").read_text(encoding="utf-8"), r"(?m)^\| `loc-debug` \| ")
 

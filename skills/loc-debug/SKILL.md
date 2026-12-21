@@ -12,9 +12,9 @@ Read first: the project's `CLAUDE.md` (`Commands`, `Invariants`), `loc/TEST-PLAN
 
 ## 1. Reproduce
 
-Get the bug as one command whose output shows it, e.g. `python -m pytest tests/test_export.py -k empty` → `KeyError: 'date'`, or a request with its wrong response. Use what the user gave (error text, steps, input); run it yourself. Note the exact command, input and output.
+Get the bug as one command whose output shows it, e.g. `python -m pytest tests/test_export.py -k empty` → `KeyError: 'date'`. Use what the user gave; run it yourself. Note the command, input and output.
 
-When it does not reproduce: say what you ran and what you saw, and ask the user one question for what is missing (the input, the environment, the exact steps), with an example of the answer you need. Do not go on without a reproduction.
+No reproduction: say what you ran and saw, and ask one question for what is missing (input, environment, steps), with an example answer. Do not go on without one.
 
 A regression (it worked before): find the change that broke it with `git bisect run <the command>` when the command is quick, or by halving the input or the path through the code.
 
@@ -28,13 +28,13 @@ List two or three possible causes. For each, a check that tells it apart from th
 
 Temporary logging and probe scripts go to `loc/tmp/` or are marked in the code so you can find them again; step 5 removes them all.
 
-Rounds of hypotheses go by the golden rule (rule 6): 3 alone, then 3 more with the `architect` agent in Triage mode (the rounds so far, what was ruled out). When round 6 shows no cause, stop changing code: tell the user what was ruled out, with the checks and their results, and what is left, and write the same with the reproduction and the failing test through `leftover.py` (below), so the work can be taken up later.
+Rounds of hypotheses go by the golden rule (rule 6): 3 alone, then 3 more with the `architect` agent in Triage mode (the rounds so far, what was ruled out). When round 6 shows no cause, stop changing code: tell the user what was ruled out, with the checks and their results, and what is left, and write the same with the reproduction and the failing test's full text through `leftover.py` (below), so the work can be taken up later; then remove the test from the tree.
 
 ## 4. Fix the cause
 
-Change the code where the cause is, not where the symptom shows: a missing `None` check at the crash hides a caller that should never pass `None`. The smallest change that makes the test pass; keep validation, error handling and the `Invariants`. Then run the failing test (it passes) and the project's fast suite from `CLAUDE.md` `Commands` (nothing else breaks).
+Change the code where the cause is, not where the symptom shows: a missing `None` check at the crash hides a caller that should never pass `None`. The smallest change that makes the test pass; keep validation, error handling and the `Invariants`. Then run the failing test (it passes) and the project's fast suite from `CLAUDE.md` `Commands` (nothing else breaks). The test now enters the e2e plan: an `e2e: <the bug>` row in section (f) of `loc/TEST-PLAN.md` (a part with a test file: extend that file), so every later whole e2e run checks the bug stays fixed.
 
-When the right fix is larger than one change (a design flaw, several modules, a decision the user must make): fix nothing, and write the cause, the reproduction, the failing test and the fix you propose through `leftover.py`. It writes the file by the golden rule: a `U` file for the user, or a `stuck` file the `loc-director` course plans once more.
+When the right fix is larger than one change (a design flaw, several modules, a decision the user must make): fix nothing, and write the cause, the reproduction, the failing test's full text and the fix you propose through `leftover.py`, then remove the test from the tree. An unfixed bug's test never enters `loc/TEST-PLAN.md`: it would turn every whole e2e run red; it comes back with the fix. It writes the file by the golden rule: a `U` file for the user, or a `stuck` file the `loc-director` course plans once more.
 
 ```sh
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --source "loc-debug: <bug, few words>" --part errors --text "<cause or what was ruled out, reproduction, failing test, proposed fix>"
