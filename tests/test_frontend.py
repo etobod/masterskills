@@ -35,7 +35,9 @@ class FrontendSectionTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, project, True)
         subprocess.run(["git", "init", "-q"], cwd=project, check=True)
         (project / "CLAUDE.md").write_text("## Commands\n`make test`\n", encoding="utf-8")
-        out = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "init_project.py"), "--project", "."],
+        from tests.test_scripts import describe_project
+        describe_project(project)
+        out = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "init_project.py"), "--project", ".", "--setup"],
                              cwd=project, capture_output=True, text=True, encoding="utf-8")
         report = json.loads(out.stdout)
         added = [u for u in report["updated"] if u["path"] == "CLAUDE.md"][0]["added"]

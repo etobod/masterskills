@@ -113,7 +113,7 @@ class DecisionSkillsTest(unittest.TestCase):
     def test_init_offers_git_and_a_project_brainstorm(self):
         init = read("skills/loc-init/SKILL.md")
         self.assertIn("`Run git init in <dir>` (recommended) or `No`", init)
-        self.assertIn('Skill(skill: "masterskills:loc-brainstorm"', init)
+        self.assertIn("go on as `loc-brainstorm`", init)  # 024 B-11: the project brainstorm comes first
         self.assertIn("`for <skill>`", init)
         brainstorm = read("skills/loc-brainstorm/SKILL.md")
         self.assertIn("skills/loc-init/references/frame.md", brainstorm)

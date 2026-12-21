@@ -42,6 +42,8 @@ function claudeCall(tool: string, args: any): { name: string; input: any }[] {
       return [{ name: "Grep", input: { pattern: args.pattern, path: args.path } }]
     case "task": // the plugin's agents carry Claude Code's prefix, so the agent gate knows them; OpenCode agents have no prefix, so a project agent of the same name is gated too
       return [{ name: "Agent", input: { subagent_type: `masterskills:${args.subagent_type}`, prompt: args.prompt } }]
+    case "skill": // the skill gate refuses the plugin's skills but loc-init and loc-brainstorm before a project is set up
+      return [{ name: "Skill", input: { skill: `masterskills:${args.name ?? ""}` } }]
     case "patch":
     case "apply_patch": {
       const text = String(args.patchText ?? args.patch ?? "")

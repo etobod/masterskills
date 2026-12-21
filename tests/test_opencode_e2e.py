@@ -123,8 +123,9 @@ class OpenCodeHooksTest(unittest.TestCase):
         skill = (self.config / "skills" / "loc-init" / "SKILL.md").read_text(encoding="utf-8")
         command = re.search(r"```sh\n(.+?init_project.+?)\n```", skill).group(1).replace("<dir>", self.project.as_posix())
         answer = self.run_tool("bash", {"command": command, "description": "loc-init"})
-        self.assertTrue((self.project / "loc" / "inbox").is_dir(), answer)
-        self.assertTrue((self.project / "CLAUDE.md").is_file(), answer)
+        # 024 B-11: a new project starts with its brainstorm, nothing else.
+        self.assertTrue(list((self.project / "loc" / "inbox").glob("*-U-brainstorm-project.md")), answer)
+        self.assertFalse((self.project / "CLAUDE.md").exists(), answer)
 
     def test_skills_are_slash_commands(self):
         self.model.requests.clear()

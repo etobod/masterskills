@@ -439,7 +439,8 @@ class ProjectFrameTest(unittest.TestCase):
         init = read("skills/loc-init/SKILL.md")
         self.assertIn("any other text → a **description**", init)
         self.assertIn('"From a description"', init)
-        self.assertIn("After their first answer, draft the frame", init)
+        self.assertIn("## A new project", init)  # 024 B-11: a new project is described in its brainstorm first
+        self.assertIn("never invent one", init)
         self.assertIn("nothing they wrote may be lost", read("skills/loc-init/references/frame.md"))
         brainstorm = read("skills/loc-brainstorm/SKILL.md")
         self.assertIn("skills/loc-init/references/frame.md", brainstorm)

@@ -190,6 +190,38 @@ VALID_STATE = {
 }
 
 
+class SkillGateTest(unittest.TestCase):
+    """024 B-12: before a new project is set up (no loc/PRD.md) only loc-init and loc-brainstorm run."""
+
+    def gate(self, data: dict, prd: bool = False) -> dict:
+        project = scratch_dir(self)
+        if prd:
+            (project / "loc").mkdir()
+            (project / "loc" / "PRD.md").write_text("# PRD\n", encoding="utf-8")
+        return run_hook("skill_gate.py", {"cwd": str(project), **data}, {"CLAUDE_PROJECT_DIR": str(project)})
+
+    def skill(self, name: str, prd: bool = False) -> dict:
+        return self.gate({"hook_event_name": "PreToolUse", "tool_name": "Skill", "tool_input": {"skill": name}}, prd)
+
+    def test_a_new_project_runs_only_init_and_brainstorm(self):
+        out = self.skill("masterskills:loc-planning")
+        self.assertEqual(decision(out), "deny")
+        self.assertIn("loc-brainstorm", out["hookSpecificOutput"]["permissionDecisionReason"])
+        self.assertEqual(decision(self.skill("loc-orchestrate")), "deny")
+        for name in ("masterskills:loc-init", "masterskills:loc-brainstorm", "other:loc-planning", "code-review"):
+            with self.subTest(name=name):
+                self.assertEqual(self.skill(name), {})
+
+    def test_a_set_up_project_runs_every_skill(self):
+        self.assertEqual(self.skill("masterskills:loc-planning", prd=True), {})
+
+    def test_a_typed_command_is_blocked_too(self):
+        out = self.gate({"hook_event_name": "UserPromptSubmit", "prompt": "/masterskills:loc-qa 003"})
+        self.assertEqual(out.get("decision"), "block")
+        self.assertEqual(self.gate({"hook_event_name": "UserPromptSubmit", "prompt": "/loc-init a diary app"}), {})
+        self.assertEqual(self.gate({"hook_event_name": "UserPromptSubmit", "prompt": "what does loc-qa do?"}), {})
+
+
 class StateCheckTest(unittest.TestCase):
     def context(self, rel: str, text: str, tool: str = "Write") -> str:
         project = scratch_dir(self)

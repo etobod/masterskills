@@ -42,7 +42,7 @@ Step 5 -> 6 (lighter plan runs: acceptance criteria, one QA step at the end):
     the file is renamed `NNN.format5.json`, kept for reference, so no run resumes
     with gates format 6 no longer has.
 
-Step 6 -> 7 (acceptance criteria of the format, `format_check.py` P7-01 ... P7-13):
+Step 6 -> 7 (acceptance criteria of the format, `format_check.py` P7-01 ... P7-14):
   - adds what a script can: `loc/state/`, `loc/review/` and the other directories, missing
     documents (`loc/TEST-PLAN.md` among them), the `## Decisions`, `## Priorities` and
     `## Directions` headings of `loc/PRD.md`, missing `CLAUDE.md` sections and the `## Tests`
@@ -449,6 +449,8 @@ def step_6_to_7(project: Path, report: dict) -> None:
     init_project.ensure_gitignore(project, done)
     init_project.ensure_settings(project, done)
     init_project.ensure_launcher(project, done, "")
+    init_project.move_foreign_skills(project, done)
+    report["changed"] += [entry["from"] for entry in done.get("moved", [])]
     report["changed"] += [entry["path"] for entry in done["updated"]] + done["created"]
     report["unmapped"] = parts_map.add_unmapped(project)
     if report["unmapped"]:
@@ -486,7 +488,9 @@ STEPS = {1: step_1_to_2, 2: step_2_to_3, 3: step_3_to_4, 4: step_4_to_5, 5: step
 
 def migrate(project: Path) -> dict:
     loc = project / "loc"
-    start = read_format(loc)
+    import init_project
+    seeded = init_project.is_new(project) and not (loc / "PRD.md").exists()  # a new project is set up, not migrated
+    start = None if seeded else read_format(loc)
     report = {"project": project.as_posix(), "from": start, "to": start, "renamed": [], "changed": [],
               "translate": [], "harvest": False, "deferred": [], "checks": [], "rework": [], "stopped": [],
               "regroup": False, "unmapped": [], "failed": []}

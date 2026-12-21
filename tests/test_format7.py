@@ -51,7 +51,9 @@ class Project:
                               capture_output=True, text=True, encoding="utf-8", env=os.environ.copy())
 
     def init(self) -> dict:
-        return json.loads(self.run_script("init_project.py").stdout)
+        from tests.test_scripts import describe_project
+        describe_project(self.project)
+        return json.loads(self.run_script("init_project.py", "--setup").stdout)
 
     def fill_frame(self) -> None:
         prd = self.project / "loc" / "PRD.md"
@@ -99,6 +101,7 @@ class FormatCheckTest(Project, unittest.TestCase):
                 "# 004 — X\n\n**Status:** open\n\n### M1 — x\n**Criteria:**\n- K1: x → `t.py::t`\n", encoding="utf-8"),
             "P7-12": lambda: (self.project / ".gitignore").write_text("node_modules/\n", encoding="utf-8"),
             "P7-13": lambda: (loc / "moves.md").unlink(),
+            "P7-14": lambda: self.own_command("loc-complete"),
         }
         for item_id, make_gap in gaps.items():
             with self.subTest(item_id):
@@ -111,6 +114,37 @@ class FormatCheckTest(Project, unittest.TestCase):
                 finally:
                     self.restore(before)
         self.assertTrue(format_check.check(self.project)["ok"])
+
+    def own_command(self, name: str) -> Path:
+        path = self.project / ".claude" / "commands" / f"{name}.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"# {name}\nReview, fix, test, commit.\n", encoding="utf-8")
+        return path
+
+    def test_a_loc_skill_that_is_not_the_plugins_moves_to_loc_tmp(self):
+        # 024 B-08, B-09: no project loc-* skill but the plugin's; it leaves .claude/ unchanged, no replacement.
+        self.init()
+        self.fill_frame()
+        command = self.own_command("loc-complete")
+        skill = self.project / ".claude" / "skills" / "loc-foo" / "SKILL.md"
+        own = self.project / ".claude" / "skills" / "qa-api" / "SKILL.md"
+        for path in (skill, own):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"# {path.parent.name}\n", encoding="utf-8")
+        problem = self.items()["P7-14"]["problem"]
+        self.assertIn(".claude/commands/loc-complete.md", problem)
+        self.assertIn(".claude/skills/loc-foo", problem)
+        self.assertNotIn("qa-api", problem)
+        report = self.init()
+        self.assertEqual(sorted(entry["to"] for entry in report["moved"]),
+                         ["loc/tmp/.claude/commands/loc-complete.md", "loc/tmp/.claude/skills/loc-foo"])
+        self.assertFalse(command.exists())
+        self.assertFalse(skill.parent.exists())
+        self.assertEqual(read(self.project / "loc" / "tmp" / ".claude" / "commands" / "loc-complete.md"),
+                         "# loc-complete\nReview, fix, test, commit.\n")
+        self.assertEqual(read(self.project / "loc" / "tmp" / ".claude" / "skills" / "loc-foo" / "SKILL.md"), "# loc-foo\n")
+        self.assertTrue(own.is_file())
+        self.assertTrue(self.items()["P7-14"]["ok"])
 
     def files(self) -> dict:
         return {path.relative_to(self.project).as_posix(): path for path in self.project.rglob("*")

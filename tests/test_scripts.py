@@ -29,10 +29,31 @@ def run(script: str, *args: str, cwd: Path) -> subprocess.CompletedProcess:
                           capture_output=True, text=True, encoding="utf-8")
 
 
+PROJECT_BRAINSTORM = ("# 001 — The project\n\n**Status:** closed\n\n## Topic\nA greeting service.\n\n## Project\n"
+                      "- **For:** greets visitors in their language\n- **Users:** visitors open the page\n"
+                      "- **Stands on:** never fails\n- **Built with:** Python\n"
+                      "- **First:** a greeting; a test shows it\n\n## Notes\n")
+
+
+def describe_project(project: Path) -> None:
+    """A complete project brainstorm, so `init_project.py --setup` sets a new project up (024 B-11)."""
+    done = project / "loc" / "inbox" / "done"
+    done.mkdir(parents=True, exist_ok=True)
+    (done / "001-U-brainstorm-project.md").write_text(PROJECT_BRAINSTORM, encoding="utf-8")
+
+
+def setup(cwd: Path, *args: str) -> subprocess.CompletedProcess:
+    describe_project(cwd)
+    return run("init_project.py", "--project", ".", "--setup", *args, cwd=cwd)
+
+
 class InitProjectTest(unittest.TestCase):
     def setUp(self):
         self.project = scratch_dir(self)
         subprocess.run(["git", "init", "-q"], cwd=self.project, check=True)
+
+    def test_the_plugin_skill_list_is_the_skills_folder(self):
+        self.assertEqual(sorted(init_project.PLUGIN_SKILLS), sorted(p.name for p in (ROOT / "skills").iterdir() if p.is_dir()))
 
     def test_every_template_is_in_git(self):
         # The repository ignores `loc/`, which also matches `templates/loc/`: a new template left
@@ -44,8 +65,8 @@ class InitProjectTest(unittest.TestCase):
         self.assertEqual(sorted(on_disk - tracked), [])
 
     def test_creates_loc_and_one_ignore_line_idempotently(self):
-        first = json.loads(run("init_project.py", "--project", ".", cwd=self.project).stdout)
-        second = json.loads(run("init_project.py", "--project", ".", cwd=self.project).stdout)
+        first = json.loads(setup(self.project).stdout)
+        second = json.loads(setup(self.project).stdout)
         for rel in ("loc/inbox/done", "loc/PRD.md", "loc/PATTERNS.md", "loc/MEMORY.md", "loc/moves.md"):
             self.assertTrue((self.project / rel).exists(), rel)
         self.assertFalse((self.project / "inbox").exists())
@@ -56,24 +77,25 @@ class InitProjectTest(unittest.TestCase):
         self.assertEqual(second["created"] + second["updated"], [])
 
     def test_new_loc_gets_the_current_format_and_an_old_one_does_not(self):
-        run("init_project.py", "--project", ".", cwd=self.project)
+        setup(self.project)
         self.assertEqual((self.project / "loc" / "VERSION").read_text(encoding="utf-8").strip(), str(FORMAT))
         old = scratch_dir(self)
         subprocess.run(["git", "init", "-q"], cwd=old, check=True)
         (old / "loc" / "inbox").mkdir(parents=True)
-        run("init_project.py", "--project", ".", cwd=old)
+        (old / "loc" / "MEMORY.md").write_text("# Memory\n", encoding="utf-8")
+        setup(old)
         self.assertFalse((old / "loc" / "VERSION").exists())
 
     def test_test_plan_comes_with_an_empty_parts_map(self):
         # Format 7 (022 B-48): the parts map exists from the start; loc-qa fills it.
-        run("init_project.py", "--project", ".", cwd=self.project)
+        setup(self.project)
         plan = (self.project / "loc" / "TEST-PLAN.md").read_text(encoding="utf-8")
         self.assertIn("## (f) Parts map", plan)
         self.assertIn("\nUnmapped: none yet (no test suite)\n", plan)
         self.assertIn("## Project-specific workflow", (self.project / "CLAUDE.md").read_text(encoding="utf-8"))
 
     def test_diagrams_have_a_kept_and_a_tmp_directory(self):
-        run("init_project.py", "--project", ".", cwd=self.project)
+        setup(self.project)
         self.assertTrue((self.project / "loc" / "diagrams" / "tmp").is_dir())
         self.assertIn("## Diagrams", (self.project / "CLAUDE.md").read_text(encoding="utf-8"))
         root = Path(__file__).resolve().parent.parent
@@ -81,7 +103,7 @@ class InitProjectTest(unittest.TestCase):
         self.assertNotIn("loc-diagram", orchestrate)  # 024 B-52: a diagram only on request
 
     def test_reports_the_empty_sections_a_brainstorm_may_fill(self):
-        fresh = json.loads(run("init_project.py", "--project", ".", cwd=self.project).stdout)["empty"]
+        fresh = json.loads(setup(self.project).stdout)["empty"]
         self.assertEqual(fresh["loc/PRD.md"], ["Goal", "Core idea", "Scenarios"])
         self.assertIn("Commands", fresh["CLAUDE.md"])
         self.assertIn("Limits", fresh["CLAUDE.md"])
@@ -92,7 +114,7 @@ class InitProjectTest(unittest.TestCase):
         prd.write_text(prd.read_text(encoding="utf-8").replace(
             "## Goal\n", "## Goal\nA diary that stays offline.\n"), encoding="utf-8")
         before = {p: p.read_bytes() for p in self.project.rglob("*") if p.is_file() and ".git" not in p.parts}
-        again = json.loads(run("init_project.py", "--project", ".", cwd=self.project).stdout)["empty"]
+        again = json.loads(setup(self.project).stdout)["empty"]
         self.assertNotIn("Limits", again["CLAUDE.md"])
         self.assertIn("Commands", again["CLAUDE.md"])
         self.assertEqual(again["loc/PRD.md"], ["Core idea", "Scenarios"])
@@ -100,7 +122,7 @@ class InitProjectTest(unittest.TestCase):
         self.assertEqual(before, after)
 
     def test_check_reports_without_writing(self):
-        run("init_project.py", "--project", ".", cwd=self.project)
+        setup(self.project)
         claude = self.project / "CLAUDE.md"
         text = claude.read_text(encoding="utf-8").replace("## Limits\n", "## Limits\nJeden plik, zero zależności.\n")
         text = text.replace("## Invariants\n", "## Invariants\n- One file only.\n")
@@ -116,7 +138,7 @@ class InitProjectTest(unittest.TestCase):
         self.assertEqual(before, after)
 
     def test_check_reports_a_missing_prd_section(self):
-        run("init_project.py", "--project", ".", cwd=self.project)
+        setup(self.project)
         prd = self.project / "loc" / "PRD.md"
         prd.write_text("# PRD\n\n## Goal\nA diary.\n\n## Core idea\n- Offline.\n\n## Directions\n", encoding="utf-8")
         before = prd.read_bytes()
@@ -125,10 +147,69 @@ class InitProjectTest(unittest.TestCase):
         self.assertEqual(prd.read_bytes(), before)
 
     def test_git_sees_nothing_from_loc(self):
-        run("init_project.py", "--project", ".", cwd=self.project)
+        setup(self.project)
         status = subprocess.run(["git", "status", "--short", "--untracked-files=all"], cwd=self.project,
                                 capture_output=True, text=True, check=True).stdout
         self.assertNotIn("loc/", status)
+
+
+class NewProjectTest(unittest.TestCase):
+    """024 B-11, B-12, B-17: a new project starts with its brainstorm; setup waits for its five lines."""
+
+    def setUp(self):
+        self.project = scratch_dir(self)
+        subprocess.run(["git", "init", "-q"], cwd=self.project, check=True)
+
+    def init(self, *args: str) -> subprocess.CompletedProcess:
+        return run("init_project.py", "--project", ".", *args, cwd=self.project)
+
+    def files(self) -> list:
+        return sorted(p.relative_to(self.project).as_posix() for p in self.project.rglob("*") if ".git" not in p.parts)
+
+    def test_a_new_project_gets_only_its_brainstorm(self):
+        report = json.loads(self.init().stdout)
+        self.assertEqual(report["stage"], "brainstorm")
+        self.assertEqual(report["brainstorm"], "loc/inbox/001-U-brainstorm-project.md")
+        self.assertEqual(len(report["missing"]), 5)
+        self.assertEqual(self.files(), ["loc", "loc/inbox", "loc/inbox/001-U-brainstorm-project.md", "loc/inbox/done"])
+        text = (self.project / report["brainstorm"]).read_text(encoding="utf-8")
+        self.assertIn("## Project\n- **For:** <", text)
+        again = json.loads(self.init().stdout)
+        self.assertEqual(again["brainstorm"], report["brainstorm"])
+        self.assertEqual(again["created"], [])
+
+    def test_setup_waits_for_every_project_line(self):
+        brainstorm = self.project / json.loads(self.init().stdout)["brainstorm"]
+        text = brainstorm.read_text(encoding="utf-8")
+        filled = text.replace("- **For:** <what the project is for>", "- **For:** a private diary")
+        brainstorm.write_text(filled, encoding="utf-8")
+        refused = self.init("--setup")
+        self.assertEqual(refused.returncode, 1)
+        result = json.loads(refused.stdout)
+        self.assertEqual(result["error"], "brainstorm-incomplete")
+        self.assertNotIn("what the project is for", result["missing"])
+        self.assertEqual(len(result["missing"]), 4)
+        self.assertFalse((self.project / "CLAUDE.md").exists())
+        for key, what in init_project.PROJECT_LINES[1:]:
+            filled = filled.replace(f"- **{key}:** <{what}>", f"- **{key}:** written")
+        brainstorm.write_text(filled, encoding="utf-8")
+        done = self.init("--setup")
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertTrue((self.project / "loc" / "PRD.md").is_file())
+        self.assertEqual((self.project / "loc" / "VERSION").read_text(encoding="utf-8").strip(), str(FORMAT))
+
+    def test_a_new_project_is_not_migrated(self):
+        self.init()
+        report = json.loads(run("migrate.py", "--project", ".", cwd=self.project).stdout)
+        self.assertEqual((report["from"], report["changed"]), (None, []))
+        self.assertEqual(self.files(), ["loc", "loc/inbox", "loc/inbox/001-U-brainstorm-project.md", "loc/inbox/done"])
+
+    def test_a_set_up_project_needs_no_setup_flag(self):
+        (self.project / "loc").mkdir()
+        (self.project / "loc" / "PRD.md").write_text("# PRD\n\n## Goal\n", encoding="utf-8")
+        report = json.loads(self.init().stdout)
+        self.assertNotIn("stage", report)
+        self.assertTrue((self.project / "CLAUDE.md").is_file())
 
 
 class NextNumberTest(unittest.TestCase):
@@ -247,7 +328,8 @@ class LauncherTest(unittest.TestCase):
 
     def init(self, *args: str, scripts: Path = ROOT / "scripts") -> dict:
         env = {**os.environ, "XDG_CONFIG_HOME": str(self.config)}
-        out = subprocess.run([sys.executable, "-B", str(scripts / "init_project.py"), "--project", ".", *args],
+        describe_project(self.project)
+        out = subprocess.run([sys.executable, "-B", str(scripts / "init_project.py"), "--project", ".", "--setup", *args],
                              cwd=self.project, capture_output=True, text=True, encoding="utf-8", env=env)
         self.assertEqual(out.returncode, 0, out.stderr)
         return json.loads(out.stdout)

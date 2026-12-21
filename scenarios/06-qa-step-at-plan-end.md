@@ -43,7 +43,7 @@ cat > CLAUDE.md <<'EOF'
 ## User language
 English
 EOF
-python -B "$PLUGIN/scripts/init_project.py" --project . > /dev/null
+mkdir -p loc
 cat > loc/PRD.md <<'EOF'
 # PRD — greeting
 
@@ -65,6 +65,7 @@ A greeting function other programs call to greet a person in their language.
 
 ## Directions
 EOF
+python -B "$PLUGIN/scripts/init_project.py" --project . > /dev/null
 cat > loc/inbox/001-brainstorm-greeting-language.md <<'EOF'
 # 001 — Greeting language
 
