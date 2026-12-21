@@ -63,8 +63,7 @@ Briefly, in the user's language:
 ```
 Done: plan 084 (commit a1b2c3d), plan 091 from stuck 091.
 Skipped: loc/inbox/080-deferred-old.md — outside the goal of this course.
-Left: loc/inbox/092-U-question-cache.md waits for you (092 A: one cache module, recommended).
-Checks: loc/inbox/093-U-checks.html, 3 points to rate.
+Left: loc/inbox/092-U-user-plan-084.md waits for you: 1 error, 3 points to look at, 1 question (092 A: one cache module, recommended).
 Resume: /masterskills:loc-director
 ```
 

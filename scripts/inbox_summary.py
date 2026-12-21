@@ -2,7 +2,7 @@
 """List what the project has waiting: open inbox files and plan state files.
 
 Open files are `loc/inbox/*.md` (never `loc/inbox/done/`), named `NNN-[U-]<type>-<desc>.md`; `U` marks a file
-that waits for the user, and those come first. The manual checks sheet `NNN-U-checks.html` is listed too,
+that waits for the user, and those come first. The manual checks sheet `NNN-U-checks.html` of an older run is listed too,
 with its `<title>`.
 State files are `loc/state/*.json` of runs not yet done, newest first. A
 project without `loc/inbox/` gives an empty list, not an error.

@@ -28,7 +28,7 @@
 <what is built>
 <!-- A milestone holds no check (no proof, test or review): the QA step checks the whole plan once, at its end, against ## Acceptance criteria. -->
 <!-- A search milestone (a number to improve, missing the target accepted): `**Kind:** search` and its fields, see skills/loc-orchestrate/references/search.md. -->
-<!-- Optional, only for what no command can see (look, feel, a real device): `**Manual check:** <steps and what the user looks at>`, put on the checks sheet at the plan's end. -->
+<!-- Optional, only for what no command can see (look, feel, a real device): `**Manual check:** <steps and what the user looks at>`, put in the To look at part of the plan's U file at its end. -->
 
 ## Risks and decisions
 - <a risk or a decision, referring to B-xx or a `question` file>

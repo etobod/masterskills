@@ -1,6 +1,6 @@
 # Design: milestones that change what the user sees
 
-With a user interface: the `designer` agent builds, `ui_check.py` measures, the `design-critic` agent judges, and the user rates it on the checks sheet.
+With a user interface: the `designer` agent builds, `ui_check.py` measures, the `design-critic` agent judges, and the user looks at it from the plan's U file.
 
 ## `## Frontend` in `CLAUDE.md`
 
@@ -52,7 +52,7 @@ Then a note per reference, `loc/tmp/design/references/ref-<k>.md`: its address, 
 
 ## End of the plan
 
-In the QA step (`references/qa.md`), when the plan changed what the user sees:
+In the review at the plan's end (`references/qa.md`), when the plan changed what the user sees:
 
 1. **Checks** of every changed page, each exiting 0 (with `Screenshots: declined`, only the second); a page from a dev server adds `--serve "<its start command>"`:
 
@@ -63,14 +63,8 @@ In the QA step (`references/qa.md`), when the plan changed what the user sees:
 
    A defect (horizontal scroll, cut-off text, contrast below WCAG AA, no visible focus, a raw colour or size outside the tokens) is a Blocking finding of the round.
 2. **Screenshots**: `ui_check.py --url <page> --widths <Widths> --out loc/tmp/design/shots/<NNN> --name M<n>`, and the `Scene views` command for such a state the plan changed. None with `Screenshots: declined`.
-3. **Full review**: the `design-critic` agent in `full` mode, with the screenshots, the direction, the tokens, the references and the changed files. Its findings to fix go to the `designer`; after each round the checks and screenshots run again, within the QA step's 3 rounds.
-4. **Checks sheet**, after the QA step (`references/run.md` §5 step 4, which then deletes `loc/tmp/design/shots/<NNN>/`): one point per changed screen, with its screenshots and a reference beside them:
-
-   ```sh
-   sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/checks.py --add --plan <NNN> --milestone <M> --title "Look of <screen>" --step "Open <page>" --look "<what the direction promised>" --image "loc/tmp/design/shots/<NNN>/M<n>-375.png | 375 px" --image "loc/tmp/design/shots/<NNN>/M<n>-1440.png | 1440 px" --reference "loc/tmp/design/references/ref-1-1440.png | reference"
-   ```
-
-   A `fix` rating becomes a `deferred` file.
+3. **Full review**: the `design-critic` agent in `full` mode, with the screenshots, the direction, the tokens, the references and the changed files. Its findings to fix go to the `designer`; after each round the checks and screenshots run again, within the review's rounds (the golden rule).
+4. **To look at**, after the review: one point per changed screen through `leftover.py --part look` (`references/qa.md`), naming the page, what the direction promised and the screenshots in `loc/tmp/design/shots/<NNN>/` beside a reference. The user looks when they like; a point they want changed becomes a `deferred` file.
 
 ## A design plugin
 

@@ -87,8 +87,8 @@ class DesignFlowTest(unittest.TestCase):
         text = read("skills/loc-orchestrate/references/design.md")
         for part in ("`designer` agent", "`design-critic` agent in `full` mode",
                      "ui_check.py --detect", "--check", "--tokens <Tokens>", "added to the state file's `questions`", "declined <date>",
-                     "loc/tmp/design/references", "general words", "never assets", "checks.py --add", "--reference",
-                     "within the QA step's 3 rounds"):
+                     "loc/tmp/design/references", "general words", "never assets", "leftover.py --part look", "beside a reference",
+                     "within the review's rounds (the golden rule)"):
             self.assertIn(part, text)
 
     def test_skills_point_to_the_reference(self):
