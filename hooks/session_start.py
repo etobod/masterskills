@@ -132,6 +132,21 @@ def ci_section(project: Path) -> str:
     return f"\n\n{check}" if check else ""
 
 
+def version_section() -> str:
+    """Claude Code restores a skill's text, after compaction, from the plugin version last used
+    in the session, not the installed one; the installed root lets the model tell the copies apart."""
+    if os.environ.get("MASTERSKILLS_PYTHON"):
+        return ""  # OpenCode installs the skills themselves: no older copy to tell apart
+    root = (os.environ.get("CLAUDE_PLUGIN_ROOT") or str(PLUGIN_ROOT)).replace("\\", "/")
+    try:
+        version = json.loads((PLUGIN_ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
+    except (OSError, ValueError, KeyError):
+        return ""
+    return (f"\n\n## Plugin version\nInstalled: masterskills {version}, `{root}`. A masterskills skill text whose "
+            "base directory names another directory is an older copy kept by this conversation: read "
+            f"`{root}/skills/<name>/SKILL.md` and follow it instead.")
+
+
 def main() -> int:
     hook_input = read_input()
     project = project_dir(hook_input).resolve()
@@ -139,7 +154,7 @@ def main() -> int:
     rules = (PLUGIN_ROOT / "rules" / "core.md").read_text(encoding="utf-8").strip()
     summary = summarize(project)
 
-    context = f"{rules}\n\n{frame_section(project)}{inbox_section(summary)}{migration_section(project)}{ci_section(project)}{mutation}\n"
+    context = f"{rules}\n\n{frame_section(project)}{inbox_section(summary)}{migration_section(project)}{ci_section(project)}{mutation}{version_section()}\n"
     output = {
         "hookSpecificOutput": {
             "hookEventName": "SessionStart",

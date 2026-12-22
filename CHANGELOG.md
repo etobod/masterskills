@@ -2,6 +2,10 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.35.2 — 2026-12-22
+
+- After a plugin update, Claude Code can restore a skill's text from the version last used in a long session, after compaction. The session-start note now names the installed version and its directory: a skill text from another directory is an older copy, and the model reads `SKILL.md` from the installed one instead (issue #75).
+
 ## 2.35.1 — 2026-12-22
 
 - README: the flow and the golden rule are drawn pictures, light and dark (`docs/img/`, made by `docs/img/build.py`), in place of the Mermaid and text diagrams; the paragraph under them is four short points (issue #69). No skill changes.

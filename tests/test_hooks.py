@@ -398,6 +398,17 @@ class SessionStartTest(unittest.TestCase):
         self.assertEqual(len(matchers), 1)
         self.assertEqual(set(matchers[0].split("|")), {"startup", "resume", "clear", "compact"})
 
+    def test_names_the_installed_version_so_an_older_skill_text_is_replaced(self):
+        project = scratch_dir(self)
+        (project / "loc" / "inbox" / "done").mkdir(parents=True)
+        version = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
+        env = {"CLAUDE_PROJECT_DIR": str(project), "CLAUDE_PLUGIN_ROOT": "C:/cc/masterskills/9.9.9"}
+        text = run_hook("session_start.py", {"cwd": str(project)}, env)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn(f"Installed: masterskills {version}, `C:/cc/masterskills/9.9.9`", text)
+        self.assertIn("read `C:/cc/masterskills/9.9.9/skills/<name>/SKILL.md` and follow it instead", text)
+        out = run_hook("session_start.py", {"cwd": str(project)}, {**env, "MASTERSKILLS_PYTHON": "python"})
+        self.assertNotIn("## Plugin version", out["hookSpecificOutput"]["additionalContext"])
+
     def test_inbox_command_follows_the_python_of_opencode(self):
         project = scratch_dir(self)
         (project / "loc" / "inbox" / "done").mkdir(parents=True)
