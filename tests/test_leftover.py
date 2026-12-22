@@ -55,6 +55,24 @@ class LeftoverTest(unittest.TestCase):
         self.assertIn("- `app.py:9` — an empty list crashes", errors)
         self.assertEqual(len(list((cwd / "loc" / "inbox").glob("*-U-user-*.md"))), 1)
 
+    def test_another_bug_with_a_similar_name_gets_its_own_file(self):
+        cwd = project(self)
+        first = leftover(cwd, "errors", "a", PLAN, "--source", "loc-debug: login page crash")
+        second = leftover(cwd, "errors", "b", PLAN, "--source", "loc-debug: login")
+        again = leftover(cwd, "errors", "c", PLAN, "--source", "loc-debug: login")
+        self.assertNotEqual(first["file"], second["file"])
+        self.assertEqual((again["file"], again["created"]), (second["file"], False))
+
+    def test_a_filled_file_is_no_empty_template(self):
+        # Its only placeholder is the one under ## Resolution: a session start told to fill or delete the file.
+        for course in (False, True):
+            cwd = project(self, course=course)
+            made = leftover(cwd, "errors", "`app.py:4` — the export drops the last row")
+            result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "inbox_summary.py"), "--project",
+                                     str(cwd)], capture_output=True, text=True, encoding="utf-8")
+            item = next(i for i in json.loads(result.stdout)["inbox"] if i["path"] == made["file"])
+            self.assertFalse(item.get("template"), item)
+
     def test_parts_land_under_their_own_heading(self):
         cwd = project(self)
         leftover(cwd, "look", "open the page and check the colours")

@@ -63,7 +63,7 @@ def listed(project: Path) -> list:
     try:
         if not (project / ".git").exists():
             raise OSError("not a git repository root")
-        out = subprocess.run(["git", "-C", str(project), "ls-files", "-co", "--exclude-standard"],
+        out = subprocess.run(["git", "-c", "core.quotePath=false", "-C", str(project), "ls-files", "-co", "--exclude-standard"],
                              capture_output=True, text=True, encoding="utf-8", check=True).stdout
         return [line for line in out.splitlines() if line]
     except (OSError, subprocess.CalledProcessError):

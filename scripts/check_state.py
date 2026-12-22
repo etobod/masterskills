@@ -19,7 +19,7 @@
         "qa": {"rounds": 1, "passed": true}
       },
       "deviations": [{"milestone": "M1", "rule": 1-4, "note": "...",
-                      "question": "loc/inbox/NNN-U-question-....md"}],   # rule 4: question or ruling
+                      "question": "loc/inbox/NNN-U-user-....md"}],   # rule 4: question or ruling
       "next_action": "exactly what to do next",
       "updated": "YYYY-MM-DD HH:MM",
       "questions": [{"file": "loc/inbox/NNN-U-question-....md", "ask": "one line"}]  # optional
@@ -93,7 +93,7 @@ NOTES = "Review notes"
 NOTE = re.compile(r"^- (non-blocking|suggestion|unrealistic|enough|let go) \((M\d+ (?:code-review|design)|review|qa|final-review|planning|architect)\): (.+)$")
 PRODUCER = re.compile(r"Who produces it:\s*(.+)$")
 REASON = re.compile(r"Reason:\s*(.+)$")
-QUESTION = re.compile(r"^loc/inbox/(done/)?\d{3,}-(U-)?question-[^/]+\.md$")
+QUESTION = re.compile(r"^loc/inbox/(done/)?\d{3,}-((U-)?question|U-user)-[^/]+\.md$")
 RULING = re.compile(r"\(architect, \d{4}-\d{2}-\d{2}\)")
 HASH = re.compile(r"^[0-9a-f]{7,40}$")
 STATUS = re.compile(r"^\*\*Status:\*\*\s*(.*?)\s*$", re.MULTILINE)

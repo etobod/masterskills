@@ -34,10 +34,16 @@ Rounds of hypotheses go by the golden rule (rule 6): 3 alone, then 3 more with t
 
 Change the code where the cause is, not where the symptom shows: a missing `None` check at the crash hides a caller that should never pass `None`. The smallest change that makes the test pass; keep validation, error handling and the `Invariants`. Then run the failing test (it passes) and the project's fast suite from `CLAUDE.md` `Commands` (nothing else breaks). The test now enters the e2e plan: an `e2e: <the bug>` row in section (f) of `loc/TEST-PLAN.md` (a part with a test file: extend that file), so every later whole e2e run checks the bug stays fixed.
 
-When the right fix is larger than one change (a design flaw, several modules, a decision the user must make): fix nothing, and write the cause, the reproduction, the failing test's full text and the fix you propose through `leftover.py`, then remove the test from the tree. An unfixed bug's test never enters `loc/TEST-PLAN.md`: it would turn every whole e2e run red; it comes back with the fix. It writes the file by the golden rule: a `U` file for the user, or a `stuck` file the `loc-director` course plans once more.
+When the right fix is larger than one change (a design flaw, several modules, a decision the user must make): fix nothing, and write a `deferred` file for `loc-planning` with the cause, the reproduction, the failing test's full text and the fix you propose, then remove the test from the tree. An unfixed bug's test never enters `loc/TEST-PLAN.md`: it comes back with the fix.
 
 ```sh
-sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --source "loc-debug: <bug, few words>" --part errors --text "<cause or what was ruled out, reproduction, failing test, proposed fix>"
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type deferred --slug "<bug>" --title "<bug>" --source "loc-debug" --by loc-debug --what "<cause, reproduction, test, fix>" --why "larger than one change" --when "next planning"
+```
+
+No cause after round 6:
+
+```sh
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --source "loc-debug: <bug, few words>" --part errors --text "<what was ruled out, reproduction, failing test>"
 ```
 
 Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`, so the plugin's permissions cover it.
@@ -50,4 +56,4 @@ Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`
 
 ## 6. Report
 
-Briefly, in the user's language: the reproduction, the cause with `file:line`, the fix, the test that now passes and the suite result; or, after round 6, what was ruled out and the file `leftover.py` wrote.
+Briefly, in the user's language: the reproduction, the cause with `file:line`, the fix, the test that now passes and the suite result; or what was ruled out; and the file written.

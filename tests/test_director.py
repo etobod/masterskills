@@ -216,6 +216,21 @@ class StopHookTest(unittest.TestCase):
         self.assertIn("time limit reached", json.loads(result.stdout)["error"])
         self.assertIn("**Steps:** 0 of 11", section(cwd))
 
+    def test_no_planning_starts_past_the_time_limit_but_a_started_one_finishes(self):
+        cwd = project(self)
+        course(cwd, "start", "--limit", f"until {minutes(60)}", "--agreed", "x", "--item", "loc/inbox/091-review-x.md")
+        course(cwd, "next", "--text", "loc-planning 091")
+        prd = cwd / "loc" / "PRD.md"
+        prd.write_text(re.sub(r"\*\*Limit:\*\* until .*", f"**Limit:** until {minutes(-5)}",
+                              prd.read_text(encoding="utf-8")), encoding="utf-8")
+        stop_hook(cwd)
+        self.assertIn("**State:** open", section(cwd))
+        self.assertEqual(course(cwd, "next", "--text", "loc-planning 091").returncode, 0, "the same step resumes")
+        for text in ("loc-planning 092", "loc-orchestrate 093"):
+            result = course(cwd, "next", "--text", text)
+            self.assertEqual(result.returncode, 1, text)
+            self.assertIn("time limit reached", json.loads(result.stdout)["error"])
+
     def test_the_time_limit_lets_a_running_plan_finish(self):
         cwd = project(self)
         course(cwd, "start", "--limit", f"until {minutes(60)}", "--agreed", "x", "--item", "plan 084")
@@ -318,7 +333,7 @@ class SkillTest(unittest.TestCase):
     def test_skill_stops_and_reports(self):
         skill = (ROOT / "skills" / "loc-director" / "SKILL.md").read_text(encoding="utf-8")
         for marker in ("`course.py` refuses a stuck file", "Done:", "Skipped:", "Left:",
-                       "/masterskills:loc-director", "should I continue", "never invent"):
+                       "/masterskills:loc-director", "never asking to continue", "never invent"):
             self.assertIn(marker, skill)
 
     def test_skill_starts_without_asking_when_told_to_work(self):

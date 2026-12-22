@@ -101,6 +101,7 @@ class RunTest(unittest.TestCase):
         agent = read("agents/qa.md")
         self.assertIn("loc/TEST-PLAN.md", agent)
         self.assertIn("**Fix by the golden rule.**", agent)
+        self.assertRegex(agent, r"(?m)^tools:.*\bSendMessage\b")  # a lost report is asked for again
 
 
 class JudgeTest(unittest.TestCase):

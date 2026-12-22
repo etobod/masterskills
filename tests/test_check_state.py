@@ -100,8 +100,9 @@ class CheckStateTest(unittest.TestCase):
         self.assertTrue(any("rule 4" in p for p in out["problems"]), out)
         ruling = "one cache module — fewer reads — cost if wrong: one file (architect, 2026-10-22)"
         self.assertEqual(self.run_check({**state({}), "deviations": [{**base, "ruling": ruling}]})[0], 0)
-        asked = {**base, "question": "loc/inbox/008-U-question-cache.md"}
-        self.assertEqual(self.run_check({**state({}), "deviations": [asked]})[0], 0)
+        for name in ("008-U-user-plan-005-cache.md", "008-U-question-cache.md"):  # the plan's U file; an older run's
+            asked = {**base, "question": f"loc/inbox/{name}"}
+            self.assertEqual(self.run_check({**state({}), "deviations": [asked]})[0], 0, name)
 
     def test_unknown_gate_is_rejected(self):
         # Gates of runs before loc/ format 6 are unknown too: format 6 stops those runs.

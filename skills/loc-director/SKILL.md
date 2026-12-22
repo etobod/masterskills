@@ -22,7 +22,7 @@ The course lives in `loc/PRD.md` `## Course`; only `course.py` changes it. Run e
 2. In one step, call the `pm` agent (the order of plans and `deferred`, `stuck`, `review` files) and the `architect` agent in Triage mode (what each such file needs: a plan, a decision, nothing).
 3. Show a table in the user's language: item, source file, what follows (`loc-planning`, `loc-orchestrate`, waits for you), in the pm's order. `U` files wait for the user; they are not items. Never start without it.
    A plan in `frame.py`'s `rework` list becomes an item `loc-planning <NNN>`, placed before any `loc-orchestrate`.
-   Stuck files are not items either: under the table show the `text` of `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/stuck_list.py`. The user answers in one line; per file, `stuck_list.py --approve <NNN> --words "<their words>"` (then an item) or `--let-go <NNN>` with the same (its points go to the source plan's `## Review notes`).
+   A stuck file is an item, except those in the `text` of `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/stuck_list.py`: show it under the table. Per file the user answers, `stuck_list.py --approve <NNN> --words "<their words>"` (then an item) or `--let-go <NNN>` with the same (its points go to the source plan's `## Review notes`).
 4. The limit, from the user's words:
 
 | User says | `--limit` | Which files you take |
@@ -35,7 +35,7 @@ The course lives in `loc/PRD.md` `## Course`; only `course.py` changes it. Run e
 
 ## 2. Run it
 
-Repeat, never asking "should I continue?":
+Repeat, never asking to continue:
 
 1. `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/course.py next --text "<the step, e.g. loc-orchestrate 084>"` **before** starting it, so a cut run resumes there; an `error` (a limit) is a stop rule. Show its `banner` as it is, alone on a line.
 2. Run it: `Skill(skill: "masterskills:loc-planning", args: "<NNN>")` for an inbox file or an agreed plan without one, `Skill(skill: "masterskills:loc-orchestrate", args: "<NNN>")` for a plan; they handle their gates and questions. `loc-planning` that stopped on a `PRD:` or `Pick:` question wrote no plan: skip step 3; it and the plans from its input wait on that `U` file until answered; the rest goes on.

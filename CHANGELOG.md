@@ -15,7 +15,14 @@ One default flow, from a new project to a commit (issue #67; brainstorm 024, rev
 - `loc-review` without a scope recommends `Everything`: the product, the test suite and walkthroughs, one after another. The judge's verdict stands next to each finding.
 - `loc-diagram` runs only on request, in the new `diagrammer` agent: plain words in the boxes, `file:line` in the file. The new `journal` agent writes a plan's entry.
 - `loc-debug` follows the golden rule, and its test enters the e2e test plan. A change outside a plan runs the project's tests and is committed only when the user asks (rule 7a).
-- The CI check after a push names the pushed commit, sees PowerShell pushes too, and comes back at session start until there is a final result.
+- The CI check after a push names the pushed commit, sees PowerShell pushes too, reads the run of every workflow, and comes back at session start until all have finished, for at most a day.
+- The whole-plugin review before this release (19 findings, all fixed):
+  - A filled `U` or `stuck` file is no longer called an empty template at session start, and a new project in its brainstorm is told neither to fill the frame nor to migrate.
+  - `loc-director`: past the time limit no new step starts, planning included, and a planning under way is finished first. Fresh stuck files are items without asking; `stuck_list.py` shows only those that need the user's word, and `check_plan.py` accepts the approval it records.
+  - `loc-debug`: a fix too large for one change becomes a `deferred` file; the `U` file is for a bug without a cause after round 6.
+  - A plan run names a due suite review in its report and never starts one.
+  - `leftover.py` keeps bugs with similar names in separate files, a `deferred` file about something stuck is no stuck file, `check_state.py` accepts the `U` file as a deviation's question, and test files with non-ASCII names are mapped.
+  - The `qa` agent can ask again for a lost report.
 - `agent_gate` stops a plan only for a `PRD:` question it depends on.
 - Budget: rules 645 words.
 

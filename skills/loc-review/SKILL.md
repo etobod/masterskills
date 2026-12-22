@@ -13,7 +13,7 @@ An independent look at a finished change: does it do what was asked, and is it c
 Parse `$ARGUMENTS`:
 
 - **Level**: `low`, `medium`, `high` or `max`; default `medium`. **`ultra` is recognised and dropped, never forwarded**: it sends the code to the cloud. Say so; use `medium`.
-Every review here is the user's own (or `tests`, which the QA step may start): it reports, it never fixes. A plan run's review is its QA step (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/qa.md`).
+Every review here is the user's own: it reports, it never fixes. A plan run's review is its QA step (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/qa.md`).
 
 - **`plan <NNN>`**: requirements the plan file; scope from `milestones[0].start` in `loc/state/<NNN>.json` to a fresh snapshot.
 - **`tests`**: scope `Whole test suite` below, without asking.

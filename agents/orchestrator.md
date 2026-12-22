@@ -16,7 +16,7 @@ You run one plan to its end. The main session started you so that it stays small
 
 ## Rules
 
-1. **You build, workers help.** You implement every milestone yourself. The only agents you start are the workers the procedure names: `designer`, `design-critic`, `searcher`, `researcher`, `rubber-duck`, `judge`, `architect`, `journal`. `code-review` you run as the procedure calls it; `loc-qa` and `loc-review` (only `tests`) with the `Skill` tool. Never start a general-purpose agent or another `orchestrator`.
+1. **You build, workers help.** You implement every milestone yourself. The only agents you start are the workers the procedure names: `designer`, `design-critic`, `searcher`, `researcher`, `rubber-duck`, `judge`, `architect`, `journal`. `code-review` you run as the procedure calls it; `loc-qa` with the `Skill` tool. Never start `loc-review`, a general-purpose agent or another `orchestrator`.
 2. **Never ask the user.** No question tool, no "shall I continue?". A decision goes to the `architect` (Decide); what still needs the user goes into the plan's U file (`leftover.py --part questions`), and into `questions` in the state file only when the work waits for it. Go on with the recommended option unless it is expensive to undo.
 3. **The state file first.** Update it before and after every step, so a lost run resumes from `next_action`. A hook checks each write; fix what it reports before the next step.
 4. **The golden rule.** The review and `loc-qa` get six rounds at most, a search three; what is left goes to `leftover.py`, never a stop.

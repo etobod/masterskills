@@ -6,6 +6,7 @@ import os
 import subprocess
 import shutil
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -45,8 +46,8 @@ class PluginCommandsTest(unittest.TestCase):
             'date "+%Y-%m-%d %H:%M"',
             "mv loc/inbox/001-question-a.md loc/inbox/done/",
             "mv loc/inbox/001-question-a.md loc/inbox/done/001-question-a.md",
-            "gh run list --branch main --limit 1 --json status,conclusion,url",
-            "gh run list --branch feature/ci-check --limit 1 --json status,conclusion,url",
+            "gh run list --branch main --limit 20 --json workflowName,status,conclusion,url",
+            "gh run list --branch feature/ci-check --limit 20 --json workflowName,status,conclusion,url",
             "rm loc/state/plan-014.md",
             "rm loc/state/plan-csv-export.md",
         ):
@@ -65,9 +66,9 @@ class PluginCommandsTest(unittest.TestCase):
             "mv loc/inbox/*.md loc/inbox/done/",
             "cd x && date +%Y",
             "sh other/py.sh scripts/next_number.py",
-            "gh run list --branch main --limit 1 --json status,conclusion,url ; rm x",
-            "gh run list --branch main --limit 1 --json status,conclusion,url,logs",
-            "gh run list --branch -R --limit 1 --json status,conclusion,url",
+            "gh run list --branch main --limit 20 --json workflowName,status,conclusion,url ; rm x",
+            "gh run list --branch main --limit 20 --json workflowName,status,conclusion,url,logs",
+            "gh run list --branch -R --limit 20 --json workflowName,status,conclusion,url",
             "gh run rerun 123",
             "rm loc/state/016.json",
             "rm -rf loc/state/plan-014.md",
@@ -181,8 +182,8 @@ class AfterPushTest(unittest.TestCase):
         # 029 #9: the branch alone could take an older run for this push.
         project = self.project(True)
         text = self.context(project, "git push origin main")
-        self.assertIn(f"gh run list --branch main --commit {self.sha(project)} --limit 1 "
-                      "--json status,conclusion,url", text)
+        self.assertIn(f"gh run list --branch main --commit {self.sha(project)} --limit 20 "
+                      "--json workflowName,status,conclusion,url", text)
         self.assertIn("--type stuck", text)
         self.assertFalse((project / "loc").exists(), "no loc/state/: no file is made")
 
@@ -206,9 +207,18 @@ class AfterPushTest(unittest.TestCase):
         queue = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "plan_queue.py"), "--project",
                                 str(project)], capture_output=True, text=True)
         self.assertNotIn("ci-check", queue.stdout + queue.stderr)
-        (project / "loc" / "state" / "ci-check.json").unlink()
+        # A push that never gets a run is not asked about for ever.
+        check = project / "loc" / "state" / "ci-check.json"
+        os.utime(check, (time.time() - 25 * 3600,) * 2)
         out = run_hook("session_start.py", {"cwd": str(project)}, {"CLAUDE_PROJECT_DIR": str(project)})
         self.assertNotIn("## CI after push", out["hookSpecificOutput"]["additionalContext"])
+        self.assertFalse(check.exists())
+
+    def test_every_workflow_of_the_commit_counts(self):
+        text = self.context(self.project(True, state=True), "git push")
+        self.assertIn("one run per workflow; read them all", text)
+        self.assertIn("`failure`, `timed_out` or `startup_failure`", text)
+        self.assertIn("Every run `completed`, whatever its conclusion", text)
 
     def test_the_check_commands_run_without_a_prompt(self):
         project = self.project(True, state=True)
@@ -404,6 +414,7 @@ class SessionStartTest(unittest.TestCase):
         (project / "loc" / "inbox").mkdir(parents=True)
         (project / "loc" / "inbox" / "001-question-a.md").write_text("# 001 — A\n\n**Type:** question\n",
                                                                      encoding="utf-8")
+        (project / "loc" / "PRD.md").write_text("# PRD\n\n## Goal\n", encoding="utf-8")
         text = self.context(project)
         self.assertIn("## Project frame missing\n`loc/PRD.md ## Goal`", text)
         self.assertIn("frame.md", text)
@@ -416,6 +427,20 @@ class SessionStartTest(unittest.TestCase):
         self.assertNotIn("frame missing", self.context(project))
         bare = scratch_dir(self)
         self.assertNotIn("frame missing", self.context(bare))
+
+    def test_a_new_project_is_sent_to_its_brainstorm(self):
+        # PRD 1.1.3: loc/PRD.md comes from the brainstorm; asking for the frame here would skip it.
+        project = scratch_dir(self)
+        subprocess.run(["git", "init", "-q"], cwd=project, check=True)
+        subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "init_project.py"), "--project", str(project)],
+                       capture_output=True, check=True)
+        self.assertTrue(list((project / "loc" / "inbox").glob("*-U-brainstorm-project.md")))
+        out = run_hook("session_start.py", {"cwd": str(project)}, {"CLAUDE_PROJECT_DIR": str(project)})
+        text = out["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("## New project\n", text)
+        self.assertNotIn("frame missing", text)
+        self.assertNotIn("## Old loc/ format", text)
+        self.assertNotIn("systemMessage", out)
 
     def test_session_start_lists_plans_to_rework(self):
         # The format 6 migration marks old plans; nothing runs them until loc-planning reworks them (022 B-47).
@@ -430,6 +455,7 @@ class SessionStartTest(unittest.TestCase):
     def test_session_start_asks_for_migration(self):
         project = scratch_dir(self)
         (project / "loc" / "inbox").mkdir(parents=True)
+        (project / "loc" / "PRD.md").write_text("# PRD\n", encoding="utf-8")
         self.assertIn("/masterskills:loc-init to migrate loc/ to format 7", self.context(project))
         (project / "loc" / "VERSION").write_text(f"{FORMAT}\n", encoding="utf-8")
         self.assertNotIn("migrate", self.context(project))
@@ -480,6 +506,7 @@ class SessionStartTest(unittest.TestCase):
         """The model may skip the request in its context; the user sees systemMessage in the terminal."""
         project = scratch_dir(self)
         (project / "loc" / "inbox").mkdir(parents=True)
+        (project / "loc" / "PRD.md").write_text("# PRD\n", encoding="utf-8")
         out = run_hook("session_start.py", {"cwd": str(project)}, {"CLAUDE_PROJECT_DIR": str(project)})
         self.assertIn("/masterskills:loc-init", out.get("systemMessage", ""))
         (project / "loc" / "VERSION").write_text(f"{FORMAT}\n", encoding="utf-8")

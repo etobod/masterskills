@@ -2,10 +2,10 @@
 """The open stuck files as one list for the user, and their answers written back.
 
     stuck_list.py [--project <dir>]
-        JSON {"items": [...], "text": "<the list to show>"}; each item has number, path,
+        JSON {"items": [...], "text": "<those that need the user's word>"}; each item has number, path,
         what (the first point that remains), triage (the architect's verdict),
         recommendation (`plan` or `let go`), ladder (`fresh`, `retry used` or
-        `replanned as plan NNN`) and approved.
+        `replanned as plan NNN`), approved and allowed (it may be planned without asking).
     stuck_list.py --approve NNN --words "<the user's words>"
         adds `**Approved by user:** <date> — <words>`: a new plan from it may be made.
     stuck_list.py --let-go NNN --words "<the user's words>"
@@ -32,14 +32,20 @@ TRIAGE = re.compile(r"^\*\*Architect \(Triage\):\*\*\s*(.*)$", re.M)
 STATUS = re.compile(r"^\*\*Status:\*\*.*$", re.M)
 
 
+def files(folder: Path) -> list:
+    """The stuck files of a folder: the type in the name, not a `deferred-stuck-spinner`."""
+    return [path for path in sorted(folder.glob("*-stuck-*.md")) if STUCK.fullmatch(path.name)]
+
+
 def today() -> str:
     return datetime.date.today().isoformat()
 
 
 def find(project: Path, number: str, folders=("inbox", "inbox/done")):
     for folder in folders:
-        for path in sorted((project / "loc" / folder).glob(f"{number}-*stuck-*.md")):
-            return path
+        for path in files(project / "loc" / folder):
+            if path.name.startswith(f"{number}-"):
+                return path
     return None
 
 
@@ -83,15 +89,15 @@ def item(path: Path) -> dict:
     return {"number": path.name.split("-", 1)[0], "path": f"loc/inbox/{path.name}",
             "title": title.group(1).strip() if title else path.stem, "what": remains(text), "triage": triage,
             "recommendation": "let go" if triage == "let go" else "plan", "ladder": ladder(text),
-            "approved": bool(APPROVED.search(text))}
+            "approved": bool(APPROVED.search(text)), "allowed": may_plan(text)}
 
 
 def listing(project: Path) -> dict:
-    items = [item(path) for path in sorted((project / "loc" / "inbox").glob("*-stuck-*.md"))]
+    items = [item(path) for path in files(project / "loc" / "inbox")]
     text = "\n".join(f"{index}. {entry['number']} — {entry['what'] or entry['title']} — architect: "
-                     f"{entry['recommendation']} — {entry['ladder']}" + (" — approved" if entry["approved"] else "")
-                     for index, entry in enumerate(items, 1))
-    return {"items": items, "text": text or "No open stuck files."}
+                     f"{entry['recommendation']} — {entry['ladder']}"
+                     for index, entry in enumerate((entry for entry in items if not entry["allowed"]), 1))
+    return {"items": items, "text": text or "No stuck file waits for the user."}
 
 
 def approve(path: Path, words: str) -> None:

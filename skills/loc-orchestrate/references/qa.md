@@ -58,4 +58,4 @@ It returns the verdict and each criterion `met`, `not met` or `for a person`. Re
 
 A criterion `for a person` (a look, a feel, a real device) goes through `leftover.py --part look`, with the steps and what to look at.
 
-When QA reported `suite review due`, then `Skill(skill: "masterskills:loc-review", args: "tests")`. Its review file is planned like any other.
+When QA reported `suite review due`, name it in your report with its command, `/masterskills:loc-review tests`; never start it: only the user does.

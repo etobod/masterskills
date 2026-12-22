@@ -367,6 +367,12 @@ class PartsMapTest(Project, unittest.TestCase):
         self.assertEqual(parts_map.read(self.project)["unmapped"], [])
         self.assertIn("Unmapped: none yet (no test suite)", read(self.project / "loc" / "TEST-PLAN.md"))
 
+    def test_a_test_file_with_a_polish_name_is_listed_by_its_name(self):
+        subprocess.run(["git", "init", "-q"], cwd=self.project, check=True)
+        (self.project / "tests").mkdir(exist_ok=True)
+        (self.project / "tests" / "test_żółw.py").write_text("", encoding="utf-8")
+        self.assertIn("tests/test_żółw.py", parts_map.test_files(self.project))
+
 
 class TextTest(unittest.TestCase):
     def test_qa_follows_the_parts_map(self):

@@ -53,8 +53,9 @@ class OrchestratorAgentTest(unittest.TestCase):
         qa = read("skills/loc-qa/SKILL.md")
         self.assertIn("suite_size.py --record <NNN or ->", qa)
         self.assertIn("`due: true` → row **INFO** `suite review due`", qa)
-        self.assertIn('When QA reported `suite review due`, then `Skill(skill: "masterskills:loc-review", args: "tests")`',
-                      read("skills/loc-orchestrate/references/qa.md"))
+        run_qa = read("skills/loc-orchestrate/references/qa.md")
+        self.assertIn("`/masterskills:loc-review tests`; never start it", run_qa)
+        self.assertNotIn('Skill(skill: "masterskills:loc-review"', run_qa)
         template = read("templates/loc/TEST-PLAN.md")
         self.assertIn("is removed, not extended", template)
         self.assertIn("one browser per run, each page loaded once per width", template)

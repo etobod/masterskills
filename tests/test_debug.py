@@ -40,6 +40,10 @@ class DebugSkillTest(unittest.TestCase):
         self.assertIn("the failing test's full text", text.split("## 3. Hypotheses", 1)[1].split("## 4.", 1)[0])
         self.assertIn("then remove the test from the tree", fix)
         self.assertIn("An unfixed bug's test never enters `loc/TEST-PLAN.md`", fix)
+        large, unknown = fix.split("No cause after round 6:", 1)
+        self.assertIn("--type deferred", large)
+        self.assertNotIn("leftover.py", large)
+        self.assertIn("leftover.py --source", unknown)
         self.assertIn("goes to `loc/PATTERNS.md`", text.split("## 5. Record", 1)[1])
 
     def test_readme_lists_it(self):

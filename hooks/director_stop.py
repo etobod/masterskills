@@ -64,9 +64,9 @@ def decide(section: list, active: bool = False):
     done, cap = int(steps[1]), int(steps[2])
     until = UNTIL.match(info.get("Limit", ""))
     limit = None
-    running = PLAN.search(info.get("Next", ""))
+    running = info.get("Next", "") and not info["Next"].startswith(OPEN)
     if until and datetime.datetime.now() >= datetime.datetime.strptime(until[1], TIME) and not running:
-        # 029 #1: a running task is finished first.
+        # 029 #1: a running task, planning included, is finished first.
         limit = "time limit"
     elif done > cap or (done >= cap and not PLAN.search(info.get("Next", ""))):
         # `next` counts a plan when it starts: the cap is reached once no plan is running.

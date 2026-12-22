@@ -23,6 +23,7 @@ PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PLUGIN_ROOT / "scripts"))
 
 import frame  # noqa: E402
+import init_project  # noqa: E402
 from inbox_summary import summarize  # noqa: E402
 from migrate import FORMAT, read_format  # noqa: E402
 from mutate import restore  # noqa: E402
@@ -92,9 +93,17 @@ def mutation_section(project: Path) -> str:
     return ""
 
 
-def migration_section(project: Path) -> str:
+def old_format(project: Path):
+    """The format `loc/` must be migrated from, or None; a new project in its brainstorm stage has nothing old."""
+    if init_project.is_new(project) and not (project / "loc" / "PRD.md").is_file():
+        return None
     version = read_format(project / "loc")
-    if version is None or version >= FORMAT:
+    return version if version is not None and version < FORMAT else None
+
+
+def migration_section(project: Path) -> str:
+    version = old_format(project)
+    if version is None:
         return ""
     return (f"\n\n## Old loc/ format\n`loc/` is in format {version}. Before other work, ask the user to run "
             f"/masterskills:loc-init to migrate loc/ to format {FORMAT}.")
@@ -109,6 +118,10 @@ def frame_section(project: Path) -> str:
               "Rework each with `/masterskills:loc-planning <NNN>` before running it.\n\n") if plans else ""
     if not gaps:
         return rework
+    if not (project / "loc" / "PRD.md").is_file():
+        # The frame comes from the project's brainstorm once the user agrees to the setup, never before it.
+        return rework + ("## New project\nNo `loc/PRD.md` yet: `/masterskills:loc-brainstorm` says what the project "
+                         "is for, then `/masterskills:loc-init` sets it up.\n\n")
     return rework + ("## Project frame missing\n" + ", ".join(f"`{gap}`" for gap in gaps) + ". The frame first, before "
             "any plan or other work: one repair question to the user, as `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/"
             "references/frame.md` says.\n\n")
@@ -133,8 +146,8 @@ def main() -> int:
             "additionalContext": context,
         }
     }
-    version = read_format(project / "loc")
-    if version is not None and version < FORMAT:
+    version = old_format(project)
+    if version is not None:
         output["systemMessage"] = (f"masterskills: loc/ is in format {version}; run /masterskills:loc-init "
                                    f"to migrate it to format {FORMAT}.")
     # ASCII-only JSON: safe whatever the console code page is on Windows.

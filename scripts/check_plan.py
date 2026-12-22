@@ -384,7 +384,8 @@ def check_stuck(text: str, issues: list) -> None:
     own = re.match(r"#\s*(\d{3,})", text)
     for match in INPUT.finditer(source.group(1) if source else ""):
         path = find_input(match.group(0)) if match.group(1) == "stuck" else None
-        replanned = path and REPLANNED.search(path.read_text(encoding="utf-8", errors="replace"))
+        stuck = path.read_text(encoding="utf-8", errors="replace") if path else ""
+        replanned = None if APPROVED.search(stuck) else REPLANNED.search(stuck)  # `stuck_list.py --approve`
         if replanned and not (own and replanned.group(1) == own.group(1)):
             issues.append({"line": 0, "problem": (
                 f"{match.group(0)} was already replanned as plan {replanned.group(1)}: a second plan from it "

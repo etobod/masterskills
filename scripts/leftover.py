@@ -71,11 +71,14 @@ def from_stuck(plan_text: str) -> bool:
     return bool(source and STUCK_NAME.search(source.group(1)))
 
 
-def find(project: Path, kind: str, plan_name: str):
-    pattern = "*-U-user-*.md" if kind == "user" else "*-stuck-*.md"
-    for path in sorted((project / "loc" / "inbox").glob(pattern)):
+def find(project: Path, kind: str, plan_name: str = "", source_text: str = ""):
+    """The open file of a plan (its name in `**Source:**`), or of work outside one (the whole `**Source:**`)."""
+    name = re.compile(r"\d{3,}-U-user-" if kind == "user" else r"\d{3,}-(?:U-)?stuck-")
+    for path in sorted((project / "loc" / "inbox").glob("*.md")):
+        if not name.match(path.name):
+            continue
         source = SOURCE.search(path.read_text(encoding="utf-8", errors="replace"))
-        if source and plan_name in source.group(1):
+        if source and (plan_name in source.group(1) if plan_name else source.group(1).strip() == source_text.strip()):
             return path
     return None
 
@@ -149,7 +152,7 @@ def main() -> int:
         stuck = (args.part == "errors" and in_course(project)
                  and not (plan_path and from_stuck(plan_path.read_text(encoding="utf-8", errors="replace"))))
         kind = "stuck" if stuck else "user"
-        path = find(project, kind, plan_path.name if plan_path else args.source)
+        path = find(project, kind, plan_path.name if plan_path else "", args.source or "")
         created = path is None
         if created:
             path = create(project, kind, plan_path, args.source)

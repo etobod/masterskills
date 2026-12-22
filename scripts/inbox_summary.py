@@ -30,9 +30,11 @@ TEMPLATES = Path(__file__).resolve().parent.parent / "templates" / "loc" / "inbo
 
 
 def is_template(path: Path, kind: str) -> bool:
-    """The file still holds the first placeholder of its type's template: nobody filled it in."""
+    """The file still holds the first placeholder of its type's template: nobody filled it in. The one under
+    `## Resolution` stays in every open file; `user` and `stuck` have no other, so they are never empty."""
     try:
-        first = PLACEHOLDER.search((TEMPLATES / f"{kind}.md").read_text(encoding="utf-8"))
+        template = (TEMPLATES / f"{kind}.md").read_text(encoding="utf-8")
+        first = PLACEHOLDER.search(template.split("\n## Resolution", 1)[0])
         return bool(first) and first.group(0) in path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return False

@@ -357,6 +357,9 @@ class CheckPlanTest(unittest.TestCase):
                 self.assertEqual(code == 0, ok, out)
                 if not ok:
                     self.assertIn("already replanned as plan 024", self.problems(out))
+        approved = stuck.replace("024\n", "024\n**Approved by user:** 2026-11-25 — once more\n", 1)
+        code, out = self.run_check(base, contents={"loc/inbox/done/017-stuck-x.md": approved})
+        self.assertEqual(code, 0, out)
 
     def test_ready_needs_the_project_frame(self):
         # The analysed project ran for a week on the empty template plus a Decisions list.
