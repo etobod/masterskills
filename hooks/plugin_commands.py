@@ -7,9 +7,10 @@ Allows exactly these `Bash` commands, each run on its own:
   `scripts/<name>.py` is one of the plugin's scripts;
 - `date +<format>`;
 - `mv` or `git mv` of one file from `loc/inbox/` to `loc/inbox/done/`;
-- `rm loc/state/plan-<key>.md`, the planner's note, deleted when the plan is written;
-- `gh run list --branch <branch> --limit 1 --json status,conclusion,url`, the
-  CI check that `after_push.py` asks for.
+- `rm loc/state/plan-<key>.md`, the planner's note, deleted when the plan is written,
+  and `rm loc/state/ci-check.json`, the CI check once it has a final result;
+- `gh run list --branch <branch> [--commit <sha>] --limit 1 --json status,conclusion,url`,
+  the CI check that `after_push.py` asks for.
 
 Also allows `Read` of a file inside the plugin's own directory (the skills'
 references and templates), and `Glob` or `Grep` whose `path` is inside it,
@@ -106,12 +107,16 @@ def allowed(words: list) -> bool:
         return (re.fullmatch(r"scripts/[A-Za-z0-9_]+\.py", script) is not None
                 and (PLUGIN_ROOT / script).is_file())
     if words[:3] == ["gh", "run", "list"]:
-        return (len(words) == 9 and words[3] == "--branch" and BRANCH.fullmatch(words[4]) is not None
-                and words[5:] == ["--limit", "1", "--json", "status,conclusion,url"])
+        rest = words[5:]
+        if rest[:1] == ["--commit"] and len(rest) > 1 and re.fullmatch(r"[0-9a-f]{40}", rest[1]):
+            rest = rest[2:]
+        return (len(words) >= 9 and words[3] == "--branch" and BRANCH.fullmatch(words[4]) is not None
+                and rest == ["--limit", "1", "--json", "status,conclusion,url"])
     if words[0] == "date":
         return len(words) > 1 and all(word.startswith("+") for word in words[1:])
     if words[0] == "rm":
-        return len(words) == 2 and ".." not in words[1] and PLAN_NOTE.fullmatch(words[1]) is not None
+        return len(words) == 2 and ".." not in words[1] and (PLAN_NOTE.fullmatch(words[1]) is not None
+                                                             or words[1] == "loc/state/ci-check.json")
     move = words[2:] if words[:2] == ["git", "mv"] else words[1:] if words[0] == "mv" else None
     if move is None or len(move) != 2 or any(".." in path for path in move):
         return False

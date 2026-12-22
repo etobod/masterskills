@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """PostToolUse hook: after a successful `git push`, check CI once.
 
-When the `Bash` command was a plain `git push ...` and the project has GitHub
-Actions workflows (`.github/workflows/*.yml` or `*.yaml`), adds one instruction
-to the context: run `gh run list` for the current branch once, record a failed
-run as a `stuck` inbox file, and do not wait for a run in progress.
+When the `Bash` or `PowerShell` command was a plain `git push ...` and the
+project has GitHub Actions workflows (`.github/workflows/*.yml` or `*.yaml`),
+adds one instruction to the context: run `gh run list` once for the pushed
+commit (branch and sha, so an older run is never taken for it), record a failed
+run as a `stuck` inbox file, and do not wait for a run in progress. When
+`loc/state/` exists it also writes `loc/state/ci-check.json` (branch, sha): a
+final result deletes it, a queued or running one leaves it, and the next
+session start asks for the same check (`session_start.py`).
 
 PostToolUse runs only after a tool call that succeeded, so a rejected push
 adds nothing. Without workflows, on a detached HEAD or for any other command
@@ -26,6 +30,7 @@ from plugin_commands import plain, script_command  # noqa: E402
 
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 BRANCH = re.compile(r"[A-Za-z0-9._/-]+")
+SHA = re.compile(r"[0-9a-f]{40}")
 
 
 def branch(project: Path) -> str:
@@ -45,20 +50,59 @@ def has_workflows(project: Path) -> bool:
     return any(workflows.glob("*.yml")) or any(workflows.glob("*.yaml"))
 
 
-def context(name: str) -> str:
+def head(project: Path) -> str:
+    try:
+        result = subprocess.run(["git", "rev-parse", "HEAD"], cwd=project, capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    sha = result.stdout.strip()
+    return sha if result.returncode == 0 and SHA.fullmatch(sha) else ""
+
+
+def context(name: str, sha: str, pending: bool) -> str:
+    """The one CI check; `pending`: `loc/state/ci-check.json` records it until a final result."""
+    keep = ("- `conclusion: success` or `failure` is final: after it, run `rm loc/state/ci-check.json` alone in "
+            "the Bash tool. `queued` or `in_progress` leaves the file: the next session start checks again.\n"
+            if pending else "")
     return (
         "## CI after push\n"
-        "The push succeeded and the project runs GitHub Actions. Check CI once, "
+        f"A push of `{name}` ({sha[:7]}) went to a project that runs GitHub Actions. Check CI once, "
         "with this command alone in the Bash tool:\n\n"
-        f"gh run list --branch {name} --limit 1 --json status,conclusion,url\n\n"
+        f"gh run list --branch {name} --commit {sha} --limit 1 --json status,conclusion,url\n\n"
         "- `conclusion: failure` → create an inbox file, add the run's `url` to it and tell the user "
         "in one sentence:\n"
         f'  `{script_command("scripts/next_number.py")} --type stuck --slug "ci {name}" '
         f'--title "CI failed on {name}" --source "git push" --by "CI check after push"`\n'
-        "- `status: in_progress` or `queued` → one sentence to the user; do not wait or poll.\n"
+        "- `status: in_progress` or `queued`, or no run yet → one sentence to the user; do not wait or poll.\n"
         "- `success` → one sentence.\n"
+        f"{keep}"
         "- `gh` missing, not logged in or no access → say so in one sentence; no inbox file."
     )
+
+
+def record(project: Path, name: str, sha: str) -> bool:
+    state = project / "loc" / "state"
+    if not state.is_dir():
+        return False
+    try:
+        (state / "ci-check.json").write_text(json.dumps({"branch": name, "sha": sha}) + "\n", encoding="utf-8")
+    except OSError:
+        return False
+    return True
+
+
+def pending(project: Path) -> str:
+    """The check a session start repeats while `loc/state/ci-check.json` exists; "" when none."""
+    try:
+        data = json.loads((project / "loc" / "state" / "ci-check.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(data, dict):
+        return ""
+    name, sha = str(data.get("branch") or ""), str(data.get("sha") or "")
+    if not (BRANCH.fullmatch(name) and not name.startswith("-") and SHA.fullmatch(sha)):
+        return ""
+    return context(name, sha, True)
 
 
 def main() -> int:
@@ -67,7 +111,7 @@ def main() -> int:
     except (ValueError, OSError):
         return 0
     command = (data.get("tool_input") or {}).get("command", "").strip()
-    if data.get("tool_name") != "Bash" or not command or not plain(command):
+    if data.get("tool_name") not in ("Bash", "PowerShell") or not command or not plain(command):
         return 0
     try:
         words = shlex.split(command)
@@ -78,11 +122,11 @@ def main() -> int:
     project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd())
     if not has_workflows(project):
         return 0
-    name = branch(project)
-    if name:
+    name, sha = branch(project), head(project)
+    if name and sha:
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PostToolUse",
-            "additionalContext": context(name),
+            "additionalContext": context(name, sha, record(project, name, sha)),
         }}))
     return 0
 

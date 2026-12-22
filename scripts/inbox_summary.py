@@ -105,7 +105,7 @@ def summarize(project: Path) -> dict:
     state = []
     if state_dir.is_dir():
         files = sorted(state_dir.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
-        state = [p.relative_to(project).as_posix() for p in files if not finished(p)]
+        state = [p.relative_to(project).as_posix() for p in files if p.stem[:3].isdigit() and not finished(p)]
 
     return {
         "project": project.as_posix(),

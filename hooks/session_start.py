@@ -10,6 +10,8 @@ prints hookSpecificOutput.additionalContext as JSON. An old `loc/` format also
 gets a systemMessage, shown to the user whatever the model does with its context.
 A project whose frame (PRD Goal, Core idea, Scenarios, a test command) is empty
 gets that first, before the inbox: no goal, no work.
+A CI check `after_push.py` left in `loc/state/ci-check.json` (a run still queued
+or running) is asked for again.
 """
 
 import json
@@ -26,6 +28,7 @@ from migrate import FORMAT, read_format  # noqa: E402
 from mutate import restore  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from after_push import pending  # noqa: E402
 from plugin_commands import script_command  # noqa: E402
 
 
@@ -111,6 +114,11 @@ def frame_section(project: Path) -> str:
             "references/frame.md` says.\n\n")
 
 
+def ci_section(project: Path) -> str:
+    check = pending(project)
+    return f"\n\n{check}" if check else ""
+
+
 def main() -> int:
     hook_input = read_input()
     project = project_dir(hook_input).resolve()
@@ -118,7 +126,7 @@ def main() -> int:
     rules = (PLUGIN_ROOT / "rules" / "core.md").read_text(encoding="utf-8").strip()
     summary = summarize(project)
 
-    context = f"{rules}\n\n{frame_section(project)}{inbox_section(summary)}{migration_section(project)}{mutation}\n"
+    context = f"{rules}\n\n{frame_section(project)}{inbox_section(summary)}{migration_section(project)}{ci_section(project)}{mutation}\n"
     output = {
         "hookSpecificOutput": {
             "hookEventName": "SessionStart",

@@ -155,23 +155,70 @@ class PyShTest(unittest.TestCase):
 
 
 class AfterPushTest(unittest.TestCase):
-    def project(self, workflow: bool) -> Path:
+    def project(self, workflow: bool, state: bool = False) -> Path:
         project = scratch_dir(self)
         subprocess.run(["git", "init", "-q", "-b", "main"], cwd=project, check=True)
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty",
+                        "-m", "init"], cwd=project, check=True)
         if workflow:
             (project / ".github" / "workflows").mkdir(parents=True)
             (project / ".github" / "workflows" / "ci.yml").write_text("on: push\n", encoding="utf-8")
+        if state:
+            (project / "loc" / "state").mkdir(parents=True)
+            (project / "loc" / "inbox").mkdir()
         return project
 
-    def context(self, project: Path, command: str) -> str:
-        out = run_hook("after_push.py", {"tool_name": "Bash", "tool_input": {"command": command},
+    def sha(self, project: Path) -> str:
+        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=project, capture_output=True, text=True,
+                              check=True).stdout.strip()
+
+    def context(self, project: Path, command: str, tool: str = "Bash") -> str:
+        out = run_hook("after_push.py", {"tool_name": tool, "tool_input": {"command": command},
                                          "cwd": str(project)}, {"CLAUDE_PROJECT_DIR": str(project)})
         return out.get("hookSpecificOutput", {}).get("additionalContext", "")
 
-    def test_push_in_a_project_with_workflows_asks_for_one_ci_check(self):
-        text = self.context(self.project(True), "git push origin main")
-        self.assertIn("gh run list --branch main --limit 1 --json status,conclusion,url", text)
+    def test_push_asks_for_one_ci_check_of_the_pushed_commit(self):
+        # 029 #9: the branch alone could take an older run for this push.
+        project = self.project(True)
+        text = self.context(project, "git push origin main")
+        self.assertIn(f"gh run list --branch main --commit {self.sha(project)} --limit 1 "
+                      "--json status,conclusion,url", text)
         self.assertIn("--type stuck", text)
+        self.assertFalse((project / "loc").exists(), "no loc/state/: no file is made")
+
+    def test_a_push_from_powershell_is_checked_too(self):
+        hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]["PostToolUse"]
+        matcher = next(entry["matcher"] for entry in hooks
+                       if any("after_push.py" in hook["command"] for hook in entry["hooks"]))
+        self.assertIn("PowerShell", matcher.split("|"))
+        self.assertIn("gh run list", self.context(self.project(True), "git push", "PowerShell"))
+
+    def test_the_check_is_recorded_until_a_final_result(self):
+        project = self.project(True, state=True)
+        text = self.context(project, "git push")
+        recorded = json.loads((project / "loc" / "state" / "ci-check.json").read_text(encoding="utf-8"))
+        self.assertEqual(recorded, {"branch": "main", "sha": self.sha(project)})
+        self.assertIn("rm loc/state/ci-check.json", text)
+        out = run_hook("session_start.py", {"cwd": str(project)}, {"CLAUDE_PROJECT_DIR": str(project)})
+        start = out["hookSpecificOutput"]["additionalContext"]
+        self.assertIn(f"--commit {self.sha(project)}", start)
+        self.assertNotIn("ci-check.json`", start.split("## CI after push")[0], "not a plan's state")
+        queue = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "plan_queue.py"), "--project",
+                                str(project)], capture_output=True, text=True)
+        self.assertNotIn("ci-check", queue.stdout + queue.stderr)
+        (project / "loc" / "state" / "ci-check.json").unlink()
+        out = run_hook("session_start.py", {"cwd": str(project)}, {"CLAUDE_PROJECT_DIR": str(project)})
+        self.assertNotIn("## CI after push", out["hookSpecificOutput"]["additionalContext"])
+
+    def test_the_check_commands_run_without_a_prompt(self):
+        project = self.project(True, state=True)
+        for line in self.context(project, "git push").splitlines():
+            if line.startswith("gh run list"):
+                command = line
+        self.assertEqual(decision(run_hook("plugin_commands.py", {"tool_name": "Bash", "tool_input": {
+            "command": command}})), "allow")
+        self.assertEqual(decision(run_hook("plugin_commands.py", {"tool_name": "Bash", "tool_input": {
+            "command": "rm loc/state/ci-check.json"}})), "allow")
 
     def test_push_without_workflows_adds_nothing(self):
         self.assertEqual(self.context(self.project(False), "git push"), "")
@@ -181,6 +228,7 @@ class AfterPushTest(unittest.TestCase):
         for command in ("git status", "git push && rm x", "echo git push"):
             with self.subTest(command=command):
                 self.assertEqual(self.context(project, command), "")
+        self.assertEqual(self.context(project, "git push", "Write"), "")
 
 
 VALID_STATE = {
