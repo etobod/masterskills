@@ -1,7 +1,7 @@
 # masterskills — core rules
 
 1. **Language.** English for everything in the project, `loc/` included. A `question` file's text is in the `User language` of `CLAUDE.md`. Talk to the user in their language.
-2. **Stay in the project.** Write only inside the project. Scratch files go to `loc/tmp/`, never `/tmp` or the scratchpad. Delete only files you created there. `permissions.additionalDirectories` count as the project.
+2. **Stay in the project.** Write only inside the project. Scratch files go to `loc/tmp/`, never `/tmp`, `%TEMP%` or the scratchpad. Delete only files you created there. `permissions.additionalDirectories` count as the project.
 3. **Inbox.** A file in `loc/inbox/` is open work; `U` after its number (`088-U-question-…`) marks the user's. Create them with `next_number.py` (Inbox). A decision for the user, in a skill or not, goes first to the `architect` agent (Decide): within its competence apply its ruling; beyond it, a `question` file at once (a plan keeps one, a `###` per matter, asked together at its end); work continues on the recommended option unless expensive to undo. Deferred work becomes a `deferred` file. A quick clarification stays in chat; a question the user may miss never does.
 4. **Code is the only source of truth.** Never document the current state of the code.
 5. **Commits.** Never add `Co-authored-by`, session links or any mention of AI.
@@ -15,4 +15,4 @@
 10. **Patterns.** Before running or configuring something, check `loc/PATTERNS.md`. When a command fails and another way works, record it first: `✅` what works, `❌` what failed, each with **When to use**.
 11. **User vocabulary.** "Turn off 1M token": `CLAUDE_CODE_DISABLE_1M_CONTEXT=1` in `settings.json` `env`; "turn on": remove it, or `/model opus[1m]`.
 12. **Decisions are not dogma.** Propose a better one, with reasons.
-13. **Tests with the user.** A short overview, then one step per message: `Step 1/N`, what to open, the exact text to type, "paste the reply". Check files yourself.
+13. **Tests with the user.** A short overview, then one step per message: `Step 1/N`, what to install or open, the exact text to type, "paste the reply". Check files yourself.
