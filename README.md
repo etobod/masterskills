@@ -8,10 +8,10 @@ and they ask you only what they cannot decide.
 
 [![version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fetobod%2Fmasterskills%2Fmain%2F.claude-plugin%2Fplugin.json&query=%24.version&label=version&color=blue)](CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757)](#install)
+[![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757)](#1-install)
 [![OpenCode](https://img.shields.io/badge/OpenCode-supported-555)](#opencode)
 
-[Install](#install) · [How it works](#how-it-works) · [The team](#the-team) · [Frontend](#frontend-projects) · [Compared with](#compared-with-other-skill-packs) · [Changelog](CHANGELOG.md)
+[1. Install](#1-install) · [2. Quick start](#2-quick-start) · [3. How it works](#3-how-it-works) · [The team](#the-team) · [Frontend](#frontend-projects) · [Compared with](#compared-with-other-skill-packs) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -31,7 +31,7 @@ and they ask you only what they cannot decide.
 - **Small by contract.** About 600 words of rules are always loaded; each skill loads only when it is used. Word budgets are enforced by the test suite, not promised.
 - **Answers with a picture.** Ask "how does saving an entry work?" and get a simple diagram drawn from the code: plain words in the boxes, `?` on what was inferred, the `file:line` of every box kept in the file. Drawn only when you ask.
 
-## Install
+## 1. Install
 
 The repository is its own plugin marketplace. In Claude Code:
 
@@ -57,7 +57,7 @@ To update later: `/plugin marketplace update masterskills`, then run `/masterski
 
 </details>
 
-## Quick start
+## 2. Quick start
 
 ```text
 /masterskills:loc-init                     new project: a brainstorm first, then loc/ and CLAUDE.md from it
@@ -68,7 +68,7 @@ To update later: `/plugin marketplace update masterskills`, then run `/masterski
 /masterskills:loc-debug <what fails>       fix a bug outside a plan, cause first
 ```
 
-## How it works
+## 3. How it works
 
 <p align="center">
   <picture>
