@@ -37,7 +37,7 @@ A run without a `review` gate is an older run of format 6, checked as below. Gat
 (`M<n>/red`, `M<n>/code-review`, `final-review`) are unknown: format 6 stops
 such a run and its plan is reworked.
 
-Gate rules: at most 3 rounds. A milestone gate that used 3 rounds without
+Gate rules of a search milestone and of older runs: at most 3 rounds. A milestone gate that used 3 rounds without
 passing has `"stuck": "plan"` and a `### M<n> <gate>` heading under the
 plan's `## Stuck gates`. A stuck `qa` gate names its `stuck` file (with a
 `## qa` section), which must exist in `loc/inbox/` or `loc/inbox/done/`.
@@ -103,7 +103,7 @@ ASKED = re.compile(r"^loc/inbox/\d{3,}-U-((question|user)-[^/]+\.md|checks\.html
 
 
 def check_questions(data: dict, problems: list) -> None:
-    """What the orchestrator agent leaves for the user: a `question` file or the checks sheet each."""
+    """What the orchestrator agent leaves for the user: the plan's U file (an older run: a `question` file or the checks sheet)."""
     items = data.get("questions") or []
     if not isinstance(items, list):
         problems.append("questions: expected a list")

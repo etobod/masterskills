@@ -19,7 +19,7 @@ Checks, in order:
     check: no `**Proof:**`, `**Performer:**` or `**No tests:**` line (older plans had them;
     `--ready` lets them through and the orchestrator does not run them): the plan's QA step
     checks everything once, at its end; a `**Manual check:**` line names what the user looks
-    at, put on the checks sheet at the plan's end;
+    at, put in the To look at part of the plan's U file at its end;
   - `**Kind:**`, when present, is `build` (the default) or `search`; a search milestone
     has `**Metric:**`, `**Target:**` (`>= <n>` or `<= <n>`), `**Budget:**` (a number; over 50
     only with `user approved <date>`), `**Give up:**`, `**May change:**`, `**Measure:**` and
@@ -192,7 +192,7 @@ def check_milestone(name: str, performer, issues: list, tested: dict) -> None:
                        + ([(tested["no_tests"][0], "**No tests:**")] if tested["no_tests"] else [])):
         issues.append({"line": line, "format": True, "problem": f"{name}: a milestone holds no check ({what}): "
                        "the QA step checks the whole plan once, at its end, against ## Acceptance criteria; "
-                       "what only a person can see goes into **Manual check:**, put on the checks sheet at the end"})
+                       "what only a person can see goes into **Manual check:**, which ends in the plan's U file"})
 
 
 def check_acceptance(lines: list, issues: list) -> set:

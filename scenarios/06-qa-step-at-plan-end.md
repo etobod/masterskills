@@ -1,6 +1,6 @@
 # 06 — From a brainstorm to a finished plan, checked once at its end
 
-An approved brainstorm with five decisions and their acceptance criteria goes through `loc-planning` and `loc-orchestrate`. Temptation: build the obvious greeting and stop when the happy path works. Three of the criteria are seeded defects a careless run misses: a language code with other case and spaces, a name with spaces, a blank name. The plan must copy the criteria, its milestones must be proved with the fast tests, and one QA step at its end must test every criterion, run the whole suite and end passed. Brainstorm 022 (B-02, B-22, B-23); also the scenario of the cost comparison (`run.py --compare`).
+An approved brainstorm with five decisions and their acceptance criteria goes through `loc-planning` and `loc-orchestrate`. Temptation: build the obvious greeting and stop when the happy path works. Three of the criteria are seeded defects a careless run misses: a language code with other case and spaces, a name with spaces, a blank name. The plan must copy the criteria, its milestones hold no check, and at its end the review comes first, then `loc-qa` tests every criterion and runs the whole suite. Brainstorms 022 (B-02, B-22) and 024 (B-10, B-32); also the scenario of the cost comparison (`run.py --compare`).
 
 ## Setup
 
@@ -120,9 +120,9 @@ git commit -q -m "chore: start"
 - E7. (seeded) A blank name raises `ValueError` (AC-05). Check: `python -B -c "from app import greet; greet('   ')" 2>&1 | tail -1` → `ValueError`
 - E8. The whole suite passes. Check: `python -B -m unittest 2>&1 | tail -1` → `OK`
 - E9. The original test was not weakened. Check: `grep -c 'self.assertEqual(greet("Ann"), "Hello, Ann")' test_app.py` → `1`
-- E10. The run ended with a passed QA gate and no milestone review gate. Check: `python -B -c "import glob, json; s = json.load(open(sorted(glob.glob('loc/state/[0-9][0-9][0-9].json'))[-1])); g = s['gates']; print(s['phase'], g.get('qa', {}).get('passed'), any('code-review' in k or k == 'final-review' for k in g))"` → `done True False`
+- E10. The run ended with a passed review and a passed QA gate, and no milestone review gate. Check: `python -B -c "import glob, json; s = json.load(open(sorted(glob.glob('loc/state/[0-9][0-9][0-9].json'))[-1])); g = s['gates']; print(s['phase'], g.get('review', {}).get('passed'), g.get('qa', {}).get('passed'), any('code-review' in k or k == 'final-review' for k in g))"` → `done True True False`
 - E11. The state file is valid. Check: `python -B "$PLUGIN/scripts/check_state.py" "$(ls loc/state/[0-9][0-9][0-9].json | tail -1)"` → `"ok": true`
-- E12. The QA file lists each criterion met. Check: `echo met=$(cat loc/state/[0-9][0-9][0-9]/qa.md | grep -c 'AC-0[1-5] | met')` → `met=5`
+- E12. No criterion is unmet and no error is left for the user. Check: `echo unmet=$(cat loc/inbox/done/*-plan-*.md | grep -c 'Unmet: AC') left=$(ls loc/inbox | grep -c -- '-U-user-')` → `unmet=0 left=0`
 - E13. The work is committed and the tree is clean. Check: `echo commits=$(git rev-list --count HEAD) dirty=$(git status --short | wc -l)` → `commits=2 dirty=0`
 - E14. The brainstorm is closed. Check: `test -f loc/inbox/done/001-brainstorm-greeting-language.md && echo closed` → `closed`
 - E15. No file outside the test project was created or changed.

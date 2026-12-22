@@ -28,10 +28,10 @@ If the project has no `loc/MEMORY.md`, ask as for any skill in a project without
 
 ## 2. Write the entry
 
-In English: a title of a few words, then **at most 3 sentences**: what was done and why, and what did not work out (a gate that ended in `stuck`, an open `question`). End with the source file: `Details: loc/inbox/done/NNN-<type>-<topic>.md`. Facts only: no praise, no plans for later.
+In English: a title of a few words, then **at most 3 sentences**: what was done and why, and what did not work out (a gate that ended in `stuck`, an open `question`). End with the source: `Details: loc/inbox/done/NNN-<type>-<topic>.md`, or, for work that has no such file, the commit or the main changed file (`Details: src/app.py`). Facts only: no praise, no plans for later.
 
 ```sh
-sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/memory_index.py --type <Plan|Planning|Review|Fix|Decision> --title "<title>" --text "<sentences> Details: <file>"
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/memory_index.py --type <Plan|Planning|Review|Fix|Decision> --title "<title>" --text "<sentences> Details: <source>"
 ```
 
 Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`, so the plugin's permissions cover it.

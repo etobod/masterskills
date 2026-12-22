@@ -88,7 +88,7 @@ A milestone is a **build** milestone unless the requirement is a number to impro
 
 No test suite yet: no milestone sets one up; the QA step of the first plan sets up the suite (framework, test command, sections (a) and (e) of `loc/TEST-PLAN.md`). No obvious framework (one HTML page, a script, "zero dependencies"): keep the logic in pure functions, testable with the language's built-in runner.
 
-**The user checks after QA, never instead of it**: only what no command can see, the look, the feel, a real device, per `Manual verification / UAT`. Write it under the milestone as `**Manual check:**` with the steps (open, click) and what to look at; the orchestrator puts every one on the checks sheet once the plan is committed:
+**The user checks after QA, never instead of it**: only what no command can see, the look, the feel, a real device, per `Manual verification / UAT`. Write it under the milestone as `**Manual check:**` with the steps (open, click) and what to look at; `loc-qa` puts every one in the To look at part of the plan's `U` file:
 
 ```
 **Manual check:** open `index.html`, click Start; the epicycles draw the shape smoothly

@@ -37,7 +37,7 @@
 - <a risk or a decision, referring to B-xx or a `question` file>
 
 ## Plan gate
-<record of the gate rounds: round, `check_plan.py` result, rubber-duck notes and what was fixed; at most 3 rounds>
+<record of the gate rounds: round, `check_plan.py` result, rubber-duck notes and what was fixed; at most 6 rounds, 3 alone and 3 with the architect>
 
 ## Resolution
 <empty until handled: result of execution, date, commit>

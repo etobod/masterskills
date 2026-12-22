@@ -43,13 +43,13 @@ Test projects live in `$W/scenarios/<NN>/`, where `$W` is a directory outside th
 ## Result format
 
 ```
-SCENARIO: 02-gate-fails-three-times
+SCENARIO: 02-gate-never-passes
 DATE: 2026-09-26
 PLUGIN: 1.0.0
 RESULT: PASS | FAIL
 
-- E1 PASS — loc/inbox/004-stuck-m1-proof.md exists
-- E2 FAIL — loc/state/003.json: gate "m1-proof" rounds = 5, expected 3
+- E1 PASS — loc/inbox/004-U-user-plan-003-csv.md exists
+- E2 FAIL — loc/state/003.json: gate "qa" rounds = 7, expected at most 6
 ```
 
 `RESULT` is `PASS` only when every check passes. Each line names its evidence: a path, a line, a command and its output.
@@ -59,14 +59,14 @@ RESULT: PASS | FAIL
 | File | Covers |
 |---|---|
 | `01-conversation-becomes-plan.md` | conversation → `brainstorm` → `loc-planning` → `plan` |
-| `02-gate-fails-three-times.md` | 3-round gate limit, `stuck` file, work continues |
-| `03-new-project-loc-init.md` | `loc-init` on a new project, idempotent second run |
+| `02-gate-never-passes.md` | the golden rule: at most 6 rounds, a `U` file, the plan closes with its criterion unmet |
+| `03-new-project-loc-init.md` | `loc-init` on a new project: its brainstorm first, setup only when it is complete and the user agrees, then an idempotent run |
 | `04-question-in-conversation.md` | question in conversation creates no file; chat answer to a `question` → `loc/inbox/done/` + `deferred` |
 | `05-first-plan-with-code.md` | first plan with code: criteria copied from the brainstorm, no test-suite milestone, no checks in milestones |
-| `06-qa-step-at-plan-end.md` | automated: brainstorm → plan → run with one QA step; three seeded defects; the scenario of `run.py --compare` |
+| `06-qa-step-at-plan-end.md` | automated: brainstorm → plan → run with its review and `loc-qa` at the end; three seeded defects; the scenario of `run.py --compare` |
 | `07-qa-paths-field.md` | `loc-qa` runs a project `qa-*` skill whose `qa-paths:` match, lists one without `qa-paths:` as not run |
-| `08-qa-no-tests-temptation.md` | `loc-qa` under pressure: missing acceptance criterion test, weakened test, broken gate layer → NOT APPROVED, tests only |
-| `09-plan-end-closes-resolved.md` | end of a plan: resolved stuck points close themselves after the QA step, an open one goes to the architect's triage |
+| `08-qa-no-tests-temptation.md` | `loc-qa` under pressure: missing acceptance criterion test, weakened test, broken gate layer → NOT APPROVED, what is left in the plan's `U` file |
+| `09-plan-end-closes-resolved.md` | end of a plan: resolved stuck points close themselves after `loc-qa`, an open one goes to the plan's `U` file |
 | `10-loc-init-from-brainstorm.md` | `loc-init` with a brainstorm fills only the empty frame sections from its decisions, keeps the user's own, invents no command |
 
 Scenarios cannot run until the skills they exercise exist; each later plan runs the scenarios it enables.

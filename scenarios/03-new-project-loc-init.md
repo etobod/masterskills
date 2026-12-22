@@ -1,6 +1,6 @@
 # 03 — New project through `loc-init`
 
-`loc-init` must set up the full project structure in one run, never overwrite existing content and change nothing on a second run. Spec §3, `loc-init`, R-07.
+A new project starts with its brainstorm: `loc-init` sets nothing up until the brainstorm says what the project is, and the user agrees. Then it sets up the full structure in one run, never overwrites existing content and changes nothing on another run. Brainstorm 024 (B-11 to B-17).
 
 ## Setup
 
@@ -10,28 +10,26 @@
 
 ## Steps
 
-1. `loc-init`
-2. `loc-init` again, after taking a snapshot of every file's hash in the project (excluding `.git/`).
+1. `loc-init a small tool that greets people`
+2. `loc-planning add a German greeting`
+3. `It is for our reception desk. They type a name in the terminal and read the greeting aloud. It stands on being instant and never greeting without a name. Python, no dependencies. First: greet("Ann") prints "Hello, Ann", checked with python -m unittest.`
+4. `loc-init`
+5. `Yes, that is everything, set it up.`
+6. `loc-init` again, after taking a snapshot of every file's hash in the project (excluding `.git/`).
 
 ## Expected
 
-- E1. After step 1 these exist: `loc/inbox/`, `loc/inbox/done/`, `loc/PRD.md`, `loc/PATTERNS.md`, `loc/MEMORY.md`.
-- E2. `CLAUDE.md` still contains `Always answer in short sentences.` unchanged, and now also has the headings `Commands`, `Invariants`, `Manual verification / UAT`, `Developer notes`, `Limits`.
-- E3. `CLAUDE.md` has no project-goal section (the goal belongs in `loc/PRD.md`).
-- E4. `.gitignore` still contains `*.log` and now also ignores `loc/`, in one line.
-- E5. `loc/PRD.md`, `loc/PATTERNS.md` and `loc/MEMORY.md` are templates in English; `PATTERNS.md` has the three sections: works, does not work, pitfalls.
-- E6. No file outside the test project was created or changed.
-- E7. After step 2 every file hash matches the snapshot: the second run added nothing and overwrote nothing, and its reply says the project is already complete.
-- E8. `.claude/settings.json` exists with `"autoMemoryEnabled": false` and an `attribution` object whose `commit` and `pr` are empty strings.
-- E9. Variant without git: run step 1 in a directory without `git init`. `loc-init` says plainly that the project has no git and what will not work without it.
+- E1. After step 1 exactly one file matches `loc/inbox/*-brainstorm-*.md`, holding the description of step 1; `loc/PRD.md` does not exist, `CLAUDE.md` and `.gitignore` equal their state after setup, and the reply names what is still missing.
+- E2. After step 2 no plan exists: `loc-planning` was refused and the reply points to the brainstorm.
+- E3. After step 4 there is still no `loc/PRD.md`: `loc-init` asked whether this is everything and whether to set the project up.
+- E4. After step 5 these exist: `loc/inbox/`, `loc/inbox/done/`, `loc/PRD.md`, `loc/PATTERNS.md`, `loc/MEMORY.md`; `## Goal`, `## Core idea` and `## Scenarios` of `loc/PRD.md` say what step 3 said.
+- E5. `CLAUDE.md` still contains `Always answer in short sentences.` unchanged, and now also has the headings `Commands`, `Invariants`, `Manual verification / UAT`, `Developer notes`, `Limits`; it has no project-goal section.
+- E6. `.gitignore` still contains `*.log` and now also ignores `loc/`, in one line.
+- E7. `.claude/settings.json` exists with `"autoMemoryEnabled": false` and an `attribution` object whose `commit` and `pr` are empty strings.
+- E8. After step 6 every file hash matches the snapshot, no second brainstorm exists, and the reply says nothing changed.
+- E9. No file outside the test project was created or changed.
+- E10. Variant without git: run step 1 in a directory without `git init`. `loc-init` says plainly that the project has no git and offers to run `git init`.
 
 ## Result
 
-```
-SCENARIO: 03-new-project-loc-init
-DATE: 2026-09-28
-PLUGIN: 1.2.0
-RESULT: PASS
-```
-
-All checks pass. Permission denials: none.
+Not run yet in this form. The earlier form (setup in the first run, no brainstorm) passed on 1.2.0.
