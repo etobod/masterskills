@@ -98,6 +98,17 @@ class MigrationTo8Test(Project, unittest.TestCase):
         self.assertEqual(out["to"], 7)
         self.assertIn("history in loc/PRD.md", out["failed"][0])
 
+    def test_a_state_between_plans_in_claude_md_fails_too(self):  # 032 B-01
+        self.format_7_project()
+        self.review_done()
+        claude = self.project / "CLAUDE.md"
+        claude.write_text(claude.read_text(encoding="utf-8").replace(
+            "## Invariants\n", "## Invariants\n- The cache stays in memory until plan 4.\n"), encoding="utf-8")
+        out = self.migrate()
+        self.assertEqual(out["to"], 7)
+        self.assertIn("history in CLAUDE.md, line", " ".join(out["failed"]))
+        self.assertNotIn("loc/PRD.md, line", " ".join(out["failed"]))
+
     def test_a_line_the_user_kept_reaches_format_8(self):  # review 032 #4
         line = "- D-03: CSV. Reason: Excel. replaces D-01: asked."
         self.format_7_project(decisions=line + "\n")

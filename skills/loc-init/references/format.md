@@ -32,7 +32,7 @@ The migration lists each existing test file as unmapped and changes no test: `lo
 Once per project, when the migration to format 8 names P8-01:
 
 1. Read `loc/PRD.md`, `CLAUDE.md` and the code they describe. List every line that:
-   - tells a decision's history (`replaces D-03`, `extends`, `partly`, `→ replaced by`): the decision is rewritten in full under its own number; `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/prd_lint.py` finds most of them;
+   - tells a decision's history (`replaces D-03`, `extends`, `partly`, `→ replaced by`): the decision is rewritten in full under its own number; `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/prd_lint.py` finds most of them, and states between plans, in both files;
    - holds only between plans (`until plan 4`, `for now`, `not yet`): it goes, or says the target;
    - names a mechanism, file, step or name the code no longer has (check each with grep): it goes or is rewritten.
 2. Ask the user once with `AskUserQuestion`, three short lists first, one line each: **Goes away**, **Changes**, **Stays** (with the reason); the full new wording below. A `Goal`, `Core idea` or `Scenarios` point changes only with this consent (core rule 9).

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Find history in `loc/PRD.md`: lines that say what a decision replaced or extended, or what
+"""Find history in `loc/PRD.md` and `CLAUDE.md`: lines that say what a decision replaced or extended, or what
 holds only until a plan, instead of what holds now.
 
 `loc/PRD.md` holds only what is current: a changed decision is rewritten in full under its own
@@ -9,7 +9,7 @@ word; HTML comments (the template's examples) are left out.
 
     prd_lint.py [--project <dir>]
 
-Prints JSON {"ok", "hits": [{"line", "text"}]}; exit 1 when a line is found.
+Prints JSON {"ok", "hits": [{"file", "line", "text"}]}; exit 1 when a line is found.
 """
 import argparse
 import json
@@ -49,9 +49,18 @@ def kept(project: Path) -> tuple:
     return tuple(match.strip() for match in KEPT.findall(text) if match.strip())
 
 
+FILES = ("loc/PRD.md", "CLAUDE.md")
+
+
 def check(project: Path) -> list:
-    path = project / "loc" / "PRD.md"
-    return hits(path.read_text(encoding="utf-8", errors="replace"), kept(project)) if path.is_file() else []
+    """Hits of both files, each `{"file", "line", "text"}`: both hold only what is current (P8-01)."""
+    found = []
+    for name in FILES:
+        path = project / name
+        if path.is_file():
+            found += [{"file": name, **hit}
+                      for hit in hits(path.read_text(encoding="utf-8", errors="replace"), kept(project))]
+    return found
 
 
 def main() -> int:

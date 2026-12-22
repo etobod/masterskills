@@ -225,7 +225,8 @@ def fresh(project: Path) -> bool:
 
 def prd_review(project: Path, migrating: bool) -> str:
     found = prd_lint.check(project)
-    problems = [f"history in loc/PRD.md, line {', '.join(str(hit['line']) for hit in found)}"] if found else []
+    problems = [f"history in {name}, line {', '.join(str(hit['line']) for hit in found if hit['file'] == name)}"
+                for name in prd_lint.FILES if any(hit["file"] == name for hit in found)]
     if migrating and not fresh(project) and not REVIEWED.search(read(project / REVIEW)):
         problems.append(f"loc/PRD.md and CLAUDE.md not reviewed for format 8 (no `PRD review: done` in {REVIEW})")
     return "; ".join(problems)
