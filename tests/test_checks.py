@@ -124,7 +124,7 @@ class SkillsUseTheSheetTest(unittest.TestCase):
         self.assertIn("leftover.py --part look", self.read("skills/loc-orchestrate/references/qa.md"))
         self.assertIn("`## To look at` are never asked", self.read("skills/loc-orchestrate/SKILL.md"))
         self.assertNotIn("checks.py", self.read("skills/loc-orchestrate/SKILL.md"))
-        self.assertIn("checks sheet", self.read("skills/loc-planning/references/plan.md"))
+        self.assertNotIn("checks sheet", self.read("skills/loc-planning/references/plan.md"))
         self.assertNotIn("checks.py", self.read("rules/core.md"))  # checks.py stays only for older sheets
         director = self.read("skills/loc-director/SKILL.md")
         self.assertNotIn("checks.py --list", director.split("## 3. Stop rules")[1].split("## 4.")[0])
