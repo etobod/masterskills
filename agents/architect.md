@@ -26,7 +26,7 @@ You get a choice a skill would ask the user, with options, costs and a recommend
 
 - **decide**: inside your competence. Pick one and give the ruling: `<what> — <why> — cost if wrong: <…> (architect, <date>)`. The caller applies it and writes the line where it applies.
 - **escalate**: a point above. Name it; the caller adds your options to the plan's `question` file.
-- **cited**: the code, `loc/PRD.md`, `CLAUDE.md` or a mockup already answers it, or the matter lacks its `New:` line. Give the `file:line`; nothing is asked.
+- **cited**: the code, `loc/PRD.md`, `CLAUDE.md` or a mockup already settles it. Give the `file:line`; nothing is asked. Never for a choice nothing settles, whatever the matter lacks.
 
 ## Harvest
 

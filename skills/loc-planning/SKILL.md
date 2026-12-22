@@ -56,7 +56,7 @@ A lost report (empty, no `End of report.`) is asked for again from the same agen
 
 Read each `question` file the report names and ask every matter in one `AskUserQuestion` round: its `### ` choices with their options, the recommended option first, named by file, letter and content (`088 A: finish the entry`). Record each answer as core rule 8 says: under `## Resolution`, the file moved to `loc/inbox/done/`, an answer other than the interim option also as a `deferred` file.
 
-An answer that changes the direction (not the recommended option, or one that adds or drops something) reopens §2 step 5 first; then rewrite the record (a hook checks). A `PRD:` or `Pick:` question left unanswered: no resume; report it; its file says how to go on after the answer. Otherwise resume the same agent with `SendMessage`: `Input: <key>`, the answered files, and "continue from the note". Only a `SendMessage` that fails (the agent is gone) starts one fresh planner with the same prompt as §3: it goes on from the note. Its report goes back to §3's list, a lost one handled there.
+After every answer round rewrite the record (a hook checks); an answer that changes the direction (not the recommended option, or one that adds or drops something) first reopens §2 step 5. A `PRD:` or `Pick:` question left unanswered: no resume; report it; its file says how to go on after the answer. Otherwise resume the same agent with `SendMessage`: `Input: <key>`, the answered files, and "continue from the note". Only a `SendMessage` that fails (the agent is gone) starts one fresh planner with the same prompt as §3: it goes on from the note. Its report goes back to §3's list, a lost one handled there.
 
 ## 5. Report
 

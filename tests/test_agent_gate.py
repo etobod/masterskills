@@ -249,9 +249,23 @@ class AgentGateTest(unittest.TestCase):
                          "Questions: 032-question-other.md\n", encoding="utf-8")
         self.assertNotEqual(decision(run_hook(project2, self.resume(message))), "deny")
 
+    def test_an_answer_to_another_matter_keeps_a_heading_record(self):  # review 032 #5
+        project = self.project()
+        today = date.today().isoformat()
+        (project / "loc" / "state" / "plan-csv-export.md").write_text(
+            f"# Planning note csv-export\n\nPRD check: done {today} 10:00:00\nCriteria: accepted {today}\n", encoding="utf-8")
+        at_ten = datetime.fromisoformat(f"{today}T10:00:00").timestamp()
+        message = "Input: csv-export\ncontinue from the note"
+        self.answered(project, "040-question-decisions.md", "loc-init", at_ten + 60)
+        self.assertNotEqual(decision(run_hook(project, self.resume(message))), "deny")
+        self.answered(project, "041-question-export.md", "loc/PRD.md ## Directions, key csv-export", at_ten + 60)
+        self.assert_denied(run_hook(project, self.resume(message)), "041-question-export.md")
+
     def test_a_resume_names_its_input(self):  # 031 AC-02
         project = self.project(records=())
-        self.assert_denied(run_hook(project, self.resume("continue from the note")), "Input: <key>")
+        # A message to another agent that only uses the words is no planner resume.
+        self.assertNotEqual(decision(run_hook(project, self.resume("continue from the note"))), "deny")
+        self.assertNotEqual(decision(run_hook(project, self.resume("Input: 014\nCheck the diff."))), "deny")
         self.assert_denied(run_hook(project, self.resume("Input: 014\ncontinue from the note")), "PRD check")
         self.assertNotEqual(decision(run_hook(project, self.resume("Thanks, all done."))), "deny")
 

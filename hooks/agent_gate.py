@@ -80,6 +80,15 @@ def is_for(source: str, key: str) -> bool:
     return not key.isdigit() and INBOX_FILE.search(source) is None
 
 
+def about(source: str, key: str) -> bool:
+    """Strictly about the input `key`: its inbox number, or exactly its `key <key>` token. Unlike
+    `is_for`, a Source naming no input never counts: an answer to another matter keeps the record."""
+    if key.isdigit():
+        return key in source_numbers(f"**Source:** {source}")
+    token = KEY_TOKEN.search(source)
+    return bool(token) and token.group(1) == key
+
+
 def plan_depends(project: Path, prompt: str, source: str) -> bool:
     """Whether the orchestrator's plan waits on a question with this `**Source:**` (024 B-61): the question
     names the plan or one of its inputs. A plan that cannot be found or read counts as depending."""
@@ -135,7 +144,7 @@ def answered_after(project: Path, key: str) -> list:
             source = SOURCE.search(path.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError):
             continue
-        if path.name in named or (source and is_for(source.group(1).strip(), key)):
+        if path.name in named or (source and about(source.group(1).strip(), key)):
             found.append(path.name)
     return found
 
@@ -190,11 +199,11 @@ def main() -> int:
     project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd())
     if data.get("tool_name") == "SendMessage":
         message = str(args.get("message") or "")
-        if not (INPUT.search(message) or RESUME.search(message)):
+        # Only a planner resume (loc-planning §4) is gated; the hook never sees the recipient, and the
+        # orchestrator and qa message their own workers too.
+        if not (INPUT.search(message) and RESUME.search(message)):
             return 0
-        reason = check(project, "planner", message) if INPUT.search(message) else (
-            "a resume of the planner names its input: add the line 'Input: <key>' to the message "
-            "(skills/loc-planning/SKILL.md §4).")
+        reason = check(project, "planner", message)
         if reason:
             deny(reason)
         return 0

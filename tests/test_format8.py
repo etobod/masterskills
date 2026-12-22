@@ -40,6 +40,11 @@ class PrdLintTest(unittest.TestCase):
                 "- D-01: The form is replaced by one page. Reason: fewer steps. (2026-01-01)\n")
         self.assertEqual(prd_lint.hits(text), [])
 
+    def test_a_decision_that_names_another_passes(self):  # review 032 #4
+        text = ("- D-05: Imports reuse the parser of D-02 and extend it to JSON. Reason: one parser.\n"
+                "- D-06: The CSV export extends the column set of D-02. Reason: Excel.\n")
+        self.assertEqual(prd_lint.hits(text), [])
+
     def test_crlf_lines_are_counted_like_lf(self):
         self.assertEqual(prd_lint.hits("# PRD\r\n\r\n- D-02: x. replaces D-01: y.\r\n")[0]["line"], 3)
 
@@ -92,6 +97,16 @@ class MigrationTo8Test(Project, unittest.TestCase):
         out = self.migrate()
         self.assertEqual(out["to"], 7)
         self.assertIn("history in loc/PRD.md", out["failed"][0])
+
+    def test_a_line_the_user_kept_reaches_format_8(self):  # review 032 #4
+        line = "- D-03: CSV. Reason: Excel. replaces D-01: asked."
+        self.format_7_project(decisions=line + "\n")
+        self.review_done()
+        review = self.project / format_check.REVIEW
+        review.write_text(review.read_text(encoding="utf-8") + f"Kept: {line} — the user wants the reason kept\n",
+                          encoding="utf-8")
+        out = self.migrate()
+        self.assertEqual((out["to"], out["failed"]), (8, []))
 
     def test_a_prd_with_nothing_written_needs_no_review(self):
         # A project whose frame is still empty is asked the frame first (P7-02); nothing to review yet.
@@ -148,6 +163,9 @@ class TextTest(unittest.TestCase):
         self.assertIn("**What works today is cited, never asked.**", plan)
         self.assertIn("`New: <", plan)
         self.assertIn("**cited**", read(ROOT / "agents/architect.md"))
+        # Review 032 #2: every caller of Decide says what a `cited` answer does.
+        self.assertIn("**cited**: its `file:line` goes into `## Code context`", plan)
+        self.assertIn("a `cited` one with its `file:line`", read(ROOT / "skills/loc-orchestrate/references/run.md"))
 
     def test_not_defended_against_is_not_put_to_the_user(self):  # AC-04
         for path in ("skills/loc-planning/SKILL.md", "skills/loc-planning/references/plan.md"):
@@ -158,7 +176,7 @@ class TextTest(unittest.TestCase):
     def test_a_direction_change_reopens_the_prd_check(self):  # AC-02
         skill = read(ROOT / "skills/loc-planning/SKILL.md")
         questions = skill.split("## 4. Questions", 1)[1]
-        self.assertIn("reopens §2 step 5 first; then rewrite the record", questions)
+        self.assertIn("After every answer round rewrite the record", questions)
         self.assertIn("`Input: <key>`", questions)
         self.assertIn('date "+%Y-%m-%d %H:%M:%S"', skill)
 

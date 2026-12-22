@@ -18,31 +18,40 @@ import re
 import sys
 from pathlib import Path
 
-OWN_ID = re.compile(r"^\s*[-*]?\s*\**D-\d+\**:?")
-OTHER_DECISION = re.compile(r"\bD-\d+\b")
-HISTORY = re.compile(r"\b(replac\w*|extend\w*|supersed\w*|amend\w*|partly|partially|formerly|still (holds|applies))\b", re.I)
-PARTIAL = re.compile(r"\b(partly|partially)\s+(replaced|changed|superseded|dropped)\b|→\s*replaced", re.I)
+# History forms only: a current decision may still name another one ("reuses the parser of D-02").
+HISTORY = re.compile(
+    r"\b(replaces|replacing|supersedes|amends)\s+D-\d+"
+    r"|\bextends\s+D-\d+\s*:"
+    r"|\b(replaced|extended|superseded|amended)\s+by\s+D-\d+"
+    r"|\b(partly|partially)\s+(replaced|changed|superseded|dropped|replaces)\b"
+    r"|\bformerly\b|→\s*replaced"
+    r"|\bthe\s+rest\s+of\s+D-\d+\s+(stays|holds|applies)", re.I)
 INTERIM = re.compile(
     r"\b(until|till|before|after)\s+(the\s+)?(plan\s+\d+|(first|second|third|fourth|next|last)\s+plan)\b", re.I)
 COMMENT = re.compile(r"<!--.*?-->", re.S)
 
 
-def hits(text: str) -> list:
+REVIEW = Path("loc") / "state" / "prd-review.md"
+KEPT = re.compile(r"(?m)^Kept:\s*(.+?)\s*(?:—|--)\s")
+
+
+def hits(text: str, kept: tuple = ()) -> list:
     text = COMMENT.sub(lambda m: "\n" * m.group(0).count("\n"), text.replace("\r\n", "\n"))
     return [{"line": number, "text": line.strip()}
             for number, line in enumerate(text.split("\n"), 1)
-            if history(line) or INTERIM.search(line)]
+            if (HISTORY.search(line) or INTERIM.search(line)) and not any(k in line for k in kept)]
 
 
-def history(line: str) -> bool:
-    """A word of change next to another decision's number (a line's own `D-NN:` does not count)."""
-    rest = OWN_ID.sub("", line, count=1)
-    return bool(PARTIAL.search(line) or (HISTORY.search(rest) and OTHER_DECISION.search(rest)))
+def kept(project: Path) -> tuple:
+    """Lines the user chose to keep in loc-init's review: `Kept: <text of the line> — <reason>`."""
+    path = project / REVIEW
+    text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+    return tuple(match.strip() for match in KEPT.findall(text) if match.strip())
 
 
 def check(project: Path) -> list:
     path = project / "loc" / "PRD.md"
-    return hits(path.read_text(encoding="utf-8", errors="replace")) if path.is_file() else []
+    return hits(path.read_text(encoding="utf-8", errors="replace"), kept(project)) if path.is_file() else []
 
 
 def main() -> int:
