@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""The acceptance criteria of `loc/` format 7: everything the plugin needs to work in a project.
+"""The acceptance criteria of `loc/` format 8: everything the plugin needs to work in a project.
 
-Each item (P7-01 ... P7-14) is checked against the files as they are now and says who fixes
+Each item (P7-01 ... P7-14 from format 7, P8-01 from format 8) is checked against the files as they are now and says who fixes
 it when it fails: `script` (the format 7 migration and `init_project.py` do it),
 `loc-init asking` (drafted and asked in one question, `skills/loc-init/references/frame.md`),
 `user` or `loc-qa` (a plan's QA step). `skills/loc-init/references/format.md` lists the
 same items for people. An early form counts as met: an empty parts map in a project with no
 test suite yet.
 
-`migrate.py` writes `loc/VERSION` 7 only when every item passes (`--migrating` leaves out the
+`migrate.py` writes `loc/VERSION` 7 or 8 only when every item of that format passes (`--migrating` leaves out the
 version itself from P7-01); `init_project.py` reports the result after setting a project up.
 
 Usage: format_check.py [--project <dir>] [--migrating] [--list]
@@ -27,11 +27,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import init_project  # noqa: E402
 import parts_map  # noqa: E402
+import prd_lint  # noqa: E402
 from frame import WEIGHED, has_test_command  # noqa: E402
 from init_project import (OPENCODE_BAT, OLD_CLAUDE_BAT, LOC_ENTRY, POLISH, PRD_FRAME,  # noqa: E402
                           claude_sections, empty_sections, section_bodies)
 
-VERSION = 7
+VERSION = 8
+REVIEW = "loc/state/prd-review.md"
+REVIEWED = re.compile(r"(?m)^PRD review: done \d{4}-\d{2}-\d{2}")
 DIRS = ["loc/inbox", "loc/inbox/done", "loc/diagrams", "loc/state", "loc/review"]
 DOCS = ["loc/PRD.md", "loc/PATTERNS.md", "loc/MEMORY.md", "loc/moves.md"]
 PRD_HEADINGS = ["Decisions", "Priorities", "Directions"]
@@ -210,9 +213,27 @@ def own_skills(project: Path, migrating: bool) -> str:
     return f"not the plugin's: {', '.join(found)}" if found else ""
 
 
+def fresh(project: Path) -> bool:
+    """A PRD with an empty frame and no decision: nothing written yet to review."""
+    prd = project / "loc" / "PRD.md"
+    if not prd.is_file():
+        return True
+    text = prd_lint.COMMENT.sub("", read(prd))
+    return len(empty_sections(prd, PRD_FRAME, missing_is_empty=True)) == len(PRD_FRAME) and \
+        not re.search(r"(?m)^\s*-\s*D-\d+", text)
+
+
+def prd_review(project: Path, migrating: bool) -> str:
+    found = prd_lint.check(project)
+    problems = [f"history in loc/PRD.md, line {', '.join(str(hit['line']) for hit in found)}"] if found else []
+    if migrating and not fresh(project) and not REVIEWED.search(read(project / REVIEW)):
+        problems.append(f"loc/PRD.md and CLAUDE.md not reviewed for format 8 (no `PRD review: done` in {REVIEW})")
+    return "; ".join(problems)
+
+
 ITEMS = [
-    ("P7-01", "loc/ has inbox/, inbox/done/, diagrams/, state/ and review/, and VERSION 7", structure,
-     "script", "create the directories; the migration writes VERSION 7 once every other item passes"),
+    ("P7-01", "loc/ has inbox/, inbox/done/, diagrams/, state/ and review/, and VERSION 8", structure,
+     "script", "create the directories; the migration writes VERSION once every other item passes"),
     ("P7-02", "loc/PRD.md ## Goal, ## Core idea and ## Scenarios are filled", prd_frame,
      "loc-init asking", "draft from the project and ask (frame.md)"),
     ("P7-03", "loc/PRD.md has ## Decisions, ## Priorities and ## Directions", prd_headings,
@@ -240,12 +261,17 @@ ITEMS = [
      "script", "copy the missing ones from the templates"),
     ("P7-14", "the project has no loc-* skill or command but the plugin's own", own_skills,
      "script", "move each to loc/tmp/, unchanged"),
+    ("P8-01", "loc/PRD.md and CLAUDE.md hold only what is current: no decision history, no state between plans, "
+     "nothing the code no longer has", prd_review, "loc-init reviewing", "review both files (prd-review.md)"),
 ]
 
 
-def check(project: Path, migrating: bool = False) -> dict:
+def check(project: Path, migrating: bool = False, target: int = VERSION) -> dict:
+    """Every item of format `target`: the migration to 7 leaves out the items of format 8."""
     items = []
     for item_id, text, function, by, fix in ITEMS:
+        if int(item_id[1]) > target:
+            continue
         problem = function(project, migrating)
         items.append({"id": item_id, "text": text, "ok": not problem, "problem": problem,
                       "fix": fix if problem else "", "by": by})

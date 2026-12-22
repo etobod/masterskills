@@ -18,7 +18,7 @@ It brings an existing `loc/` to the current format and prints JSON. `from` equal
 
 `harvest` true (finished plans, no recorded decisions): call the `architect` agent in Harvest mode with `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/harvest.md`, `loc/PRD.md` and `CLAUDE.md`, and turn its report into one `question` file (`sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type question --slug "decisions" --title "Decision: record the project's decisions" --source "loc-init" --by "architect (Harvest)"`) with the candidates and reversed choices, ending with `After the answer: write the approved lines to loc/PRD.md ## Decisions.` Nothing enters the PRD before the user approves.
 
-`failed` lists the format items still unmet (`references/format.md`): `loc/` stays at the old format until they are; the frame items are drafted and asked as `references/frame.md` says, then the migration runs again.
+`failed` lists the format items still unmet (`references/format.md`): `loc/` stays at the old format until they are; the frame items are drafted and asked as `references/frame.md` says, P8-01 reviewed (`references/format.md`), then the migration runs again.
 
 `deferred` lists old plans that fail the plan check on their own text: now `deferred` items for `loc-planning`. `regroup` true: the `pm` agent orders the whole queue; run the `plan_queue.py --set` command it returns. Report each deferred plan with its reason, and the new order.
 
@@ -63,7 +63,7 @@ The script prints JSON.
   - that everything else **already existed**;
   - each `skipped` file with its reason: the user fixes it;
   - each `moved` skill or command: not the plugin's, now in `loc/tmp/`;
-  - `format`: each item not `ok`, with its `problem` and `by` (`references/format.md`), or "format 7: every item met".
+  - `format`: each item not `ok`, with its `problem` and `by` (`references/format.md`), or "format 8: every item met".
   `.claude/settings.json` turns off auto memory (lessons go to `loc/PATTERNS.md`) and AI attribution in commits. Nothing `created` or `updated`: say nothing changed. With a user interface (HTML, UI framework, canvas), fill an empty `## Frontend` yourself (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/design.md`, "Filled by loc-init"). Then point out the next step:
   - fill the empty `CLAUDE.md` sections (`Commands` first: skills run those commands and never guess them);
   - fill the empty parts of `loc/PRD.md` (`Goal`, `Core idea`, `Scenarios`, `Directions`); the judge weighs findings against the first three.

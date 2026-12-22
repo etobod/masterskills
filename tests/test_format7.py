@@ -26,6 +26,12 @@ COMMANDS = "- Tests: `python -m unittest`\n- Fast tests: `python -m unittest`\n"
 WEIGHED = "## Invariants\n- none\n\n## Limits\n- none\n\n## User language\nEnglish\n"
 
 
+def reviewed(project: Path) -> None:
+    """loc-init's review of format 8 done (P8-01), so a migration goes on past format 7."""
+    (project / "loc" / "state").mkdir(parents=True, exist_ok=True)
+    (project / format_check.REVIEW).write_text("PRD review: done 2026-12-22\n", encoding="utf-8")
+
+
 def read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
@@ -245,7 +251,7 @@ class FormatCheckTest(Project, unittest.TestCase):
         listed = json.loads(subprocess.run([sys.executable, "-B", str(SCRIPTS / "format_check.py"), "--list"],
                                            capture_output=True, text=True, check=True).stdout)
         reference = read(ROOT / "skills" / "loc-init" / "references" / "format.md")
-        rows = re.findall(r"(?m)^\| (P7-\d\d) \|[^|]*\| ([^|]+) \|$", reference)
+        rows = re.findall(r"(?m)^\| (P[78]-\d\d) \|[^|]*\| ([^|]+) \|$", reference)
         self.assertEqual([item["id"] for item in listed], [item_id for item_id, _ in rows])
         for item, (_, by) in zip(listed, rows):
             self.assertTrue(by.strip().startswith(item["by"]), (item["id"], by))
@@ -263,6 +269,7 @@ class MigrationTest(Project, unittest.TestCase):
                                     "\n## Decisions\n\n## Priorities\n\n## Directions\n", encoding="utf-8")
         (self.project / "CLAUDE.md").write_text(
             "# demo\n\n## Commands\n" + (COMMANDS if frame else "") + "\n" + WEIGHED, encoding="utf-8")
+        reviewed(self.project)
 
     def test_6_to_7_maps_nothing_and_changes_no_test(self):
         # AC-40: an empty parts map listing the existing test files as unmapped; no test file changed.
@@ -275,7 +282,7 @@ class MigrationTest(Project, unittest.TestCase):
             "# TEST-PLAN\n\n## (a) Layers\n- unit\n\n## (b) What\n\n## (c) x\n\n## (d) x\n\n## (e) Conventions\n- x\n",
             encoding="utf-8")
         out = self.migrate()
-        self.assertEqual((out["from"], out["to"], out["failed"]), (6, 7, []))
+        self.assertEqual((out["from"], out["to"], out["failed"]), (6, 8, []))
         self.assertEqual(out["unmapped"], ["test_app.py", "web/app.test.js"])
         for name, data in tests.items():
             self.assertEqual((self.project / name).read_bytes(), data)
@@ -286,7 +293,7 @@ class MigrationTest(Project, unittest.TestCase):
         self.assertIn(init_project.overlap_rule(), read(self.project / "CLAUDE.md"))
         self.assertTrue(format_check.check(self.project)["ok"], format_check.failed(format_check.check(self.project)))
         again = self.migrate()
-        self.assertEqual((again["from"], again["to"], again["changed"]), (7, 7, []))
+        self.assertEqual((again["from"], again["to"], again["changed"]), (8, 8, []))
 
     def test_unmet_items_keep_format_6(self):
         self.format_6_project(frame=False)
@@ -298,7 +305,7 @@ class MigrationTest(Project, unittest.TestCase):
         # The script items are done already; filling the frame and migrating again reaches 7.
         self.assertTrue((self.project / "loc" / "review").is_dir())
         self.fill_frame_6()
-        self.assertEqual(self.migrate()["to"], 7)
+        self.assertEqual(self.migrate()["to"], 8)
 
     def fill_frame_6(self) -> None:
         prd = self.project / "loc" / "PRD.md"
@@ -312,17 +319,17 @@ class MigrationTest(Project, unittest.TestCase):
         (inbox / "005-plan-1-easy-x.md").write_text(
             "# 005 — X\n\n**Status:** open\n\n### M1 — x\n**Criteria:**\n- K1: x → `t.py::t`\n", encoding="utf-8")
         state = self.project / "loc" / "state"
-        state.mkdir()
+        state.mkdir(exist_ok=True)
         (state / "005.json").write_text(json.dumps({"phase": "milestones", "gates": {"final-review": {}}}),
                                         encoding="utf-8")
         out = self.migrate()
-        self.assertEqual(out["to"], 7, out["failed"])
+        self.assertEqual(out["to"], 8, out["failed"])
         self.assertEqual(out["rework"], ["005-plan-1-easy-x.md"])
         self.assertEqual(out["stopped"], [["005.json", "005.format6.json"]])
         self.assertIn("**Status:** needs rework", read(inbox / "005-plan-1-easy-x.md"))
 
-    def test_every_older_format_reaches_7(self):
-        # B-53: a project of any earlier format, frame filled, ends in format 7 with every item met.
+    def test_every_older_format_reaches_8(self):
+        # B-53: a project of any earlier format, frame filled and reviewed, ends in the current format.
         for start in range(1, 7):
             with self.subTest(start=start):
                 project = self.root / f"from-{start}"
@@ -336,10 +343,11 @@ class MigrationTest(Project, unittest.TestCase):
                 (loc / "PRD.md").write_text(f"# PRD\n\n{PRD_FRAME}\n{headings}## Directions\n", encoding="utf-8")
                 (project / "CLAUDE.md").write_text(f"# demo\n\n## Commands\n{COMMANDS}\n{WEIGHED}", encoding="utf-8")
                 (project / "test_app.py").write_text("import unittest\n", encoding="utf-8")
+                reviewed(project)
                 out = json.loads(subprocess.run(
                     [sys.executable, "-B", str(SCRIPTS / "migrate.py"), "--project", str(project)],
                     capture_output=True, text=True, encoding="utf-8", env=os.environ.copy()).stdout)
-                self.assertEqual((out["from"], out["to"], out["failed"]), (start, 7, []))
+                self.assertEqual((out["from"], out["to"], out["failed"]), (start, 8, []))
                 result = format_check.check(project)
                 self.assertTrue(result["ok"], format_check.failed(result))
 

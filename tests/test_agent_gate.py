@@ -1,7 +1,7 @@
 """Tests for hooks/agent_gate.py: the PreToolUse gate on starting the planner and orchestrator agents."""
 
 import json
-from datetime import date
+from datetime import date, datetime
 import os
 import shutil
 import subprocess
@@ -136,6 +136,10 @@ class AgentGateTest(unittest.TestCase):
         self.assert_denied(run_hook(project, orchestrator()), QUESTION_NAME)
         self.assertNotEqual(decision(run_hook(project, planner("020"))), "deny")
         (inbox / QUESTION_NAME).rename(inbox / "done" / QUESTION_NAME)
+        # The answer came after the day's record: the PRD check is done again before the planner starts.
+        self.assert_denied(run_hook(project, planner("014")), QUESTION_NAME, "PRD check again")
+        (project / "loc" / "state" / "plan-014.md").write_text(
+            f"# Plan note 014\n\nPRD check: done {datetime.now():%Y-%m-%d %H:%M:%S}\n", encoding="utf-8")
         self.assertNotEqual(decision(run_hook(project, planner("014"))), "deny")
         self.assertNotEqual(decision(run_hook(project, orchestrator())), "deny")
         self.assertNotEqual(decision(run_hook(project, planner("020"))), "deny")
@@ -211,12 +215,53 @@ class AgentGateTest(unittest.TestCase):
             with self.subTest(data=data):
                 self.assertNotEqual(decision(run_hook(project, data)), "deny")
 
+    def resume(self, message: str) -> dict:
+        return {"tool_name": "SendMessage", "tool_input": {"to": "planner-1", "message": message}}
+
+    def answered(self, project: Path, name: str, source: str, seconds: float) -> Path:
+        path = project / "loc" / "inbox" / "done" / name
+        path.write_text(f"# x\n\n**Type:** question\n**Source:** {source}\n\n## Resolution\nB\n", encoding="utf-8")
+        os.utime(path, (seconds, seconds))
+        return path
+
+    def test_an_answer_after_the_prd_check_stops_start_and_resume(self):  # 031 AC-02
+        project = self.project()
+        note = project / "loc" / "state" / "plan-014.md"
+        note.write_text(f"# Plan note 014\n\nPRD check: done {date.today().isoformat()} 10:00:00\n", encoding="utf-8")
+        at_ten = datetime.fromisoformat(f"{date.today().isoformat()}T10:00:00").timestamp()
+        self.answered(project, "030-question-cache.md", "loc/inbox/014-brainstorm-export.md", at_ten - 60)
+        message = "Input: 014\nAnswered: loc/inbox/done/030-question-cache.md\ncontinue from the note"
+        self.assertNotEqual(decision(run_hook(project, self.resume(message))), "deny")
+        self.answered(project, "031-question-export.md", "loc/inbox/014-brainstorm-export.md", at_ten + 60)
+        for data in (self.resume(message), planner("014")):
+            with self.subTest(tool=data["tool_name"]):
+                self.assert_denied(run_hook(project, data), "031-question-export.md", "PRD check again")
+        # A question of another input answered later does not bear on this one.
+        project2 = self.project()
+        (project2 / "loc" / "state" / "plan-014.md").write_text(note.read_text(encoding="utf-8"), encoding="utf-8")
+        self.answered(project2, "032-question-other.md", "loc/inbox/020-brainstorm-other.md", at_ten + 60)
+        self.assertNotEqual(decision(run_hook(project2, self.resume(message))), "deny")
+        # A question the note names counts whatever its Source; a rewritten record lets the resume through.
+        note2 = project2 / "loc" / "state" / "plan-014.md"
+        note2.write_text(note2.read_text(encoding="utf-8") + "Questions: 032-question-other.md\n", encoding="utf-8")
+        self.assert_denied(run_hook(project2, self.resume(message)), "032-question-other.md")
+        note2.write_text(f"# Plan note 014\n\nPRD check: done {date.today().isoformat()} 10:05:00\n"
+                         "Questions: 032-question-other.md\n", encoding="utf-8")
+        self.assertNotEqual(decision(run_hook(project2, self.resume(message))), "deny")
+
+    def test_a_resume_names_its_input(self):  # 031 AC-02
+        project = self.project(records=())
+        self.assert_denied(run_hook(project, self.resume("continue from the note")), "Input: <key>")
+        self.assert_denied(run_hook(project, self.resume("Input: 014\ncontinue from the note")), "PRD check")
+        self.assertNotEqual(decision(run_hook(project, self.resume("Thanks, all done."))), "deny")
+
     def test_hook_is_registered(self):
         config = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
         groups = [group for group in config["hooks"]["PreToolUse"]
                   if any("hooks/agent_gate.py" in hook["command"] for hook in group["hooks"])]
         self.assertEqual(len(groups), 1)
         self.assertRegex("Agent", f"^(?:{groups[0]['matcher']})$")
+        self.assertRegex("SendMessage", f"^(?:{groups[0]['matcher']})$")
         self.assertIn("agent", config["description"].split("masterskills:", 1)[1])
         self.assertIn("planner", config["description"])
 

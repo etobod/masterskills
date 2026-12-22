@@ -26,7 +26,7 @@ class DecisionAgentsTest(unittest.TestCase):
         head = front(text)
         self.assertIn("name: architect", head)
         self.assertRegex(head, r"(?m)^tools: Read, Grep, Glob$")
-        for marker in ("## Decisions", "Harvest", "Challenge", "replaces D-", "recommended"):
+        for marker in ("## Decisions", "Harvest", "Challenge", "**rewrite**", "recommended"):
             self.assertIn(marker, text)
 
     def test_opencode_builds_architect_as_read_only_subagent(self):
@@ -59,7 +59,7 @@ class DecisionSkillsTest(unittest.TestCase):
         self.assertRegex(skill, r"rubber-duck.*D-")
         prd = read("skills/loc-planning/references/prd.md")
         self.assertIn("## Decisions", prd)
-        self.assertIn("replaces D-", prd)
+        self.assertIn("keeps its number and is rewritten in full", prd)
 
     def test_planning_asks_about_proposed_decisions(self):
         decisions = read("skills/loc-planning/references/prd.md").split("## `Decisions`")[1]

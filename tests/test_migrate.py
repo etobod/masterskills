@@ -501,7 +501,7 @@ class DecisionsMigrationTest(unittest.TestCase):
         prd = (ROOT / "templates" / "loc" / "PRD.md").read_text(encoding="utf-8")
         self.assertLess(prd.index("\n## Scenarios"), prd.index("\n## Decisions"))
         self.assertLess(prd.index("\n## Decisions"), prd.index("\n## Directions"))
-        self.assertIn("replaces D-", prd)
+        self.assertIn("keeps its number and is rewritten in full", prd)
 
 
 READY_PLAN = """# 070 — Ready

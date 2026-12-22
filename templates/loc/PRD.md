@@ -38,7 +38,7 @@ features: new features are `## Directions` and plan criteria. Example:
 ## Decisions
 <!-- Lasting decisions plans follow instead of restating them, one line each:
 - D-01: <decision>. Reason: <why>. (<date>)
-A replaced decision is removed; the one that replaces it says `replaces D-01: <why>`.
+A changed decision keeps its number and is rewritten in full; its old line goes to the plan that changed it.
 Example:
 - D-01: Notes are stored as NDJSON, one note per line. Reason: an append never
   rewrites the file. (2026-10-18)

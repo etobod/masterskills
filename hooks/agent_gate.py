@@ -2,8 +2,10 @@
 """PreToolUse hook: the planner and orchestrator agents start only after their skill's checks.
 
 Acts on an `Agent` (or `Task`) call whose `subagent_type` is `masterskills:planner` or
-`masterskills:orchestrator` (the OpenCode plugin adds the prefix to its `task` calls); every other tool and
-agent, a project's own `planner` included, passes untouched. Denies when:
+`masterskills:orchestrator` (the OpenCode plugin adds the prefix to its `task` calls), and on a
+`SendMessage` that resumes the planner (its message holds `Input: <key>` or "continue from the note"; one
+without `Input:` is denied); every other tool and agent, a project's own `planner` included, passes
+untouched. Denies when:
   - the frame is not ok (`scripts/frame.py`);
   - `loc/` is in an older format than `scripts/migrate.py` `FORMAT`;
   - an open `PRD:` question waits in `loc/inbox/`: for the orchestrator one the plan depends on (its
@@ -14,6 +16,10 @@ agent, a project's own `planner` included, passes untouched. Denies when:
   - (planner) `loc/state/plan-<key>.md` lacks the line `PRD check: done <today>`: a record from an earlier
     day is stale, the PRD may have changed since. The key is the value of the prompt's `Input:` line; a
     prompt without one counts as a missing record;
+  - (planner) a `question` file was answered after that record (written in `loc/inbox/done/` later than the
+    record's time, `PRD check: done <date> <HH:MM:SS>`; a record without a time counts as midnight) and
+    is named in the note or has a `**Source:**` about the key: the answer may change the direction, so the
+    PRD check is done again and the record rewritten before the planner starts or resumes;
   - (planner) the key is no number (a PRD heading or plain text) and the note lacks a line
     `Criteria: accepted <date>`: the user accepts the acceptance criteria of such an input before the plan.
     A `fix N` input, whose `Task:` line is an `enough` line, derives them from the finding and needs none.
@@ -27,7 +33,7 @@ allowed. Always exits 0.
 
 import json
 import os
-from datetime import date
+from datetime import date, datetime
 import re
 import sys
 from pathlib import Path
@@ -42,7 +48,9 @@ from migrate import FORMAT, read_format  # noqa: E402
 GATED = ("masterskills:planner", "masterskills:orchestrator")
 INPUT = re.compile(r"(?m)^Input:[ \t]*([\w.-]+)[ \t]*$")
 PLAN_LINE = re.compile(r"(?m)^Plan:[ \t]*\S*?(\d{3,})-plan-[^\s/\\]*\.md")
-RECORD = re.compile(r"(?m)^PRD check: done (\d{4}-\d{2}-\d{2})")
+RECORD = re.compile(r"(?m)^PRD check: done (\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2})?))?")
+SOURCE = re.compile(r"(?m)^\*\*Source:\*\*[ \t]*(.*)$")
+RESUME = re.compile(r"continue from the note", re.I)
 CRITERIA = re.compile(r"(?m)^Criteria: accepted \d{4}-\d{2}-\d{2}")
 FIX_TASK = re.compile(r"(?m)^Task:\W*enough \(")
 
@@ -102,7 +110,34 @@ def note(project: Path, key: str) -> str:
 
 
 def has_record(project: Path, key: str) -> bool:
-    return date.today().isoformat() in RECORD.findall(note(project, key))
+    return any(day == date.today().isoformat() for day, _ in RECORD.findall(note(project, key)))
+
+
+def answered_after(project: Path, key: str) -> list:
+    """The `question` files answered after the note's latest PRD check record that bear on this input."""
+    text = note(project, key)
+    stamps = []
+    for day, clock in RECORD.findall(text):
+        clock = clock or "00:00:00"
+        try:
+            stamps.append(datetime.fromisoformat(f"{day}T{clock if clock.count(':') == 2 else clock + ':00'}"))
+        except ValueError:
+            continue
+    if not stamps:
+        return []
+    since = max(stamps).timestamp()
+    named = set(INBOX_FILE.findall(text))
+    found = []
+    for path in sorted((project / "loc" / "inbox" / "done").glob("*-question-*.md")):
+        try:
+            if path.stat().st_mtime < since + 1:  # the record's own second counts as before it
+                continue
+            source = SOURCE.search(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError):
+            continue
+        if path.name in named or (source and is_for(source.group(1).strip(), key)):
+            found.append(path.name)
+    return found
 
 
 def needs_criteria(project: Path, key: str) -> bool:
@@ -134,6 +169,12 @@ def check(project: Path, agent: str, prompt: str):
         where = f"loc/state/plan-{key}.md" if key else "the note named by the prompt's Input: line"
         return (f"no 'PRD check: done {date.today().isoformat()}' line in {where}; run the PRD check of loc-planning first "
                 "(skills/loc-planning/SKILL.md), write that line, then start the planner with an Input: line.")
+    if agent == "planner":
+        later = answered_after(project, key)
+        if later:
+            return (f"{', '.join(later)} was answered after the PRD check in loc/state/plan-{key}.md; weigh whether "
+                    "the answer changes the direction, do the PRD check again (skills/loc-planning/SKILL.md §2 step 5), "
+                    "rewrite the 'PRD check: done <date> <time>' line, then start or resume the planner.")
     if agent == "planner" and needs_criteria(project, key):
         return (f"no 'Criteria: accepted <date>' line in loc/state/plan-{key}.md; draft the acceptance criteria, ask "
                 "the user to accept them (skills/loc-planning/SKILL.md), write that line, then start the planner.")
@@ -145,13 +186,23 @@ def main() -> int:
         data = json.load(sys.stdin)
     except (ValueError, OSError):
         return 0
+    args = data.get("tool_input") or {}
+    project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd())
+    if data.get("tool_name") == "SendMessage":
+        message = str(args.get("message") or "")
+        if not (INPUT.search(message) or RESUME.search(message)):
+            return 0
+        reason = check(project, "planner", message) if INPUT.search(message) else (
+            "a resume of the planner names its input: add the line 'Input: <key>' to the message "
+            "(skills/loc-planning/SKILL.md §4).")
+        if reason:
+            deny(reason)
+        return 0
     if data.get("tool_name") not in ("Agent", "Task"):
         return 0
-    args = data.get("tool_input") or {}
     if args.get("subagent_type") not in GATED:
         return 0
     agent = args["subagent_type"].removeprefix("masterskills:")
-    project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd())
     reason = check(project, agent, str(args.get("prompt") or ""))
     if reason:
         deny(reason)

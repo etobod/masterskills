@@ -24,7 +24,7 @@ An existing `open-code.bat` is upgraded, never renewed, when this machine's Open
 build is known: only its masterskills block (`@rem masterskills: begin` … `end`) is
 replaced, so it updates the plugin from origin/main, and the project's own lines stay.
 
-`format` is `format_check.check`: the format 7 items (`references/format.md` of
+`format` is `format_check.check`: the format 8 items (`references/format.md` of
 `loc-init`) and which of them still fail.
 
 `empty` lists the sections that hold nothing but the template's comment or
