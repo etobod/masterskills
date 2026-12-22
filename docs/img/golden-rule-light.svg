@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 240" width="880" height="240" role="img">
+<title>The golden rule: three rounds alone, three with the architect, then the work closes</title>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#8c959f"/></marker></defs>
+<rect x="0.5" y="62" width="198" height="112" rx="14" fill="#f3f8fe" stroke="#b6d3f5"/>
+<text x="99.5" y="88" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="0.8" fill="#0969da" text-anchor="middle">ALONE</text>
+<circle cx="41.5" cy="127" r="19" fill="#ffffff" stroke="#0969da" stroke-width="1.8"/>
+<text x="41.5" y="132" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="15" font-weight="700" letter-spacing="0" fill="#0969da" text-anchor="middle">1</text>
+<circle cx="99.5" cy="127" r="19" fill="#ffffff" stroke="#0969da" stroke-width="1.8"/>
+<text x="99.5" y="132" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="15" font-weight="700" letter-spacing="0" fill="#0969da" text-anchor="middle">2</text>
+<path d="M61.5 127H78.5" fill="none" stroke="#8c959f" stroke-width="1.8" marker-end="url(#a)"/>
+<circle cx="157.5" cy="127" r="19" fill="#ffffff" stroke="#0969da" stroke-width="1.8"/>
+<text x="157.5" y="132" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="15" font-weight="700" letter-spacing="0" fill="#0969da" text-anchor="middle">3</text>
+<path d="M119.5 127H136.5" fill="none" stroke="#8c959f" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="222.5" y="62" width="198" height="112" rx="14" fill="#f3f8fe" stroke="#b6d3f5"/>
+<text x="321.5" y="88" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="0.8" fill="#0969da" text-anchor="middle">WITH THE ARCHITECT</text>
+<circle cx="263.5" cy="127" r="19" fill="#ffffff" stroke="#0969da" stroke-width="1.8"/>
+<text x="263.5" y="132" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="15" font-weight="700" letter-spacing="0" fill="#0969da" text-anchor="middle">4</text>
+<circle cx="321.5" cy="127" r="19" fill="#ffffff" stroke="#0969da" stroke-width="1.8"/>
+<text x="321.5" y="132" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="15" font-weight="700" letter-spacing="0" fill="#0969da" text-anchor="middle">5</text>
+<path d="M283.5 127H300.5" fill="none" stroke="#8c959f" stroke-width="1.8" marker-end="url(#a)"/>
+<circle cx="379.5" cy="127" r="19" fill="#ffffff" stroke="#0969da" stroke-width="1.8"/>
+<text x="379.5" y="132" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="15" font-weight="700" letter-spacing="0" fill="#0969da" text-anchor="middle">6</text>
+<path d="M341.5 127H358.5" fill="none" stroke="#8c959f" stroke-width="1.8" marker-end="url(#a)"/>
+<path d="M199 118H221" fill="none" stroke="#8c959f" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="210" y="32" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="14" font-weight="400" letter-spacing="0" fill="#59636e" text-anchor="middle">Clean in any round: the work goes on.</text>
+<text x="210" y="208" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="14" font-weight="700" letter-spacing="0" fill="#1f2328" text-anchor="middle">There is no round 7.</text>
+<path d="M421 118H436Q446 118 446 108V69Q446 59 456 59H474" fill="none" stroke="#8c959f" stroke-width="1.8" marker-end="url(#a)"/>
+<path d="M421 118H436Q446 118 446 128V187Q446 197 456 197H474" fill="none" stroke="#8c959f" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="476" y="14" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="12.5" font-weight="600" letter-spacing="0" fill="#59636e" text-anchor="start">You started the work</text>
+<rect x="476" y="22" width="403" height="74" rx="10" fill="#ffffff" stroke="#d1d9e0"/>
+<text x="490" y="52" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="15.5" font-weight="700" letter-spacing="0" fill="#1f2328" text-anchor="start">One file for you</text>
+<text x="490" y="78" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" letter-spacing="0" fill="#59636e" text-anchor="start">The work closes; what is left waits in the inbox.</text>
+<text x="476" y="152" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="12.5" font-weight="600" letter-spacing="0" fill="#59636e" text-anchor="start">loc-director runs the work</text>
+<rect x="476" y="160" width="403" height="74" rx="10" fill="#ffffff" stroke="#d1d9e0"/>
+<text x="490" y="190" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="15.5" font-weight="700" letter-spacing="0" fill="#1f2328" text-anchor="start">One more plan and build</text>
+<text x="490" y="216" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" letter-spacing="0" fill="#59636e" text-anchor="start">What is left becomes a new plan, once.</text>
+<path d="M677 159V98" fill="none" stroke="#8c959f" stroke-width="1.8" marker-end="url(#a)" stroke-dasharray="4 4"/>
+<text x="687" y="132" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" letter-spacing="0" fill="#59636e" text-anchor="start">fails again</text>
+</svg>

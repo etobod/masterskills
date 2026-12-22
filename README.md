@@ -70,34 +70,26 @@ To update later: `/plugin marketplace update masterskills`, then run `/masterski
 
 ## How it works
 
-```mermaid
-flowchart TD
-    I["<b>loc-init</b><br/>new project: a brainstorm first, then the setup"] --> A["<b>loc-brainstorm</b><br/>anything goes · cleared up when you say go"]
-    A --> B["<b>loc-planning</b><br/>one round of questions · you accept the criteria"]
-    B --> PL
-    subgraph PL["planner agent"]
-        direction LR
-        V["variants<br/>you pick"] --> W["acceptance criteria<br/>milestones"] --> G{"plan gate<br/>plan check · rubber-duck"}
-    end
-    PL --> M
-    subgraph M["orchestrator agent"]
-        direction LR
-        C["milestones<br/>only built, no checks"] --> R{"<b>review</b><br/>rubber-duck once · code-review<br/>the judge decides what is fixed"}
-    end
-    M --> Q["<b>loc-qa</b><br/>e2e tests of the change, fixed until clean<br/>then the whole e2e set, once"]
-    Q --> J["<b>loc-journal</b><br/>one entry"] --> K["<b>one commit</b><br/>report"]
-    Q -. "left after 6 rounds" .-> U["<b>one U file for you</b><br/>errors · to look at · questions"]
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/flow-dark.svg">
+    <img alt="You and Claude talk: loc-init, loc-brainstorm, loc-planning. The team works alone: plan, build, review, test, record. You get one commit, and one file only if something is left." src="docs/img/flow-light.svg" width="880">
+  </picture>
+</p>
 
-The golden rule, the same in the plan gate, the review and the tests:
+**The golden rule** is the same in the plan check, the review and the tests:
 
-```text
-3 rounds alone ──► 3 rounds with the architect ──┬─ no director ──► U file, the work closes
-                                                 └─ director ────► stuck file ──► one more plan and build
-                                                                                    └─ fails again ──► U file
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/golden-rule-dark.svg">
+    <img alt="Three rounds of fixing alone, three with the architect, then the work closes and what is left waits in one file for you. Under loc-director it is planned and built once more first." src="docs/img/golden-rule-light.svg" width="880">
+  </picture>
+</p>
 
-`loc-orchestrate` checks the frame and the plan, then hands the plan to the `orchestrator` agent: the plan's whole work runs in the agent's context, and your session sees only the start, one round of questions and the report. No work starts without the project's frame: its goal, core idea and scenarios in `loc/PRD.md`; a test command and the `Invariants`, `Limits` and `User language` the reviewers weigh by in `CLAUDE.md`; and `loc/` in the current format. When something is missing, `loc-planning`, `loc-orchestrate` and `loc-director` first ask one question naming each repair step, with drafts to accept: yes repairs and carries on, no stops with nothing changed. Each plan's journal entry ends with its cost, e.g. `1.8M tokens: orchestrator 55%, rubber-duck 25%, main 5%`.
+- **Your session stays small.** The `planner` and the `orchestrator` do a plan's work in their own context; you see the start, one round of questions and the report.
+- **No work starts without a frame.** `loc/PRD.md` says the goal, the core idea and the scenarios; `CLAUDE.md` gives a test command and the `Invariants`, `Limits` and `User language` the reviewers weigh by; `loc/` is in the current format.
+- **Something missing is one question.** It names each repair step, with drafts to accept: yes repairs and carries on, no stops with nothing changed.
+- **You see the cost.** Each plan's journal entry ends with it, e.g. `1.8M tokens: orchestrator 55%, rubber-duck 25%, main 5%`.
 
 ### Build and search milestones, divergent choices
 

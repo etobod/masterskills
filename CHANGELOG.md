@@ -2,6 +2,10 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.35.1 — 2026-12-22
+
+- README: the flow and the golden rule are drawn pictures, light and dark (`docs/img/`, made by `docs/img/build.py`), in place of the Mermaid and text diagrams; the paragraph under them is four short points (issue #69). No skill changes.
+
 ## 2.35.0 — 2026-12-22
 
 One default flow, from a new project to a commit (issue #67; brainstorm 024, review 029).
