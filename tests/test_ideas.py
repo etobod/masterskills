@@ -182,18 +182,31 @@ class GrillTest(unittest.TestCase):
 
 
 class DiagramMarksTest(unittest.TestCase):
+    """024 B-50, B-52: a simple picture for the user, drawn by an agent, only on request."""
+
     def test_every_element_is_read_or_marked(self):
-        text = read("skills/loc-diagram/SKILL.md")
+        text = read("agents/diagrammer.md")
         self.assertIn("every box and every arrow", text)
         self.assertIn("inferred", text)
         self.assertIn("`?`", text)
 
-    def test_the_file_is_english_the_answer_in_the_users_language(self):
-        # Core rule 1: English in `loc/`; the walk-through was written there in the user's language.
-        text = read("skills/loc-diagram/SKILL.md")
-        self.assertIn("Under the diagram, in English", text)
-        self.assertNotIn("Under the diagram, in the user's language", text)
-        self.assertIn("those three in the user's language", text)
+    def test_boxes_are_plain_words_and_file_lines_stay_in_the_file(self):
+        draw = read("agents/diagrammer.md")
+        self.assertIn("no function names, no `file:line`, no code", draw)
+        self.assertIn("**For the model**: per box its `file:line`", draw)
+        self.assertIn('Nothing from "For the model"', draw)
+        self.assertIn("the points as a list without `file:line`", draw)
+
+    def test_the_skill_starts_an_agent_only_on_request(self):
+        skill = read("skills/loc-diagram/SKILL.md")
+        self.assertIn('Agent(subagent_type: "masterskills:diagrammer"', skill)
+        self.assertIn("Only on the user's own request", skill)
+        self.assertNotIn("end of a plan", skill)
+        self.assertTrue((ROOT / "agents" / "diagrammer.md").is_file())
+        for rel in ("skills/loc-orchestrate/references/run.md", "skills/loc-qa/SKILL.md", "hooks/session_start.py",
+                    "skills/loc-planning/SKILL.md", "skills/loc-director/SKILL.md", "rules/core.md"):
+            self.assertNotIn("loc-diagram", read(rel), rel)
+        self.assertFalse((ROOT / "scripts" / "diagram_needed.py").exists())
 
 
 class TrackedInputsTest(unittest.TestCase):
