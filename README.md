@@ -11,25 +11,11 @@ and they ask you only what they cannot decide.
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757)](#1-install)
 [![OpenCode](https://img.shields.io/badge/OpenCode-supported-555)](#opencode)
 
-[1. Install](#1-install) · [2. Quick start](#2-quick-start) · [3. How it works](#3-how-it-works) · [The team](#the-team) · [Frontend](#frontend-projects) · [Compared with](#compared-with-other-skill-packs) · [Changelog](CHANGELOG.md)
+[1. Install](#1-install) · [2. Quick start](#2-quick-start) · [3. How it works](#3-how-it-works) · [Why](#why-masterskills) · [The team](#the-team) · [Frontend](#frontend-projects) · [Compared with](#compared-with-other-skill-packs) · [Changelog](CHANGELOG.md)
 
 </div>
 
 ---
-
-## Why masterskills
-
-- **One check, at the end.** Milestones are only built, with no test, proof or review between them. At the end of the plan the review comes first; once its fixes are in, `loc-qa` writes the e2e tests of the acceptance criteria and runs the whole e2e set once.
-- **No lost reports.** Every agent ends its report with `End of report.`, and the reviewers start it with the number of findings. A cut, empty or short report is asked for again, up to three times, so a slow model's half answer never passes as "nothing found".
-- **Decisions without interruptions.** The `architect` settles what you need not decide. What only you can decide becomes a question file with a recommended option, and the work goes on with that option meanwhile.
-- **Loops that end.** One golden rule for every gate: 3 rounds of fixing alone, 3 more with the `architect`, then the work closes and what is left waits for you in one file. There is no round 7. The `judge` weighs every finding and test failure, so the project gets the fixes it needs and review does not turn into polishing. A real defect no criterion covers becomes a new criterion, never a pass. Each finding is first checked against the code: one the code contradicts is dropped with a reason.
-- **One file for you.** What a plan leaves for a person (errors, things only you can judge by looking, questions) is one `U` file in the inbox. Nothing left: no file.
-- **Less code.** Before writing code, the team checks whether it needs to exist: already in the project, the standard library, the platform or an installed dependency. Validation, error handling, security and accessibility are never cut.
-- **Search when there is no pass/fail.** A milestone can improve a number toward a target instead (a prompt's pass rate, a run time): a fresh agent tries one idea at a time, only a better score is kept, and the search stops at the target, at its budget or when ideas run out. Missing the target is an accepted result, not a failure.
-- **Bugs fixed at the cause.** `loc-debug` reproduces a bug with a command, pins it with a failing test and tests hypotheses before changing any code.
-- **Memory that survives `/clear`.** Ideas, decisions, plans, open questions and lessons live in `loc/` inside your project, and every session starts with what is open.
-- **Small by contract.** About 600 words of rules are always loaded; each skill loads only when it is used. Word budgets are enforced by the test suite, not promised.
-- **Answers with a picture.** Ask "how does saving an entry work?" and get a simple diagram drawn from the code: plain words in the boxes, `?` on what was inferred, the `file:line` of every box kept in the file. Drawn only when you ask.
 
 ## 1. Install
 
@@ -132,6 +118,20 @@ What a plan leaves for you is one file, `loc/inbox/NNN-U-user-….md`, with up t
 - **Questions**: each with its options, the recommended one first; the work went on with it meanwhile.
 
 Answer in the chat, in any words. An answer that changes something becomes a `deferred` file, planned like any other. In a `loc-director` course the errors go to a `stuck` file instead, which the director plans and builds once more before anything reaches you.
+
+## Why masterskills
+
+- **One check, at the end.** Milestones are only built, with no test, proof or review between them. At the end of the plan the review comes first; once its fixes are in, `loc-qa` writes the e2e tests of the acceptance criteria and runs the whole e2e set once.
+- **No lost reports.** Every agent ends its report with `End of report.`, and the reviewers start it with the number of findings. A cut, empty or short report is asked for again, up to three times, so a slow model's half answer never passes as "nothing found".
+- **Decisions without interruptions.** The `architect` settles what you need not decide. What only you can decide becomes a question file with a recommended option, and the work goes on with that option meanwhile.
+- **Loops that end.** One golden rule for every gate: 3 rounds of fixing alone, 3 more with the `architect`, then the work closes and what is left waits for you in one file. There is no round 7. The `judge` weighs every finding and test failure, so the project gets the fixes it needs and review does not turn into polishing. A real defect no criterion covers becomes a new criterion, never a pass. Each finding is first checked against the code: one the code contradicts is dropped with a reason.
+- **One file for you.** What a plan leaves for a person (errors, things only you can judge by looking, questions) is one `U` file in the inbox. Nothing left: no file.
+- **Less code.** Before writing code, the team checks whether it needs to exist: already in the project, the standard library, the platform or an installed dependency. Validation, error handling, security and accessibility are never cut.
+- **Search when there is no pass/fail.** A milestone can improve a number toward a target instead (a prompt's pass rate, a run time): a fresh agent tries one idea at a time, only a better score is kept, and the search stops at the target, at its budget or when ideas run out. Missing the target is an accepted result, not a failure.
+- **Bugs fixed at the cause.** `loc-debug` reproduces a bug with a command, pins it with a failing test and tests hypotheses before changing any code.
+- **Memory that survives `/clear`.** Ideas, decisions, plans, open questions and lessons live in `loc/` inside your project, and every session starts with what is open.
+- **Small by contract.** About 600 words of rules are always loaded; each skill loads only when it is used. Word budgets are enforced by the test suite, not promised.
+- **Answers with a picture.** Ask "how does saving an entry work?" and get a simple diagram drawn from the code: plain words in the boxes, `?` on what was inferred, the `file:line` of every box kept in the file. Drawn only when you ask.
 
 ## The team
 
