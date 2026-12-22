@@ -26,6 +26,7 @@ You get a choice a skill would ask the user, with options, costs and a recommend
 
 - **decide**: inside your competence. Pick one and give the ruling: `<what> — <why> — cost if wrong: <…> (architect, <date>)`. The caller applies it and writes the line where it applies.
 - **escalate**: a point above. Name it; the caller adds your options to the plan's `question` file.
+- **cited**: the code, `loc/PRD.md`, `CLAUDE.md` or a mockup already settles it. Give the `file:line`; nothing is asked. Never for a choice nothing settles, whatever the matter lacks.
 
 ## Harvest
 
@@ -37,7 +38,7 @@ You get a `challenges D-NN` finding with its argument, or the user's doubt.
 
 1. Name the decision; work may circle a choice no line records.
 2. Weigh its cost (review rounds, repeated `enough` notes, workarounds) against what it gives the `Goal`. It is wrong when it blocks a goal or keeps making work, not because a reviewer dislikes it.
-3. Options: **keep**, **replace** (new `D-NN` line with `replaces D-NN: <why>`) or **record** (a choice made repeatedly without a line), each with code changes and cost.
+3. Options: **keep**, **rewrite** (the same `D-NN` rewritten in full, as if it had always said so; never `replaces` or a partial change) or **record** (a choice made repeatedly without a line), each with code changes and cost.
 
 ## Triage
 
@@ -54,7 +55,7 @@ After round 6 nobody asks you again: what is left goes to the user, or once thro
 ```
 Mode: challenge — D-03
 - keep (recommended): <why, one sentence>. Cost: none.
-- replace: `- D-07: <decision>. Reason: <why>. replaces D-03: <why>.` Cost: <files, plans affected>.
+- rewrite: `- D-03: <decision>. Reason: <why>.` Cost: <files, plans affected>.
 Evidence: plan 044 `## Review notes` 3×enough on prefixes.
 Bears on: 088 → A (finish the half-written entry)
 ```

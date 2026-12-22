@@ -6,7 +6,7 @@ argument-hint: "<inbox number or file | PRD fragment | task text>"
 
 # loc-planning
 
-Starts the `planner` agent on an input. The agent reads the code, writes `loc/inbox/NNN-plan-<group>-<difficulty>-<topic>.md` and gates it; this session checks that planning may start, asks the user what the agent could not decide, and reports. The main session's context then holds the check, the questions and the report, never the planning work.
+Starts the `planner` agent on an input. The agent reads the code, writes `loc/inbox/NNN-plan-<group>-<difficulty>-<topic>.md` and gates it; this session checks that planning may start, asks the user what the agent could not decide, and reports.
 
 **Do not execute the plan, do not change code, do not write the plan here.** Do the steps in order; none is optional.
 
@@ -19,7 +19,7 @@ Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`
 - **An inbox number or file**: `brainstorm`, `review`, `deferred`, `stuck`, or a `question` that already has an answer under `## Resolution`. The number is enough; find the file in `loc/inbox/`, an answered question in `loc/inbox/done/`.
 - **A fragment of `loc/PRD.md`**, named by its heading.
 - **Plain text**: the task itself; `fix N`: the N-th `enough` line of the last report.
-- **A plan marked `**Status:** needs rework (format 6)`** (written for an older `loc/` format; `check_plan.py --ready` refuses it): the plan's number. The planner reworks it into a new plan and closes the old one.
+- **A plan marked `**Status:** needs rework (format 6)`**: the plan's number. The planner reworks it into a new plan and closes the old one.
 
 An answered `PRD:` or `Pick:` question whose `**Source:**` is not a plan is planned from that input. Its key is the `key <key>` its `**Source:**` names, else the number of that input, never the question's own. No argument: if `loc/inbox/` has exactly one `brainstorm`, use it; otherwise ask what to plan. An open `question` is not an input.
 
@@ -30,9 +30,9 @@ The **key** names the run: the inbox number (`014`), else a short slug of the PR
 Steps 1–3 and 6 of `references/plan.md` §2 are the planner's. Here, in this session, steps 5 and 6 ask together: every matter (each PRD point, a contradiction the input still holds, the criteria) in one `AskUserQuestion` call, never round after round:
 
 4. The frame first, before anything else: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`; not `ok`: the one repair question of `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md`. The answer "no" stops: no note, no planner.
-5. **What the team will read, before the plan.** The `architect`, `judge`, `pm` and the critics weigh work against `loc/PRD.md` and `CLAUDE.md`, never the input. Compare the input with them: a goal, scenario, lasting decision (a brainstorm's `B-NN` later plans must follow becomes a `D-NN`), invariant, limit or visual direction it settles or relies on that is missing there or contradicted; an undecided name, text, look or concept is left to step 6 of `references/plan.md` §2. Any found: ask the user now (`references/prd.md`, "Before the plan"); no plan until they answer, so no agent rejects work for a point still in a question. An open `PRD:` question with this input as `**Source:**` already asks it: unanswered, point to it; answered under `## Resolution`, apply the answer (`references/prd.md`), then plan.
+5. **What the team will read, before the plan.** The `architect`, `judge`, `pm` and the critics weigh work against `loc/PRD.md` and `CLAUDE.md`, never the input. Compare the input with them: a goal, scenario, lasting decision (a brainstorm's `B-NN` later plans must follow becomes a `D-NN`), invariant, limit or visual direction it settles or relies on that is missing there or contradicted; an undecided name, text, look or concept is left to step 6 of `references/plan.md` §2. Any found: ask the user now (`references/prd.md`, "Before the plan"); no plan until they answer. An open `PRD:` question with this input as `**Source:**` already asks it: unanswered, point to it; answered under `## Resolution`, apply the answer (`references/prd.md`), then plan.
 
-Then write the record, with the date from `date "+%Y-%m-%d"`: the line `PRD check: done <date>` in the note, replacing an older one, created with the heading `# Planning note <key>` when missing; for plain text or `fix N`, also `Task:` with the text or the chosen `enough` line. An unanswered `PRD:` question for this input: no record, no planner; a hook refuses the start without them.
+Then write the record, with the time from `date "+%Y-%m-%d %H:%M:%S"`: the line `PRD check: done <time>` in the note, replacing an older one, created with the heading `# Planning note <key>` when missing; for plain text or `fix N`, also `Task:` with the text or the chosen `enough` line. An unanswered `PRD:` question for this input: no record, no planner; a hook refuses the start without them.
 
 6. **Acceptance criteria, for a PRD heading or plain text** (not `fix N`): draft them, one per thing the input changes, each a check that can be seen as met or not (`` `greet("Ann", "de")` returns `"Hallo, Ann"` ``), and ask: `Accept` (recommended), `Change` (their words), `Do not plan this` (close the input as `prd.md` "No" says). Write the accepted list in the note under `## Acceptance criteria` as `- AC-NN: …`, and the line `Criteria: accepted <date>`. A hook refuses the planner without it. In a `loc-director` course the item waits for the answer like a `PRD:` question. Other inputs bring their own (`references/plan.md`, "Acceptance criteria").
 
@@ -56,10 +56,10 @@ A lost report (empty, no `End of report.`) is asked for again from the same agen
 
 Read each `question` file the report names and ask every matter in one `AskUserQuestion` round: its `### ` choices with their options, the recommended option first, named by file, letter and content (`088 A: finish the entry`). Record each answer as core rule 8 says: under `## Resolution`, the file moved to `loc/inbox/done/`, an answer other than the interim option also as a `deferred` file.
 
-A `PRD:` or `Pick:` question left unanswered: no resume; report it; its file says how to go on after the answer. Otherwise resume the same agent with `SendMessage`: the answered files, and "continue from the note". Only a `SendMessage` that fails (the agent is gone) starts one fresh planner with the same prompt as §3: it goes on from the note. Its report goes back to §3's list, a lost one handled there.
+After every answer round rewrite the record (a hook checks); an answer that changes the direction (not the recommended option, or one that adds or drops something) first reopens §2 step 5. A `PRD:` or `Pick:` question left unanswered: no resume; report it; its file says how to go on after the answer. Otherwise resume the same agent with `SendMessage`: `Input: <key>`, the answered files, and "continue from the note". Only a `SendMessage` that fails (the agent is gone) starts one fresh planner with the same prompt as §3: it goes on from the note. Its report goes back to §3's list, a lost one handled there.
 
 ## 5. Report
 
-The agent's report, in the user's language and briefly: the plan's path and milestones, its acceptance criteria, the `Not defended against` list for the user to accept, the queue order with the `pm` agent's reasons (none for the only open plan), the gate result, new `question` files, the judge's numbered `enough` lines ("fix 2" goes back to `loc-planning`), what moved to `loc/inbox/done/` and what changed in `loc/PRD.md`.
+The agent's report, in the user's language and briefly: the plan's path and milestones, its acceptance criteria, an effect of `Not defended against` the user will notice (in plain words, never the list), the queue order with the `pm` agent's reasons (none for the only open plan), the gate result, new `question` files, the judge's numbered `enough` lines ("fix 2" goes back to `loc-planning`), what moved to `loc/inbox/done/` and what changed in `loc/PRD.md`.
 
 End with the next step: `/masterskills:loc-orchestrate <NNN>` when the user decides. Do not start it. In a `loc-director` course the director goes on: never ask to continue.

@@ -1,5 +1,5 @@
 {
-  "description": "masterskills: core rules and open inbox on session start, /clear and compaction; the skills' own commands without a prompt; writes only inside the project; no AI attribution in commits; the planner and orchestrator agents start only after their skill's checks (agent_gate); a plan's state file checked after each write; one CI check after git push; the director's course kept going at each stop",
+  "description": "masterskills: core rules and open inbox on session start, /clear and compaction; the skills' own commands without a prompt; writes only inside the project; no AI attribution in commits; the planner and orchestrator agents start, and the planner resumes, only after their skill's checks (agent_gate); a plan's state file checked after each write; one CI check after git push; the director's course kept going at each stop",
   "hooks": {
     "SessionStart": [
       {
@@ -45,7 +45,7 @@
         ]
       },
       {
-        "matcher": "Agent|Task",
+        "matcher": "Agent|Task|SendMessage",
         "hooks": [
           {
             "type": "command",

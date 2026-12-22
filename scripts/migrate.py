@@ -56,6 +56,11 @@ Step 6 -> 7 (acceptance criteria of the format, `format_check.py` P7-01 ... P7-1
     and `failed` lists each failed item with who fixes it (`loc-init` asks the frame, then
     runs the migration again).
 
+Step 7 -> 8 (`format_check.py` P8-01): `loc/PRD.md` and `CLAUDE.md` hold only what is current.
+  - rewrites the old Decisions comment of `loc/PRD.md`; `loc/VERSION` becomes 8 once `loc-init` has reviewed both files and written
+    `PRD review: done <date>` to `loc/state/prd-review.md` (a PRD with nothing written yet needs
+    no review); until then `failed` names P8-01 with `loc-init reviewing`.
+
 `regroup` is true while an open plan, not running, has no group: the model asks
 the `pm` agent to order the queue.
 
@@ -73,7 +78,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-FORMAT = 7
+FORMAT = 8
 
 TYPES = {"pytanie": "question", "odlozone": "deferred", "przeglad": "review", "utknelo": "stuck"}
 OLD_NAME = re.compile(r"^(\d{3,})-(" + "|".join(TYPES) + r")-(.+)$")
@@ -264,7 +269,7 @@ DECISIONS = [
     "## Decisions",
     "<!-- Lasting decisions plans follow instead of restating them, one line each:",
     "- D-01: <decision>. Reason: <why>. (<date>)",
-    "A replaced decision is removed; the one that replaces it says `replaces D-01: <why>`. -->",
+    "A changed decision keeps its number and is rewritten in full; its old line goes to the plan that changed it. -->",
 ]
 
 
@@ -483,7 +488,21 @@ def step_6_to_7(project: Path, report: dict) -> None:
             report["stopped"].append([path.name, new.name])
 
 
-STEPS = {1: step_1_to_2, 2: step_2_to_3, 3: step_3_to_4, 4: step_4_to_5, 5: step_5_to_6, 6: step_6_to_7}
+OLD_DECISIONS = "A replaced decision is removed; the one that replaces it says `replaces D-01: <why>`."
+
+
+def step_7_to_8(project: Path, report: dict) -> None:
+    """Rewrites the old Decisions comment of `loc/PRD.md`; the review itself is loc-init's (P8-01)."""
+    prd = project / "loc" / "PRD.md"
+    text = prd.read_bytes().decode("utf-8", errors="surrogateescape") if prd.is_file() else ""
+    if OLD_DECISIONS in text:
+        prd.write_bytes(text.replace(OLD_DECISIONS, DECISIONS[-1].removesuffix(" -->"))
+                        .encode("utf-8", errors="surrogateescape"))
+        report["changed"].append("loc/PRD.md")
+
+
+STEPS = {1: step_1_to_2, 2: step_2_to_3, 3: step_3_to_4, 4: step_4_to_5, 5: step_5_to_6, 6: step_6_to_7,
+         7: step_7_to_8}
 
 
 def migrate(project: Path) -> dict:
@@ -499,9 +518,9 @@ def migrate(project: Path) -> dict:
     version = start
     while version < FORMAT:
         STEPS[version](project, report)
-        if version + 1 == 7:
+        if version + 1 >= 7:
             import format_check
-            result = format_check.check(project, migrating=True)
+            result = format_check.check(project, migrating=True, target=version + 1)
             if not result["ok"]:
                 report["failed"] = format_check.failed(result)
                 break

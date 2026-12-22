@@ -2,6 +2,17 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.36.0 — 2026-12-22
+
+`loc/PRD.md` and `CLAUDE.md` stay current after planning, and planning asks less (brainstorm 031).
+
+- **Format 8.** `loc-init` reviews `loc/PRD.md` and `CLAUDE.md` once per project against the code: decision history, states between plans and anything the code no longer has go, after one question to the user; it runs the project's tests, since some pin PRD sentences. `loc/` reaches format 8 only after that review (`format_check.py` P8-01; `loc/state/prd-review.md` keeps the old lines).
+- **What goes away.** Before the plan, the PRD check lists everything the input abolishes and greps `loc/PRD.md` and `CLAUDE.md` for it. The `PRD:` question opens with three short lists, Goes away, Changes, Is added; the PRD describes the target, never a state between plans.
+- **Decisions without history.** A changed decision keeps its number and is rewritten in full; its old line goes to the plan. `scripts/prd_lint.py` finds, in `loc/PRD.md` and `CLAUDE.md`, `replaces D-03`, `partly replaced`, `until plan 4` and the like.
+- **An answer can reopen the PRD check.** The record now carries the time; `agent_gate` refuses to start or resume the planner (`SendMessage` too) while a question answered after it waits for the check to be done again.
+- **What works today is cited, never asked.** Each `###` matter of a question file says what is new and why the code, the PRD or a mockup does not answer it; the architect cites the `file:line` instead. `loc-brainstorm` keeps such facts as notes, not open items.
+- **Not defended against** stays in the plan for reviewers; the report names only an effect the user will notice, in plain words.
+
 ## 2.35.2 — 2026-12-22
 
 - After a plugin update, Claude Code can restore a skill's text from the version last used in a long session, after compaction. The session-start note now names the installed version and its directory: a skill text from another directory is an older copy, and the model reads `SKILL.md` from the installed one instead (issue #75).

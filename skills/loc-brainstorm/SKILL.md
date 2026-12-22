@@ -31,11 +31,11 @@ It prints JSON with `path`; the file already has the header and sections. Write 
 Every reply in which something new was said updates the file **before** you answer. Content:
 
 - **`## User's section`**: the user's (its comment says how). Write there only when the user names it ("in my section"); "add this to the brainstorm" goes to your part. You may read and ask about what they wrote there; never change it unasked.
-- **`## Topic`**: what the conversation is about, one paragraph. Keep it current.
+- **`## Topic`**: what it is about, one paragraph, kept current.
 - **`## Notes`**: what the user said and what you found (code facts with `file:line`). Append, no limit; substance, not a transcript.
 - **`## Decisions`**: each decision the user made, `B-01`, `B-02`… in order, one line each with the reason; numbers never reused. A changed one is struck through (`~~B-02 …~~ → replaced by B-04`) and the new one gets the next number.
 - **`## Acceptance criteria`**: for each decision that changes something, `- AC-NN (B-NN): <a check seen as met or not>` (`AC-03 (B-02): an empty list says "nothing to export", no error`), numbered in order, never reused; a struck decision strikes its criteria. The plan copies them; QA tests them.
-- **`## Open`**: what is undecided, each with your recommendation if any; removed once decided.
+- **`## Open`**: what is undecided, each with your recommendation; removed once decided. What the code already does is a note with its `file:line`, never an open item.
 
 Record only what the user decided as a decision. Your suggestion stays in `## Open` until they agree.
 
@@ -43,7 +43,7 @@ A brainstorm is a playground: everything goes, contradictions and fantasies too.
 
 ## 3. Answer
 
-Answer the user normally: discuss, weigh the options, ask what is needed. End with one line naming the file, e.g. "Notes: `loc/inbox/004-U-brainstorm-greeting-language.md` (B-01…B-03)."
+Discuss, weigh the options, ask what is needed. End with one line naming the file, e.g. "Notes: `loc/inbox/004-U-brainstorm-greeting-language.md` (B-01…B-03)."
 
 **A new project** (no `loc/PRD.md`): fill each `## Project` line once the user says it, never invented; ask about an empty one. All five filled: point to `/masterskills:loc-init`, which sets the project up.
 
@@ -51,12 +51,12 @@ When the open list is empty or the user says the idea is ready, mention that `/m
 
 ## Grill mode
 
-Asked to grill ("grill me", "przepytaj mnie"), lead: one question at a time about the idea's weakest point, each with your recommended answer and why. Record each answer (a decision or a note) before the next. Stop when `## Open` is empty and nothing important is unasked, or the user says so.
+Asked to grill ("grill me", "przepytaj mnie"), lead: one question at a time about the idea's weakest point, each with your recommended answer and why, each answer recorded before the next. Stop when `## Open` is empty and nothing important is unasked, or the user says so.
 
 ## Rules
 
 - One active brainstorm; a second only when the user asks.
-- The file must make sense on its own to someone who missed the conversation.
+- The file makes sense to someone who missed the conversation.
 - The brainstorm is closed by `loc-planning`, never by this skill.
 
 ## Approval

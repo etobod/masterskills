@@ -31,7 +31,7 @@ Never invent a fact the sources do not give. An `Invariants` or `Limits` section
 Show the repair as numbered steps, each exactly what will change, with the drafted text in full:
 
 ```
-1. Migrate loc/ from format 6 to 7 (loc-init: adds the parts map and what else format 7 needs).
+1. Migrate loc/ from format 7 to 8 (loc-init: reviews loc/PRD.md and CLAUDE.md, format.md).
 2. loc/PRD.md ## Goal: "<draft>"
 3. CLAUDE.md ## Invariants (new section): "<draft>"
 ```
@@ -48,7 +48,7 @@ This first fill of an empty part is the window question; core rule 9's `PRD:` `q
 
 ## 3. Repair
 
-1. An old format or missing structure first: `Skill(skill: "masterskills:loc-init", args: "for <skill>")`; it migrates `loc/`, adds missing files and `CLAUDE.md` headings, and comes back. A migration to format 7 whose `failed` lists only items the drafts fill stays at format 6 for now.
+1. An old format or missing structure first: `Skill(skill: "masterskills:loc-init", args: "for <skill>")`; it migrates `loc/`, adds missing files and `CLAUDE.md` headings, and comes back. A migration whose `failed` lists only items the drafts fill stays at the old format for now.
 2. Write each draft: replace the section's template comment or placeholder, keep the heading; a missing `loc/PRD.md` heading goes in from `${CLAUDE_PLUGIN_ROOT}/templates/loc/PRD.md`, before `## Directions`, a missing `CLAUDE.md` one from `${CLAUDE_PLUGIN_ROOT}/templates/CLAUDE.md`. The test command goes as a line in `CLAUDE.md` `## Commands` (`- Tests: \`<command>\``).
 3. Still an old format: run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/migrate.py` again; it now reaches the current format, or its `failed` names what is left (`references/format.md`).
 4. Run `frame.py` again: it must print `ok: true`. Then go back to the step that asked for the frame and carry on with the user's command.

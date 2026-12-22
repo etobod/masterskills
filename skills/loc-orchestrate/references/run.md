@@ -28,7 +28,7 @@ A milestone with `**Kind:** search` runs the search loop of `references/search.m
 - **Rules 1–3** (a bug, a missing critical piece like validation, a blocker like a missing dependency): fix it, record a deviation, carry on.
 - **A blocker only the user can remove** (a file outside the project is gone): `leftover.py --part questions` at once (`references/qa.md`, the golden rule), its file added to `questions`; the milestone `stuck`, then the next one.
 - A step of this procedure you skipped (the review, `loc-qa`) is not a deviation: go back and do it.
-- **Rule 4** (architecture: a new component, a changed interface or data model, a different library): call the `architect` agent in Decide mode with options, costs and your recommendation; record the deviation with its ruling, or, when it escalates, with its options and its recommendation through `leftover.py --part questions` (the plan's one U file), and continue on the recommendation.
+- **Rule 4** (architecture: a new component, a changed interface or data model, a different library): call the `architect` agent in Decide mode with options, costs and your recommendation; record the deviation with its ruling (a `cited` one with its `file:line`), or, when it escalates, with its options and its recommendation through `leftover.py --part questions` (the plan's one U file), and continue on the recommendation.
 
 ## 4. Questions and when to stop
 

@@ -467,7 +467,7 @@ class SessionStartTest(unittest.TestCase):
         project = scratch_dir(self)
         (project / "loc" / "inbox").mkdir(parents=True)
         (project / "loc" / "PRD.md").write_text("# PRD\n", encoding="utf-8")
-        self.assertIn("/masterskills:loc-init to migrate loc/ to format 7", self.context(project))
+        self.assertIn(f"/masterskills:loc-init to migrate loc/ to format {FORMAT}", self.context(project))
         (project / "loc" / "VERSION").write_text(f"{FORMAT}\n", encoding="utf-8")
         self.assertNotIn("migrate", self.context(project))
 
