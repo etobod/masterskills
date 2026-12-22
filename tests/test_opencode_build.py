@@ -131,7 +131,7 @@ class OpenCodeBuildTest(unittest.TestCase):
         self.assertNotIn("`code-review`, `loc-review`", body)  # code-review is an agent here, not a skill
         self.assertIn("`code-review` you run as the procedure calls it", body)
         for path in (out / "agents").glob("*.md"):
-            if path.name not in ("orchestrator.md", "planner.md"):
+            if path.name not in ("orchestrator.md", "planner.md", "qa.md"):
                 self.assertNotIn("  task: allow", front(path.read_text(encoding="utf-8")).splitlines(), path.name)
         skill = (out / "skills" / "loc-orchestrate" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn('task(subagent_type: "orchestrator"', skill)
@@ -265,8 +265,8 @@ console.log(JSON.stringify({ counts, sent }))
                                 capture_output=True, text=True, encoding="utf-8", env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         report = json.loads(result.stdout.strip().splitlines()[-1])
-        # Pushed once; the next idle is stop_hook_active (waiting), the one after it is a new turn; agents never.
-        self.assertEqual(report["counts"], [1, 1, 2, 2])
+        # No step started, so a second idle is pushed again (029 #8), up to the hook's limit; agents never.
+        self.assertEqual(report["counts"], [1, 2, 3, 3])
         self.assertEqual(report["sent"][0][0], "main")
         self.assertIn("director's course", report["sent"][0][1])
 

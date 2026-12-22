@@ -21,11 +21,11 @@ The key is the input `loc-planning` §1 found: an inbox number (the file in `loc
 
 ## 3. The judge decides which findings become work
 
-**Required** when the input holds review findings: a `review`; a `stuck` section `## qa` (older runs: `## M<n> code-review`, `## final-review`); and every `deferred`, whatever it holds (review findings, observations from a manual check, or a `fix` deferred earlier: the PRD may have changed since). A `## plan gate` or `## M<n>` section of a `stuck` is planned as usual. A plan that takes every leftover finding ends in the same stuck gates. The judge decides what is worth a plan, not the user and not you. For a plan from a `review`, `check_plan.py` fails every finding that is neither in a milestone nor in `## Review notes`.
+**Required** when the input holds review findings: a `review`; a `stuck` section `## Left after round 6`, its findings under `### What remains` (older runs: `## qa`, `## M<n> code-review`, `## final-review`); and every `deferred`, whatever it holds (review findings, observations from a manual check, or a `fix` deferred earlier: the PRD may have changed since). A `## plan gate` or `## M<n>` section of a `stuck` is planned as usual. A plan that takes every leftover finding ends in the same stuck gates. The judge decides what is worth a plan, not the user and not you. For a plan from a `review`, `check_plan.py` fails every finding that is neither in a milestone nor in `## Review notes`.
 
 1. Number the findings: `<input NNN> #<n>`, in the order of the lines under the input's `## Findings` (`003 #1`, `003 #2`…). List each with `file:line` and category. Check each against the code as it is now; one already fixed gets one line under the input's `## Resolution` (`- 003 #4 already fixed: app.py:40`), never in the plan.
 2. **Suggestions** (no change in behaviour: duplicated constants, docstrings, double parsing, dead code, speed) and **Unrealistic** findings (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/gates.md`) do not go to the judge and never into a milestone. Speed comes back only when the user reports that something is noticeably slow. An observation from a manual check has no category: it was seen in real use, so it is never a suggestion or unrealistic; it goes to the judge as Non-blocking, with the `file:line` it names, if any.
-3. Call the `judge` agent with the Blocking and Non-blocking findings, the plan they came from (the input's `**Source:**`; none → `loc/PRD.md` and `Invariants` only), `loc/PRD.md` and `CLAUDE.md`. Wait for its verdicts. `fix` goes into a milestone, which cites the number (`Fixes 003 #1.`); `enough` does not. Never overrule a verdict, and never ask the user which findings to take: the report shows the `enough` ones, and the user may answer `fix N`.
+3. A `review` whose every Blocking and Non-blocking finding ends with `Judge:` brings its verdicts: take them, no second judge. Otherwise call the `judge` agent with the Blocking and Non-blocking findings, the plan they came from (the input's `**Source:**`; none → `loc/PRD.md` and `Invariants` only), `loc/PRD.md` and `CLAUDE.md`. Wait for its verdicts. `fix` goes into a milestone, which cites the number (`Fixes 003 #1.`); `enough` does not. Never overrule a verdict, and never ask the user which findings to take: the report shows the `enough` ones, and the user may answer `fix N`.
 
 Record every finding that is not in a milestone in the plan's `## Review notes` (before `## Resolution`), one line each, gate `planning`. Only these forms; `check_state.py` rejects anything else there:
 
@@ -58,7 +58,7 @@ Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`
 
 `<group>`: the highest group in the queue of open plans (`sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/plan_queue.py`) + 1, an empty queue gives `1`; the `pm` agent sets its real place in step 7. Several plans from one input: create them in dependency order.
 
-The file comes from the template with all sections. Fill them in English:
+The file comes from the template with all sections. Leave `## User's section` empty: it is the user's. Fill the rest in English:
 
 - **Goal**: what works afterwards, in terms the user can check.
 - **Acceptance criteria**: what QA checks at the plan's end (below).
@@ -88,7 +88,7 @@ A milestone is a **build** milestone unless the requirement is a number to impro
 
 No test suite yet: no milestone sets one up; the QA step of the first plan sets up the suite (framework, test command, sections (a) and (e) of `loc/TEST-PLAN.md`). No obvious framework (one HTML page, a script, "zero dependencies"): keep the logic in pure functions, testable with the language's built-in runner.
 
-**The user checks after QA, never instead of it**: only what no command can see, the look, the feel, a real device, per `Manual verification / UAT`. Write it under the milestone as `**Manual check:**` with the steps (open, click) and what to look at; the orchestrator puts every one on the checks sheet once the plan is committed:
+**The user checks after QA, never instead of it**: only what no command can see, the look, the feel, a real device, per `Manual verification / UAT`. Write it under the milestone as `**Manual check:**` with the steps (open, click) and what to look at; `loc-qa` puts every one in the To look at part of the plan's `U` file:
 
 ```
 **Manual check:** open `index.html`, click Start; the epicycles draw the shape smoothly
@@ -96,18 +96,18 @@ No test suite yet: no milestone sets one up; the QA step of the first plan sets 
 
 With a user interface (`## Frontend` in `CLAUDE.md`), the first such plan starts with a milestone filling `## Frontend` and the tokens file (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/design.md`). A file a test or manual check needs is in git or made by the test; never in `.gitignore`.
 
-## 6. Gate: at most 3 rounds
+## 6. Gate: the golden rule
 
 Each round, recorded as one line in `## Plan gate`:
 
 1. `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/check_plan.py <plan>` must exit `0`. Fix every issue it lists. An unaccounted review finding means step 3 was skipped: do it now, with the judge. A `join` note (another open plan from the same input) is no issue: move this work into that plan unless its limit or an order forbids, and say which in the gate.
 2. The `rubber-duck` agent with **what was asked** (the input) and **what was produced** (the plan path); ask it also whether a milestone does several independent things, and whether the plan contradicts a `D-NN` of `loc/PRD.md` without saying it replaces it (blocking). Fix every Blocking and Non-blocking finding; a finding you reject goes into `## Risks and decisions` with the reason.
 
-The round passes when the script exits `0` and the critic reports nothing blocking. A lost agent report is asked for again (core rule 6a), never a relaunch. After a failed third round, no fourth: a `stuck` file and the `architect` agent's Triage decide what follows (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/stuck.md`, `## Plan gate`).
+The round passes when the script exits `0` and the critic reports nothing blocking. A lost agent report is asked for again (core rule 6a), never a relaunch. Rounds 1–3 alone; rounds 4–6 add the `architect` agent in Triage mode, whose `fix` you follow. After a failed round 6, no seventh: each issue left goes to `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --plan <plan> --part errors --text "<issue>"`, the plan's `**Status:**` becomes `open — gate failed`, and it is never built (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/stuck.md`, "The plan gate").
 
 ## 7. Close the input
 
-Also after a plan that did not pass the gate, except a stuck `## plan gate` (`stuck.md`). Take the date with `date "+%Y-%m-%d"`; never from memory. Move files with `mv` (`loc/` is not in git). Nothing in `loc/inbox/` is ever deleted.
+Also after a plan that did not pass the gate. Take the date with `date "+%Y-%m-%d"`; never from memory. Move files with `mv` (`loc/` is not in git). Nothing in `loc/inbox/` is ever deleted.
 
 **A brainstorm**: `**Source:**` names the decisions the plan covers (`loc/inbox/004-brainstorm-x.md B-01, B-03`); run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/brainstorm_close.py --brainstorm <NNN> --plan <plan NNN> --covers B-01,B-03`. It marks them and closes the file once nothing is left; `closed: true` → `**Source:**` points to `loc/inbox/done/`. Report its `unplanned` decisions.
 
@@ -146,7 +146,7 @@ Then, briefly:
 - the `Not defended against` list, for the user to accept before execution;
 - the queue order with the `pm` agent's reasons (none when the plan is the only one);
 - the plan's acceptance criteria;
-- the gate result (rounds, "scan clean, critic has no blocking notes", or what remains and the `stuck` file);
+- the gate result (rounds, "scan clean, critic has no blocking notes", or what remains and the file `leftover.py` wrote);
 - new `question` files, each with its question in one line;
 - the judge's `enough` lines, numbered;
 - what moved to `loc/inbox/done/`, and what changed in `loc/PRD.md`.

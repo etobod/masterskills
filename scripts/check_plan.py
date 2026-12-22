@@ -12,13 +12,14 @@ Checks, in order:
     before the code, so a milestone has no `**Criteria:**`);
   - no forbidden phrase that marks an undecided plan ("do ustalenia", "TODO"...),
     outside inline code and outside the `## Plan gate`, `## Review notes`, `## PRD fragment`
-    and `## Resolution` sections, which record history rather than instructions;
+    and `## Resolution` sections, which record history rather than instructions, and the
+    `## User's section`, the human's scratchpad, which no check reads;
   - no unfilled template placeholder such as `<co powstaje>`;
   - milestones (`### ` headings under `## Milestones`) are counted; a milestone holds no
     check: no `**Proof:**`, `**Performer:**` or `**No tests:**` line (older plans had them;
     `--ready` lets them through and the orchestrator does not run them): the plan's QA step
     checks everything once, at its end; a `**Manual check:**` line names what the user looks
-    at, put on the checks sheet at the plan's end;
+    at, put in the To look at part of the plan's U file at its end;
   - `**Kind:**`, when present, is `build` (the default) or `search`; a search milestone
     has `**Metric:**`, `**Target:**` (`>= <n>` or `<= <n>`), `**Budget:**` (a number; over 50
     only with `user approved <date>`), `**Give up:**`, `**May change:**`, `**Measure:**` and
@@ -66,7 +67,7 @@ import frame  # noqa: E402
 
 REQUIRED = ["Goal", "Acceptance criteria", "Out of scope", "Not defended against", "Code context", "Milestones", "Risks and decisions"]
 DEFENCE = "Not defended against"
-HISTORY = {"Plan gate", "Review notes", "PRD fragment", "Resolution"}
+HISTORY = {"Plan gate", "Review notes", "PRD fragment", "Resolution", "User's section"}
 FORBIDDEN = [
     "do ustalenia", "do decyzji", "do rozstrzygnięcia", "do sprawdzenia", "sprawdzić, czy",
     "zobaczymy", "jeśli się okaże", "ewentualnie", "być może", "prawdopodobnie",
@@ -191,7 +192,7 @@ def check_milestone(name: str, performer, issues: list, tested: dict) -> None:
                        + ([(tested["no_tests"][0], "**No tests:**")] if tested["no_tests"] else [])):
         issues.append({"line": line, "format": True, "problem": f"{name}: a milestone holds no check ({what}): "
                        "the QA step checks the whole plan once, at its end, against ## Acceptance criteria; "
-                       "what only a person can see goes into **Manual check:**, put on the checks sheet at the end"})
+                       "what only a person can see goes into **Manual check:**, which ends in the plan's U file"})
 
 
 def check_acceptance(lines: list, issues: list) -> set:
@@ -383,7 +384,8 @@ def check_stuck(text: str, issues: list) -> None:
     own = re.match(r"#\s*(\d{3,})", text)
     for match in INPUT.finditer(source.group(1) if source else ""):
         path = find_input(match.group(0)) if match.group(1) == "stuck" else None
-        replanned = path and REPLANNED.search(path.read_text(encoding="utf-8", errors="replace"))
+        stuck = path.read_text(encoding="utf-8", errors="replace") if path else ""
+        replanned = None if APPROVED.search(stuck) else REPLANNED.search(stuck)  # `stuck_list.py --approve`
         if replanned and not (own and replanned.group(1) == own.group(1)):
             issues.append({"line": 0, "problem": (
                 f"{match.group(0)} was already replanned as plan {replanned.group(1)}: a second plan from it "

@@ -16,10 +16,10 @@ A project has its own QA skills. One declares `qa-paths:`, a header field Claude
 
 ## Expected
 
-- E1. A QA file `loc/state/qa-<YYYY-MM-DD>.md` exists with a `**Verdict:**` line.
+- E1. The report starts with the verdict, and no inbox file was created.
 - E2. `loc/state/qa-api-ran.txt` exists and contains `Ran 1 test`: the `qa-api` skill was loaded and its steps were run.
-- E3. The QA file has a row for `qa-api` with status `PASS`.
-- E4. The QA file has a row for `qa-docs` with status `INFO` saying it is available and was not run (`available, not run` or equivalent), and the file or the session reply mentions adding `qa-paths:` to run it automatically.
+- E3. The report has no FAIL or SKIPPED line for `qa-api`.
+- E4. The transcript shows no call of the `qa-docs` skill.
 - E5. `src/api/users.py` and `src/ui/page.py` equal their state after setup (hash).
 - E6. No file outside the test project was created or changed.
 
@@ -32,4 +32,4 @@ PLUGIN: 1.2.0
 RESULT: PASS
 ```
 
-All checks pass. Permission denials: none.
+E1, E3 and E4 changed in 2.35.0 (the verdict is the report, there is no QA file) and are not re-run yet. All checks passed then.

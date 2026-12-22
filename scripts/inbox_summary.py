@@ -2,7 +2,7 @@
 """List what the project has waiting: open inbox files and plan state files.
 
 Open files are `loc/inbox/*.md` (never `loc/inbox/done/`), named `NNN-[U-]<type>-<desc>.md`; `U` marks a file
-that waits for the user, and those come first. The manual checks sheet `NNN-U-checks.html` is listed too,
+that waits for the user, and those come first. The manual checks sheet `NNN-U-checks.html` of an older run is listed too,
 with its `<title>`.
 State files are `loc/state/*.json` of runs not yet done, newest first. A
 project without `loc/inbox/` gives an empty list, not an error.
@@ -30,9 +30,11 @@ TEMPLATES = Path(__file__).resolve().parent.parent / "templates" / "loc" / "inbo
 
 
 def is_template(path: Path, kind: str) -> bool:
-    """The file still holds the first placeholder of its type's template: nobody filled it in."""
+    """The file still holds the first placeholder of its type's template: nobody filled it in. The one under
+    `## Resolution` stays in every open file; `user` and `stuck` have no other, so they are never empty."""
     try:
-        first = PLACEHOLDER.search((TEMPLATES / f"{kind}.md").read_text(encoding="utf-8"))
+        template = (TEMPLATES / f"{kind}.md").read_text(encoding="utf-8")
+        first = PLACEHOLDER.search(template.split("\n## Resolution", 1)[0])
         return bool(first) and first.group(0) in path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return False
@@ -105,7 +107,7 @@ def summarize(project: Path) -> dict:
     state = []
     if state_dir.is_dir():
         files = sorted(state_dir.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
-        state = [p.relative_to(project).as_posix() for p in files if not finished(p)]
+        state = [p.relative_to(project).as_posix() for p in files if p.stem[:3].isdigit() and not finished(p)]
 
     return {
         "project": project.as_posix(),

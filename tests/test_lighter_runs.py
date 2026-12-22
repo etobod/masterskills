@@ -27,7 +27,7 @@ class PlanningTest(unittest.TestCase):
 
     def test_criteria_come_from_the_input(self):  # AC-17, AC-24, AC-25, AC-39
         skill = read("skills/loc-planning/SKILL.md")
-        for part in ("one blocking `AskUserQuestion`", "`Criteria: accepted <date>`", "A hook refuses the planner without it."):
+        for part in ("in one `AskUserQuestion` call", "`Criteria: accepted <date>`", "A hook refuses the planner without it."):
             self.assertIn(part, skill)
         plan = read("skills/loc-planning/references/plan.md")
         for part in ("`- AC-NN (added in run): …`", "the note's `Criteria: accepted <date>` line holds them",
@@ -50,7 +50,7 @@ class PlanningTest(unittest.TestCase):
 
 class BrainstormAndTemplatesTest(unittest.TestCase):
     def test_a_brainstorm_keeps_criteria(self):  # AC-39
-        self.assertIn("`- AC-NN (B-NN): <a check that can be seen as met or not>`", read("skills/loc-brainstorm/SKILL.md"))
+        self.assertIn("`- AC-NN (B-NN): <a check seen as met or not>`", read("skills/loc-brainstorm/SKILL.md"))
         brainstorm = read("templates/loc/inbox/brainstorm.md")
         self.assertLess(brainstorm.index("## Acceptance criteria"), brainstorm.index("## Open"))
 
@@ -60,9 +60,9 @@ class BrainstormAndTemplatesTest(unittest.TestCase):
         self.assertNotIn("**Criteria:**", plan)
         self.assertNotIn("K1", plan)
 
-    def test_the_stuck_template_has_a_qa_section(self):  # AC-28
+    def test_the_stuck_template_follows_the_golden_rule(self):  # 024 B-57
         stuck = read("templates/loc/inbox/stuck.md")
-        self.assertIn("qa", stuck)
+        self.assertIn("## Left after round 6", stuck)
         self.assertNotIn("final-review", stuck)
 
 
@@ -74,7 +74,7 @@ class RunTest(unittest.TestCase):
             text = read(rel)
             self.assertNotIn("test-author", text, rel)
             self.assertNotIn("red gate", text, rel)
-        self.assertIn("A `fix` rating becomes a `deferred` file", read("skills/loc-orchestrate/references/run.md"))
+        self.assertIn("**Close the plan**, always", read("skills/loc-orchestrate/references/run.md"))
 
     def test_no_milestone_review_gate(self):  # AC-02
         for folder in ("skills", "agents", "scripts"):
@@ -84,18 +84,24 @@ class RunTest(unittest.TestCase):
 
     def test_the_qa_step_fixes_small_findings_and_counts_added_criteria(self):  # AC-09, AC-22, AC-27, AC-29
         qa = read("skills/loc-orchestrate/references/qa.md")
-        for part in ("An `enough` Non-blocking finding of a few lines in a file this run changed is fixed in the same round too, with no review note and no `deferred` file.",
-                     "That round counts toward the 3.", "the `design-critic` agent in `full` mode", "A `retry` gives rounds 4–6, once."):
+        for part in ("An `enough` Non-blocking finding of a few lines, in a file this run changed, is fixed in the same round too, with no review note.",
+                     "the `design-critic` agent in `full` mode", "After a failed round 6", "There is no round 7."):
             self.assertIn(part, qa)
+        self.assertNotIn("`retry`", qa)
         self.assertIn("every criterion `added in run` (the user may reject one: it becomes a `deferred` file)",
                       read("skills/loc-orchestrate/references/run.md"))
 
     def test_qa_writes_criterion_tests_and_may_edit_the_test_plan(self):  # AC-23, AC-26
         skill = read("skills/loc-qa/SKILL.md")
-        for part in ("**Change test files and `loc/TEST-PLAN.md` only**", "**No test suite yet**",
-                     "For every line `- AC-NN: …` of the plan's `## Acceptance criteria`, `(added in run)` ones included:"):
+        for part in ("**No test suite yet**", "Every new test enters the e2e plan of `loc/TEST-PLAN.md`",
+                     "For every line `- AC-NN: …` of the plan's `## Acceptance criteria`, `(added in run)` ones included,",
+                     "**fixing nothing**", "drops none", "scripts/leftover.py --plan", "No limit on entries."):
             self.assertIn(part, skill)
-        self.assertIn("loc/TEST-PLAN.md", read("agents/qa.md"))
+        self.assertNotIn("Change test files", skill)  # 024 B-35: loc-qa fixes the code too
+        agent = read("agents/qa.md")
+        self.assertIn("loc/TEST-PLAN.md", agent)
+        self.assertIn("**Fix by the golden rule.**", agent)
+        self.assertRegex(agent, r"(?m)^tools:.*\bSendMessage\b")  # a lost report is asked for again
 
 
 class JudgeTest(unittest.TestCase):
@@ -106,7 +112,8 @@ class JudgeTest(unittest.TestCase):
                      "3. **Unsure → `fix`.**"):
             self.assertIn(part, judge)
         qa = read("skills/loc-orchestrate/references/qa.md")
-        self.assertIn("after the answer, add the text, then the criterion, and run the round again", qa)
+        # 024 B-54: a question never stops the run; it goes to the plan's U file and the work goes on.
+        self.assertIn("Send it through `leftover.py --part questions` with the judge's recommended text. The work goes on.", qa)
 
 
 class ReworkFrameTest(unittest.TestCase):

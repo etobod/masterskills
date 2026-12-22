@@ -2,6 +2,30 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.35.0 — 2026-12-22
+
+One default flow, from a new project to a commit (issue #67; brainstorm 024, review 029).
+
+- **Golden rule.** Every gate (the plan, the review, the tests, `loc-debug`) gets 3 rounds alone and 3 with the `architect`, then the work closes. There is no round 7. What is left goes to one `U` file; in a `loc-director` course to a `stuck` file, planned and built once more, and only then to the `U` file (`scripts/leftover.py` chooses). A search milestone's metric gate stays at 3 rounds.
+- **Review before the tests.** After the milestones the `rubber-duck` looks once, `code-review` and the `design-critic` look until the fixes are clean, and the `judge` weighs all their findings. Then `loc-qa` writes the e2e tests of what the plan changed, fixes the test or the code, and runs the whole e2e set once without fixing. A plan closes with a criterion unmet too, named in its `## Resolution` and its commit (`commit_plan.py --unmet`).
+- **One file for the user.** `NNN-U-user-….md` with Errors, To look at and Questions replaces the checks sheet, the QA file and the plan's question file. A checks sheet left by an older version can still be rated.
+- **A new project starts with a brainstorm.** `loc-init` sets nothing up until the brainstorm says what the project is for, who uses it, what it stands on, what it is built with and what comes first; then it asks, and fills `CLAUDE.md` and `loc/PRD.md` from it. Until then `hooks/skill_gate.py` refuses the other skills. A `loc-*` skill or command that is not the plugin's moves to `loc/tmp/`.
+- `loc-brainstorm` is a playground: contradictions stay until you say to go with it, then one round of questions clears them up. `loc-planning` asks everything in one round before the plan. A visual direction is chosen in `loc-planning`.
+- Brainstorms and plans have a `## User's section`, written only when the user asks.
+- `loc-review` without a scope recommends `Everything`: the product, the test suite and walkthroughs, one after another. The judge's verdict stands next to each finding.
+- `loc-diagram` runs only on request, in the new `diagrammer` agent: plain words in the boxes, `file:line` in the file. The new `journal` agent writes a plan's entry.
+- `loc-debug` follows the golden rule, and its test enters the e2e test plan. A change outside a plan runs the project's tests and is committed only when the user asks (rule 7a).
+- The CI check after a push names the pushed commit, sees PowerShell pushes too, reads the run of every workflow, and comes back at session start until all have finished, for at most a day.
+- The whole-plugin review before this release (19 findings, all fixed):
+  - A filled `U` or `stuck` file is no longer called an empty template at session start, and a new project in its brainstorm is told neither to fill the frame nor to migrate.
+  - `loc-director`: past the time limit no new step starts, planning included, and a planning under way is finished first. Fresh stuck files are items without asking; `stuck_list.py` shows only those that need the user's word, and `check_plan.py` accepts the approval it records.
+  - `loc-debug`: a fix too large for one change becomes a `deferred` file; the `U` file is for a bug without a cause after round 6.
+  - A plan run names a due suite review in its report and never starts one.
+  - `leftover.py` keeps bugs with similar names in separate files, a `deferred` file about something stuck is no stuck file, `check_state.py` accepts the `U` file as a deviation's question, and test files with non-ASCII names are mapped.
+  - The `qa` agent can ask again for a lost report.
+- `agent_gate` stops a plan only for a `PRD:` question it depends on.
+- Budget: rules 645 words.
+
 ## 2.34.1 — 2026-12-19
 
 Fixes of the reviews of 2.34.0 (issue #65; brainstorm 024, reviews 026–028).

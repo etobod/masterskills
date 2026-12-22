@@ -19,10 +19,10 @@ class WalkthroughTest(unittest.TestCase):
         scope = self.skill.split("## 1. Scope and requirements", 1)[1].split("\n## ", 1)[0]
         options = [line.split("`")[1] for line in scope.splitlines() if line.startswith("  - `")]
         # AskUserQuestion takes at most four options; Other is its own free-text answer.
-        self.assertEqual(options, ["Recent changes", "Whole product", "Whole test suite", "Walkthroughs"])
+        self.assertEqual(options, ["Everything", "Whole product", "Whole test suite", "Walkthroughs"])
         self.assertIn("never a fifth option", scope)
         self.assertIn("**`walkthroughs [<input>]`**: scope `Walkthroughs` below, without asking", scope)
-        self.assertIn("Never run inside another scope or a QA step", scope)
+        self.assertIn("Never inside a QA step; in `Everything` it comes last", scope)
         for rel in ("skills/loc-orchestrate/references/qa.md", "skills/loc-qa/SKILL.md"):
             self.assertNotIn("walkthrough", read(rel).lower(), rel)
 

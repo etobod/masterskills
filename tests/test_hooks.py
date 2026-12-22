@@ -6,6 +6,7 @@ import os
 import subprocess
 import shutil
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -45,8 +46,8 @@ class PluginCommandsTest(unittest.TestCase):
             'date "+%Y-%m-%d %H:%M"',
             "mv loc/inbox/001-question-a.md loc/inbox/done/",
             "mv loc/inbox/001-question-a.md loc/inbox/done/001-question-a.md",
-            "gh run list --branch main --limit 1 --json status,conclusion,url",
-            "gh run list --branch feature/ci-check --limit 1 --json status,conclusion,url",
+            "gh run list --branch main --limit 20 --json workflowName,status,conclusion,url",
+            "gh run list --branch feature/ci-check --limit 20 --json workflowName,status,conclusion,url",
             "rm loc/state/plan-014.md",
             "rm loc/state/plan-csv-export.md",
         ):
@@ -65,9 +66,9 @@ class PluginCommandsTest(unittest.TestCase):
             "mv loc/inbox/*.md loc/inbox/done/",
             "cd x && date +%Y",
             "sh other/py.sh scripts/next_number.py",
-            "gh run list --branch main --limit 1 --json status,conclusion,url ; rm x",
-            "gh run list --branch main --limit 1 --json status,conclusion,url,logs",
-            "gh run list --branch -R --limit 1 --json status,conclusion,url",
+            "gh run list --branch main --limit 20 --json workflowName,status,conclusion,url ; rm x",
+            "gh run list --branch main --limit 20 --json workflowName,status,conclusion,url,logs",
+            "gh run list --branch -R --limit 20 --json workflowName,status,conclusion,url",
             "gh run rerun 123",
             "rm loc/state/016.json",
             "rm -rf loc/state/plan-014.md",
@@ -155,23 +156,79 @@ class PyShTest(unittest.TestCase):
 
 
 class AfterPushTest(unittest.TestCase):
-    def project(self, workflow: bool) -> Path:
+    def project(self, workflow: bool, state: bool = False) -> Path:
         project = scratch_dir(self)
         subprocess.run(["git", "init", "-q", "-b", "main"], cwd=project, check=True)
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty",
+                        "-m", "init"], cwd=project, check=True)
         if workflow:
             (project / ".github" / "workflows").mkdir(parents=True)
             (project / ".github" / "workflows" / "ci.yml").write_text("on: push\n", encoding="utf-8")
+        if state:
+            (project / "loc" / "state").mkdir(parents=True)
+            (project / "loc" / "inbox").mkdir()
         return project
 
-    def context(self, project: Path, command: str) -> str:
-        out = run_hook("after_push.py", {"tool_name": "Bash", "tool_input": {"command": command},
+    def sha(self, project: Path) -> str:
+        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=project, capture_output=True, text=True,
+                              check=True).stdout.strip()
+
+    def context(self, project: Path, command: str, tool: str = "Bash") -> str:
+        out = run_hook("after_push.py", {"tool_name": tool, "tool_input": {"command": command},
                                          "cwd": str(project)}, {"CLAUDE_PROJECT_DIR": str(project)})
         return out.get("hookSpecificOutput", {}).get("additionalContext", "")
 
-    def test_push_in_a_project_with_workflows_asks_for_one_ci_check(self):
-        text = self.context(self.project(True), "git push origin main")
-        self.assertIn("gh run list --branch main --limit 1 --json status,conclusion,url", text)
+    def test_push_asks_for_one_ci_check_of_the_pushed_commit(self):
+        # 029 #9: the branch alone could take an older run for this push.
+        project = self.project(True)
+        text = self.context(project, "git push origin main")
+        self.assertIn(f"gh run list --branch main --commit {self.sha(project)} --limit 20 "
+                      "--json workflowName,status,conclusion,url", text)
         self.assertIn("--type stuck", text)
+        self.assertFalse((project / "loc").exists(), "no loc/state/: no file is made")
+
+    def test_a_push_from_powershell_is_checked_too(self):
+        hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]["PostToolUse"]
+        matcher = next(entry["matcher"] for entry in hooks
+                       if any("after_push.py" in hook["command"] for hook in entry["hooks"]))
+        self.assertIn("PowerShell", matcher.split("|"))
+        self.assertIn("gh run list", self.context(self.project(True), "git push", "PowerShell"))
+
+    def test_the_check_is_recorded_until_a_final_result(self):
+        project = self.project(True, state=True)
+        text = self.context(project, "git push")
+        recorded = json.loads((project / "loc" / "state" / "ci-check.json").read_text(encoding="utf-8"))
+        self.assertEqual(recorded, {"branch": "main", "sha": self.sha(project)})
+        self.assertIn("rm loc/state/ci-check.json", text)
+        out = run_hook("session_start.py", {"cwd": str(project)}, {"CLAUDE_PROJECT_DIR": str(project)})
+        start = out["hookSpecificOutput"]["additionalContext"]
+        self.assertIn(f"--commit {self.sha(project)}", start)
+        self.assertNotIn("ci-check.json`", start.split("## CI after push")[0], "not a plan's state")
+        queue = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "plan_queue.py"), "--project",
+                                str(project)], capture_output=True, text=True)
+        self.assertNotIn("ci-check", queue.stdout + queue.stderr)
+        # A push that never gets a run is not asked about for ever.
+        check = project / "loc" / "state" / "ci-check.json"
+        os.utime(check, (time.time() - 25 * 3600,) * 2)
+        out = run_hook("session_start.py", {"cwd": str(project)}, {"CLAUDE_PROJECT_DIR": str(project)})
+        self.assertNotIn("## CI after push", out["hookSpecificOutput"]["additionalContext"])
+        self.assertFalse(check.exists())
+
+    def test_every_workflow_of_the_commit_counts(self):
+        text = self.context(self.project(True, state=True), "git push")
+        self.assertIn("one run per workflow; read them all", text)
+        self.assertIn("`failure`, `timed_out` or `startup_failure`", text)
+        self.assertIn("Every run `completed`, whatever its conclusion", text)
+
+    def test_the_check_commands_run_without_a_prompt(self):
+        project = self.project(True, state=True)
+        for line in self.context(project, "git push").splitlines():
+            if line.startswith("gh run list"):
+                command = line
+        self.assertEqual(decision(run_hook("plugin_commands.py", {"tool_name": "Bash", "tool_input": {
+            "command": command}})), "allow")
+        self.assertEqual(decision(run_hook("plugin_commands.py", {"tool_name": "Bash", "tool_input": {
+            "command": "rm loc/state/ci-check.json"}})), "allow")
 
     def test_push_without_workflows_adds_nothing(self):
         self.assertEqual(self.context(self.project(False), "git push"), "")
@@ -181,6 +238,7 @@ class AfterPushTest(unittest.TestCase):
         for command in ("git status", "git push && rm x", "echo git push"):
             with self.subTest(command=command):
                 self.assertEqual(self.context(project, command), "")
+        self.assertEqual(self.context(project, "git push", "Write"), "")
 
 
 VALID_STATE = {
@@ -188,6 +246,38 @@ VALID_STATE = {
     "milestones": [{"id": "M1", "status": "in_progress", "start": "abc1234", "end": None}],
     "gates": {}, "deviations": [], "next_action": "Implement M1.", "updated": "2026-10-17 12:00",
 }
+
+
+class SkillGateTest(unittest.TestCase):
+    """024 B-12: before a new project is set up (no loc/PRD.md) only loc-init and loc-brainstorm run."""
+
+    def gate(self, data: dict, prd: bool = False) -> dict:
+        project = scratch_dir(self)
+        if prd:
+            (project / "loc").mkdir()
+            (project / "loc" / "PRD.md").write_text("# PRD\n", encoding="utf-8")
+        return run_hook("skill_gate.py", {"cwd": str(project), **data}, {"CLAUDE_PROJECT_DIR": str(project)})
+
+    def skill(self, name: str, prd: bool = False) -> dict:
+        return self.gate({"hook_event_name": "PreToolUse", "tool_name": "Skill", "tool_input": {"skill": name}}, prd)
+
+    def test_a_new_project_runs_only_init_and_brainstorm(self):
+        out = self.skill("masterskills:loc-planning")
+        self.assertEqual(decision(out), "deny")
+        self.assertIn("loc-brainstorm", out["hookSpecificOutput"]["permissionDecisionReason"])
+        self.assertEqual(decision(self.skill("loc-orchestrate")), "deny")
+        for name in ("masterskills:loc-init", "masterskills:loc-brainstorm", "other:loc-planning", "code-review"):
+            with self.subTest(name=name):
+                self.assertEqual(self.skill(name), {})
+
+    def test_a_set_up_project_runs_every_skill(self):
+        self.assertEqual(self.skill("masterskills:loc-planning", prd=True), {})
+
+    def test_a_typed_command_is_blocked_too(self):
+        out = self.gate({"hook_event_name": "UserPromptSubmit", "prompt": "/masterskills:loc-qa 003"})
+        self.assertEqual(out.get("decision"), "block")
+        self.assertEqual(self.gate({"hook_event_name": "UserPromptSubmit", "prompt": "/loc-init a diary app"}), {})
+        self.assertEqual(self.gate({"hook_event_name": "UserPromptSubmit", "prompt": "what does loc-qa do?"}), {})
 
 
 class StateCheckTest(unittest.TestCase):
@@ -324,6 +414,7 @@ class SessionStartTest(unittest.TestCase):
         (project / "loc" / "inbox").mkdir(parents=True)
         (project / "loc" / "inbox" / "001-question-a.md").write_text("# 001 — A\n\n**Type:** question\n",
                                                                      encoding="utf-8")
+        (project / "loc" / "PRD.md").write_text("# PRD\n\n## Goal\n", encoding="utf-8")
         text = self.context(project)
         self.assertIn("## Project frame missing\n`loc/PRD.md ## Goal`", text)
         self.assertIn("frame.md", text)
@@ -336,6 +427,20 @@ class SessionStartTest(unittest.TestCase):
         self.assertNotIn("frame missing", self.context(project))
         bare = scratch_dir(self)
         self.assertNotIn("frame missing", self.context(bare))
+
+    def test_a_new_project_is_sent_to_its_brainstorm(self):
+        # PRD 1.1.3: loc/PRD.md comes from the brainstorm; asking for the frame here would skip it.
+        project = scratch_dir(self)
+        subprocess.run(["git", "init", "-q"], cwd=project, check=True)
+        subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "init_project.py"), "--project", str(project)],
+                       capture_output=True, check=True)
+        self.assertTrue(list((project / "loc" / "inbox").glob("*-U-brainstorm-project.md")))
+        out = run_hook("session_start.py", {"cwd": str(project)}, {"CLAUDE_PROJECT_DIR": str(project)})
+        text = out["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("## New project\n", text)
+        self.assertNotIn("frame missing", text)
+        self.assertNotIn("## Old loc/ format", text)
+        self.assertNotIn("systemMessage", out)
 
     def test_session_start_lists_plans_to_rework(self):
         # The format 6 migration marks old plans; nothing runs them until loc-planning reworks them (022 B-47).
@@ -350,22 +455,17 @@ class SessionStartTest(unittest.TestCase):
     def test_session_start_asks_for_migration(self):
         project = scratch_dir(self)
         (project / "loc" / "inbox").mkdir(parents=True)
+        (project / "loc" / "PRD.md").write_text("# PRD\n", encoding="utf-8")
         self.assertIn("/masterskills:loc-init to migrate loc/ to format 7", self.context(project))
         (project / "loc" / "VERSION").write_text(f"{FORMAT}\n", encoding="utf-8")
         self.assertNotIn("migrate", self.context(project))
 
-    def test_session_start_asks_for_the_overview_on_a_new_plugin_version(self):
+    def test_session_start_never_asks_for_a_diagram(self):
+        # 024 B-52: loc-diagram runs only on the user's request.
         project = scratch_dir(self)
         (project / "loc" / "inbox").mkdir(parents=True)
-        self.assertIn('args: "overview"', self.context(project))
-        version = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
-        overview = project / "loc" / "diagrams" / "overview.md"
-        overview.parent.mkdir(parents=True)
-        overview.write_text("# Overview\n**Plugin:** 0.0.1\n", encoding="utf-8")
-        self.assertIn("was drawn with masterskills 0.0.1", self.context(project))
-        overview.write_text(f"# Overview\n**Plugin:** {version}\n", encoding="utf-8")
+        self.assertNotIn("loc-diagram", self.context(project))
         self.assertNotIn("## Project overview", self.context(project))
-        self.assertNotIn("## Project overview", self.context(scratch_dir(self)))
 
     def test_empty_template_is_marked(self):
         project = scratch_dir(self)
@@ -406,6 +506,7 @@ class SessionStartTest(unittest.TestCase):
         """The model may skip the request in its context; the user sees systemMessage in the terminal."""
         project = scratch_dir(self)
         (project / "loc" / "inbox").mkdir(parents=True)
+        (project / "loc" / "PRD.md").write_text("# PRD\n", encoding="utf-8")
         out = run_hook("session_start.py", {"cwd": str(project)}, {"CLAUDE_PROJECT_DIR": str(project)})
         self.assertIn("/masterskills:loc-init", out.get("systemMessage", ""))
         (project / "loc" / "VERSION").write_text(f"{FORMAT}\n", encoding="utf-8")

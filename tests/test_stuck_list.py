@@ -67,8 +67,18 @@ class StuckListTest(unittest.TestCase):
         self.assertEqual((items["017"]["recommendation"], items["017"]["ladder"]), ("plan", "fresh"))
         self.assertEqual(items["021"]["ladder"], "replanned as plan 024")
         self.assertEqual((items["030"]["recommendation"], items["030"]["ladder"]), ("let go", "retry used"))
-        self.assertIn('1. 017 — `parse.py:41` — "around five" still parses as 05:00 — architect: plan — fresh',
-                      data["text"])
+        self.assertTrue(items["017"]["allowed"])
+        self.assertNotIn("017", data["text"], "a fresh one is planned without asking")
+        self.assertIn('1. 021 — `parse.py:41` — "around five" still parses as 05:00 — architect: plan — replanned as '
+                      'plan 024\n2. 030 — ', data["text"])
+
+    def test_only_the_type_makes_a_stuck_file(self):
+        inbox = self.cwd / "loc" / "inbox"
+        (inbox / "040-deferred-stuck-spinner.md").write_text(FRESH.replace("# 017", "# 040"), encoding="utf-8")
+        numbers = [item["number"] for item in json.loads(stuck_list(self.cwd).stdout)["items"]]
+        self.assertEqual(numbers, ["017", "021", "030"])
+        self.assertEqual(stuck_list(self.cwd, "--let-go", "040", "--words", "x").returncode, 1)
+        self.assertTrue((inbox / "040-deferred-stuck-spinner.md").exists())
 
     def test_approve_and_let_go_write_the_answer(self):
         approved = stuck_list(self.cwd, "--approve", "021", "--words", "1 plan, the rest let go")
@@ -85,9 +95,9 @@ class StuckListTest(unittest.TestCase):
         self.assertEqual(stuck_list(self.cwd, "--let-go", "999", "--words", "x").returncode, 1)
         self.assertEqual(stuck_list(self.cwd, "--approve", "017").returncode, 2)
 
-    def test_director_shows_the_list_instead_of_planning_stuck_files(self):
+    def test_director_asks_only_about_the_stuck_files_of_the_list(self):
         director = (ROOT / "skills" / "loc-director" / "SKILL.md").read_text(encoding="utf-8")
-        for marker in ("scripts/stuck_list.py", "--approve <NNN>", "--let-go <NNN>", "one line"):
+        for marker in ("scripts/stuck_list.py", "--approve <NNN>", "--let-go <NNN>", "A stuck file is an item, except those"):
             self.assertIn(marker, director)
 
 

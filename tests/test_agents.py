@@ -66,33 +66,19 @@ class DecisionSkillsTest(unittest.TestCase):
         self.assertIn('--type question --slug "decisions"', decisions)
         self.assertIn("After the answer: write the approved lines to loc/PRD.md ## Decisions.", decisions)
 
-    def test_final_review_goes_to_triage(self):
+    def test_triage_says_how_to_fix_rounds_4_to_6(self):  # 024 B-54, B-58
         architect = read("agents/architect.md")
-        self.assertIn("## Triage", architect)
-        for verdict in ("**retry**", "**plan**", "**search**", "**ask**"):
-            self.assertIn(verdict, architect)
-        # A search plan only climbs a number: never a finding without one, never a plan gate.
-        search = [line for line in architect.splitlines() if line.startswith("- **search**")][0]
-        for part in ("printed by a command", "20 tries", "Never for a finding without such a number",
-                     "never for a plan gate"):
-            self.assertIn(part, search)
-        self.assertIn("After round 6, or for `## Stuck gates` when told QA has run: only **plan**, **search**, **let go** or **ask**.", architect)
-        # A stuck QA step may still get one retry (022 B-33).
-        self.assertIn("`## qa` section (the QA step at a plan's end) may get **retry** once", architect)
-        self.assertIn("got stuck again: only **ask**; never a second **plan**", architect)
+        triage = architect.split("## Triage", 1)[1].split("## Report", 1)[0]
+        for verdict in ("**fix**", "**leave**", "**ask**", "Rounds 4–6", "After round 6 nobody asks you again"):
+            self.assertIn(verdict, triage)
+        for gone in ("**retry**", "**plan**", "**search**", "**let go**"):
+            self.assertNotIn(gone, triage)
         stuck = read("skills/loc-orchestrate/references/stuck.md")
-        self.assertIn("## Triage", stuck)
-        triage = stuck.split("## Triage", 1)[1]
-        for part in ("- **search**: as plan", "`**Kind:** search`", "`**Budget:** 20`", "(architect: search)",
-                     "now only `plan`, `search`, `let go` or `ask`", "one replan per stuck file",
-                     "added to the state file's `questions`"):
-            self.assertIn(part, triage)
-        self.assertNotIn("search", stuck.split("## Plan gate", 1)[1].split("\n## ", 1)[0])
-        self.assertIn("20 from a Triage `search`", read("skills/loc-orchestrate/references/search.md"))
-        self.assertIn("--type deferred", stuck)
-        self.assertIn("--type question", stuck)
-        self.assertIn("`triage`", read("skills/loc-orchestrate/references/run.md"))
-        self.assertIn("`retry`", read("skills/loc-orchestrate/references/qa.md"))
+        self.assertNotIn("## Triage", stuck)
+        self.assertIn("`leftover.py` makes that choice", stuck)
+        qa = read("skills/loc-orchestrate/references/qa.md")
+        self.assertIn("From round 4 on, before fixing, call the `architect` agent in Triage mode", qa)
+        self.assertIn("for each point it says how to fix it", qa)
 
     def test_every_inbox_file_names_its_author(self):
         found = 0
@@ -104,13 +90,12 @@ class DecisionSkillsTest(unittest.TestCase):
                     found += 1
                     # A command in Python source may continue on the next line.
                     self.assertIn("--by", "\n".join(lines[number:number + 2]), f"{path.relative_to(ROOT)}: {line[:80]}")
-        self.assertGreaterEqual(found, 16)
+        self.assertGreaterEqual(found, 13)  # a plan's questions and loc-debug's leftovers go through leftover.py (024 B-51, B-58)
 
     def test_stuck_records_the_verdict_on_top(self):
-        stuck = read("skills/loc-orchestrate/references/stuck.md")
-        self.assertIn('--source "<gate, e.g. qa> of <plan path>"', stuck)
-        for marker in ("**Stuck gates:**", "**Architect (Triage):**", "**Next:**"):
-            self.assertIn(marker, stuck)
+        stuck = read("templates/loc/inbox/stuck.md")
+        self.assertLess(stuck.index("**Architect (Triage):** plan"), stuck.index("\n## "))
+        self.assertIn("`leftover.py`", read("skills/loc-orchestrate/references/stuck.md"))
 
     def test_questions_outside_a_skill_and_new_directories(self):
         rules = read("rules/core.md")
@@ -123,12 +108,12 @@ class DecisionSkillsTest(unittest.TestCase):
         for marker in ("--add <dir>", "--leave <dir>", ".gitignore"):
             self.assertIn(marker, orchestrate)
         self.assertIn("**A blocker only the user can remove**", orchestrate)
-        self.assertIn("a `question` file at once, added to `questions`", orchestrate)
+        self.assertIn("`leftover.py --part questions` at once", orchestrate)
 
     def test_init_offers_git_and_a_project_brainstorm(self):
         init = read("skills/loc-init/SKILL.md")
         self.assertIn("`Run git init in <dir>` (recommended) or `No`", init)
-        self.assertIn('Skill(skill: "masterskills:loc-brainstorm"', init)
+        self.assertIn("go on as `loc-brainstorm`", init)  # 024 B-11: the project brainstorm comes first
         self.assertIn("`for <skill>`", init)
         brainstorm = read("skills/loc-brainstorm/SKILL.md")
         self.assertIn("skills/loc-init/references/frame.md", brainstorm)
@@ -176,7 +161,7 @@ class ArchitectFirstTest(unittest.TestCase):
                 if "--type question" in line:
                     found += 1
                     self.assertIn('--by "architect (', line, f"{path.relative_to(ROOT)}: {line[:80]}")
-        self.assertGreaterEqual(found, 4)
+        self.assertGreaterEqual(found, 3)  # a plan's questions go to its U file through leftover.py (024 B-51)
 
     def test_skills_call_the_architect_before_a_question(self):
         planning = read("skills/loc-planning/references/plan.md").split("## 4.")[1].split("## 5.")[0]
@@ -193,35 +178,31 @@ class ArchitectFirstTest(unittest.TestCase):
 
 
 class StuckInPlanTest(unittest.TestCase):
-    def test_milestone_and_qa_record_in_the_plan(self):
+    def test_search_milestone_records_in_the_plan(self):
         stuck = read("skills/loc-orchestrate/references/stuck.md")
-        milestone = stuck.split("## Stuck milestone gate")[1].split("\n## ")[0]
+        milestone = stuck.split("## Stuck search milestone")[1].split("\n## ")[0]
         for marker in ("## Stuck gates", "**Remains:**", "**Continued with:**", '`"plan"`'):
             self.assertIn(marker, milestone)
         self.assertNotIn("next_number.py", milestone)
         self.assertNotIn("Challenge", milestone)
-        triage = stuck.split("## Triage")[1]
-        self.assertIn("even though QA passed", triage)
+        closing = stuck.split("## Closing what the plan resolved")[1].split("\n## ")[0]
+        self.assertIn("`leftover.py --part errors`", closing)
         orchestrate = read("skills/loc-orchestrate/references/run.md")
         self.assertIn("## Stuck gates", orchestrate)
         self.assertNotIn("single `stuck` file", orchestrate)
-        template = read("templates/loc/inbox/stuck.md")
-        self.assertNotIn("Challenge", template)
+        self.assertNotIn("Challenge", read("templates/loc/inbox/stuck.md"))
 
     def test_triage_asks_only_beyond_competence(self):
         triage = read("agents/architect.md").split("## Triage")[1].split("## Report")[0]
-        self.assertIn("in circles", triage.split("**plan**")[1].split("**ask**")[0])
+        self.assertIn("in circles", triage.split("**fix**")[1].split("**leave**")[0])
         self.assertIn("beyond your competence", triage.split("**ask**")[1])
 
 
 class PlanGateTriageTest(unittest.TestCase):
-    def test_failed_plan_gate_goes_to_triage(self):
-        planning = read("skills/loc-planning/references/plan.md").split("## 6.")[1].split("## 7.")[0]
-        for marker in ("`architect`", "Triage", "## Plan gate"):
-            self.assertIn(marker, planning)
-        gate = read("skills/loc-orchestrate/references/stuck.md").split("## Plan gate")[1].split("\n## ")[0]
-        for verdict in ("**retry**", "**plan**", "**ask**", "open — gate failed", "--type question"):
-            self.assertIn(verdict, gate)
+    def test_failed_plan_gate_follows_the_golden_rule(self):
+        gate = read("skills/loc-orchestrate/references/stuck.md").split("## The plan gate")[1].split("\n## ")[0]
+        for marker in ("golden rule", "round 6", "leftover.py", "open — gate failed"):
+            self.assertIn(marker, gate)
 
     def test_review_file_waits_for_the_director(self):
         standalone = read("skills/loc-review/SKILL.md").split("## 4.")[1].split("## 5.")[0]

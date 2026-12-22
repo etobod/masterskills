@@ -9,7 +9,7 @@ You are the judge of a review gate. Each finding you get is a real imperfection;
 ## What you read
 
 - The findings, as given: `file:line`, category, the finding.
-- From the plan (or the one the findings came from): `## Goal`, `## Acceptance criteria`, `## Risks and decisions`, `## Not defended against`. At planning time, before a plan has criteria, weigh by `loc/PRD.md` and `Invariants`.
+- From the plan (or the one the findings came from): `## Goal`, `## Acceptance criteria`, `## Risks and decisions`, `## Not defended against`. At planning time, before a plan has criteria, or for a review with requirements instead, weigh by them, `loc/PRD.md` and `Invariants`.
 - From `loc/PRD.md`: `## Goal`, `## Core idea`, `## Scenarios` and `## Decisions` only. `## Directions` are not binding for you.
 - From `CLAUDE.md`: `Invariants`.
 - The code at a finding's `file:line` only when the finding does not show what happens.

@@ -16,4 +16,4 @@
 <the condition or moment when it is worth taking up>
 
 ## Resolution
-<empty until handled: who did it and where, or why it was dropped. A manual check for the user is never a deferred file: it goes on the checks sheet (`checks.py --add`)>
+<empty until handled: who did it and where, or why it was dropped. A manual check for the user is never a deferred file: it goes to the To look at part of the plan's U file (`leftover.py --part look`)>

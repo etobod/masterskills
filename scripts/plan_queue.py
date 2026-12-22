@@ -46,6 +46,8 @@ def running(project: Path) -> set:
     """Plan numbers with a state file whose phase is not `done`."""
     numbers = set()
     for path in (project / "loc" / "state").glob("*.json"):
+        if not path.stem[:3].isdigit():  # a plan's state is NNN.json; ci-check.json is not one
+            continue
         try:
             if json.loads(path.read_text(encoding="utf-8-sig")).get("phase") != "done":
                 numbers.add(path.stem)

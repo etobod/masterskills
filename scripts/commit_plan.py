@@ -15,6 +15,10 @@ directory is named with `--add <dir>` (the plan's own work) or `--leave <dir>`
     commit_plan.py --state loc/state/018.json --message "feat(export): add CSV export"
     commit_plan.py --state loc/state/018.json --message "feat(kb): sources" --add src --leave data
     commit_plan.py --state loc/state/018.json --skip "CLAUDE.md: the user commits"
+    commit_plan.py --state loc/state/018.json --message "feat(export): add CSV export" --unmet "AC-03,AC-05"
+
+`--unmet` names the acceptance criteria the plan closed without meeting: the commit's
+body gets the line `Unmet: AC-03, AC-05`, so `git log` shows them.
 
 Records `commit` in the state file: the new hash (HEAD, with "already": true, when
 the plan's changes were committed during the plan), "none" when the plan changed
@@ -66,6 +70,8 @@ def main() -> int:
                         help="a new directory that is the plan's own work: commit it")
     parser.add_argument("--leave", action="append", default=[], metavar="DIR",
                         help="a new directory the plan did not make, e.g. manual-check data: do not commit it")
+    parser.add_argument("--unmet", default="", metavar="AC-NN,...",
+                        help="acceptance criteria not met: the commit body says 'Unmet: AC-03, AC-05'")
     args = parser.parse_args()
 
     project = args.project.resolve()
@@ -128,7 +134,9 @@ def main() -> int:
             record(state_path, data, commit)
             print(json.dumps({"ok": True, "commit": commit, "files": [], "left": left, "already": True}))
             return 0
-        git(["commit", "-q", "-m", message, "--pathspec-from-file=-"], project, stdin=pathspec)
+        unmet = [name.strip() for name in args.unmet.split(",") if name.strip()]
+        body = ["-m", "Unmet: " + ", ".join(unmet)] if unmet else []
+        git(["commit", "-q", "-m", message, *body, "--pathspec-from-file=-"], project, stdin=pathspec)
         commit = git(["rev-parse", "HEAD"], project)
     except (RuntimeError, OSError) as error:
         print(json.dumps({"ok": False, "error": str(error)}))

@@ -46,6 +46,7 @@ FIELD = re.compile(r"^\*\*(?P<name>[^*]+):\*\*\s*(?P<value>.*?)\s*$")
 UNTIL = re.compile(r"^until (\d{4}-\d{2}-\d{2} \d{2}:\d{2})$")
 STEPS = re.compile(r"^(\d+) of (\d+)$")
 PLAN = re.compile(r"loc-orchestrate\s+(\d+)")
+STEP = re.compile(r"loc-(?:orchestrate|planning)\s+\S+")
 ITEM = re.compile(r"^- \[(?P<mark>[ x])\] (?P<text>.+?)(?: — done (?P<done>\d{4}-\d{2}-\d{2} \d{2}:\d{2}))?$")
 ENTRY = re.compile(r"^## (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) — \[([^\]]+)\] (.+?)\s*$")
 RULING = re.compile(r"\(architect, (\d{4}-\d{2}-\d{2})\)")
@@ -101,15 +102,28 @@ def read(project: Path):
     return path, split(path.read_text(encoding="utf-8"))
 
 
+def step(text: str) -> str:
+    found = STEP.search(text)
+    return found.group(0) if found else text.strip()
+
+
 def next_step(section: list, text: str) -> list:
     """Write the next step. A step of the cap is one plan executed: a `loc-orchestrate <NNN>` other than the
-    current one. Planning, inbox files and agents are not counted, and resuming the same plan counts once."""
+    current one. Planning, inbox files and agents are not counted, and resuming the same plan counts once.
+    The time limit refuses every new step, planning too; the current one may resume."""
     info = fields(section)
     previous = info.get("Next", "")
     plan = PLAN.search(text)
     current = None if previous.startswith(OPEN) else PLAN.search(previous)
     steps = STEPS.match(info.get("Steps", ""))
-    if plan and steps and not (current and current[1] == plan[1]):
+    new_plan = plan and not (current and current[1] == plan[1])
+    until = UNTIL.match(info.get("Limit", ""))
+    new_step = previous.startswith(OPEN) or step(previous) != step(text)
+    if new_step and until and datetime.datetime.now() >= datetime.datetime.strptime(until[1], TIME):
+        # 029 #1: the Stop hook looks at the clock only at the end of a turn.
+        print(json.dumps({"error": f"time limit reached ({until[1]}): start no new step, check the stop rules"}))
+        return None
+    if new_plan and steps:
         if int(steps[1]) >= int(steps[2]):
             # A plan started past the cap would be stopped by the Stop hook mid-run.
             print(json.dumps({"error": f"step cap reached ({steps[1]} of {steps[2]}): start no new plan, "

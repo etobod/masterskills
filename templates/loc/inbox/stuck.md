@@ -1,37 +1,20 @@
 # {NNN} — {TITLE}
 
 **Type:** stuck
-**Category:** <blocking | non-blocking: the most serious finding left in the whole file>
+**Category:** blocking
 **Status:** open
 **Created:** {DATE}
 **Source:** {SOURCE}
 **Created by:** {BY}
-**Stuck gates:** <every gate with a section below, e.g. `qa`, `plan gate`>
+**Architect (Triage):** plan — the golden rule: one more plan and build under `loc-director`; a plan made from this file that fails again leaves a `U` file, never a second stuck file
 
-<!-- One file per plan run, only for the QA step and the plan gate:
-a stuck milestone gate is recorded in the plan's `## Stuck gates`.
-Every stuck gate adds its own section (`## qa`, `## plan gate`)
-and adds itself to **Stuck gates:**. -->
+<!-- What a plan left after the golden rule (3 rounds alone, 3 with the architect)
+in a `loc-director` course. Every entry comes through `leftover.py`.
+`loc-planning` plans it as its input. -->
 
-## <gate, e.g. qa>
-
-**Gate:** <QA step | plan gate> of <plan path>
-**Architect (Triage):** <its verdict and reason in one or two sentences>
-**Next:** <the new `deferred`, `question` or plan file, or "rounds 4–6">
+## Left after round 6
 
 ### What remains
-<findings unresolved after 3 rounds, each with `file:line`>
-
-### Rounds
-#### Round 1
-<the error output word for word, also when it repeats the previous round; what was changed; result>
-#### Round 2
-<the error output word for word, also when it repeats the previous round; what was changed; result>
-#### Round 3
-<the error output word for word, also when it repeats the previous round; what was changed; result>
-
-### What happened next
-<whether the rounds went in circles; which version of the code the work continued with; the architect's full report>
 
 ## Resolution
-<what closed it: the plan that fixed it, or the file it became>
+<what closed it: the plan that fixed it, or the U file it became>

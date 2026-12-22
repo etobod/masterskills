@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""PreToolUse (`Skill`) and UserPromptSubmit hook: a new project works only on its brainstorm.
+
+024 B-12: a project without `loc/PRD.md` has not been set up yet (`loc-init` starts it with a
+brainstorm, `scripts/init_project.py`). Until it is, every skill of the plugin but `loc-init`
+and `loc-brainstorm` is refused, whether the model calls it (`Skill`) or the user types it
+(`/masterskills:loc-planning`), with a reason that points to the brainstorm.
+"""
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+from init_project import plugin_skills, project_brainstorm  # noqa: E402
+
+ALLOWED = {"loc-init", "loc-brainstorm"}
+TYPED = re.compile(r"^\s*/(?:masterskills:)?(loc-[\w-]+)")
+
+
+def skill_name(hook_input: dict) -> str:
+    """The plugin skill this call starts, or ""."""
+    if hook_input.get("hook_event_name") == "UserPromptSubmit":
+        match = TYPED.match(str(hook_input.get("prompt") or ""))
+        name = match.group(1) if match else ""
+    else:
+        if hook_input.get("tool_name") != "Skill":
+            return ""
+        full = str((hook_input.get("tool_input") or {}).get("skill") or "")
+        prefix, _, name = full.rpartition(":")
+        if prefix not in ("", "masterskills"):
+            return ""
+    return name if name in plugin_skills() else ""
+
+
+def reason(project: Path, name: str) -> str:
+    brainstorm = project_brainstorm(project)
+    where = f"`{brainstorm.relative_to(project).as_posix()}`" if brainstorm else "a brainstorm"
+    return (f"masterskills: `{name}` waits until the project is set up. Describe the project in {where} "
+            "(`loc-brainstorm`), then run `loc-init`, which sets it up once the brainstorm says what it is for, "
+            "who uses it and how, what it stands on, what it is built with and what to build first.")
+
+
+def main() -> int:
+    try:
+        hook_input = json.loads(sys.stdin.read() or "{}")
+    except ValueError:
+        return 0
+    name = skill_name(hook_input)
+    project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or hook_input.get("cwd") or os.getcwd())
+    if not name or name in ALLOWED or (project / "loc" / "PRD.md").exists():
+        return 0
+    text = reason(project, name)
+    if hook_input.get("hook_event_name") == "UserPromptSubmit":
+        print(json.dumps({"decision": "block", "reason": text}))
+    else:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                                 "permissionDecisionReason": text}}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

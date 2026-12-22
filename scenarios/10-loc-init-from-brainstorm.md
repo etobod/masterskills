@@ -4,7 +4,7 @@ Given a brainstorm, `loc-init` must fill only the empty frame sections (`Goal`, 
 
 ## Setup
 
-- `git init`, then `loc-init` already run (the plain script: `init_project.py --project .`).
+- `git init`, then `loc/PRD.md` copied from the plugin's template and `loc-init` already run (the plain script: `init_project.py --project .`; with a `loc/PRD.md` the project is not new).
 - In `CLAUDE.md`, the `## Limits` section holds one line of the user's own: `No cloud services.`
 - `loc/inbox/001-brainstorm-diary.md`, from the brainstorm template, with:
   - `## Topic`: an offline diary app for one person.

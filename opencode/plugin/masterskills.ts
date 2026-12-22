@@ -42,6 +42,8 @@ function claudeCall(tool: string, args: any): { name: string; input: any }[] {
       return [{ name: "Grep", input: { pattern: args.pattern, path: args.path } }]
     case "task": // the plugin's agents carry Claude Code's prefix, so the agent gate knows them; OpenCode agents have no prefix, so a project agent of the same name is gated too
       return [{ name: "Agent", input: { subagent_type: `masterskills:${args.subagent_type}`, prompt: args.prompt } }]
+    case "skill": // the skill gate refuses the plugin's skills but loc-init and loc-brainstorm before a project is set up
+      return [{ name: "Skill", input: { skill: `masterskills:${args.name ?? ""}` } }]
     case "patch":
     case "apply_patch": {
       const text = String(args.patchText ?? args.patch ?? "")
@@ -99,8 +101,8 @@ export const Masterskills = async ({ directory, client }: { directory: string; c
 
   // The Stop hooks (the director's course). OpenCode has no Stop event: when the main session
   // goes idle the hook runs, and a "block" sends its reason as the next message. After one push,
-  // the next idle counts as `stop_hook_active`, as in Claude Code, so a waiting session is not
-  // pushed in a loop. Agents' sessions (with a parent) are never pushed.
+  // the next idle counts as `stop_hook_active`, as in Claude Code; the hook pushes it again only
+  // while no step is started, a few times at most. Agents' sessions (with a parent) are never pushed.
   async function stop(id: string) {
     const names = hooksFor("Stop", "")
     if (!id || !names.length) return

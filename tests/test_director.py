@@ -197,6 +197,53 @@ class StopHookTest(unittest.TestCase):
         self.assertIn("**State:** open", section(cwd))
         self.assertIn("**Steps:** 1 of 11", section(cwd))
 
+    def test_a_second_stop_with_no_step_started_blocks_again_a_few_times(self):
+        # 029 #8: two stops in a row ended the turn with the queue unfinished and no stop report.
+        cwd = project(self)
+        course(cwd, "start", "--limit", "goal", "--agreed", "x", "--item", "plan 084")
+        self.assertEqual(json.loads(stop_hook(cwd).stdout)["decision"], "block")
+        self.assertEqual(json.loads(stop_hook(cwd, active=True).stdout)["decision"], "block")
+        self.assertEqual(json.loads(stop_hook(cwd, active=True).stdout)["decision"], "block")
+        self.assertEqual(stop_hook(cwd, active=True).stdout.strip(), "")
+        self.assertIn("**State:** open", section(cwd))
+
+    def test_no_new_plan_starts_past_the_time_limit(self):
+        # 029 #1: the clock was checked only at the end of a turn, so a plan started after 21:00.
+        cwd = project(self)
+        course(cwd, "start", "--limit", f"until {minutes(-5)}", "--agreed", "x", "--item", "plan 084")
+        result = course(cwd, "next", "--text", "loc-orchestrate 084")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("time limit reached", json.loads(result.stdout)["error"])
+        self.assertIn("**Steps:** 0 of 11", section(cwd))
+
+    def test_no_planning_starts_past_the_time_limit_but_a_started_one_finishes(self):
+        cwd = project(self)
+        course(cwd, "start", "--limit", f"until {minutes(60)}", "--agreed", "x", "--item", "loc/inbox/091-review-x.md")
+        course(cwd, "next", "--text", "loc-planning 091")
+        prd = cwd / "loc" / "PRD.md"
+        prd.write_text(re.sub(r"\*\*Limit:\*\* until .*", f"**Limit:** until {minutes(-5)}",
+                              prd.read_text(encoding="utf-8")), encoding="utf-8")
+        stop_hook(cwd)
+        self.assertIn("**State:** open", section(cwd))
+        self.assertEqual(course(cwd, "next", "--text", "loc-planning 091").returncode, 0, "the same step resumes")
+        for text in ("loc-planning 092", "loc-orchestrate 093"):
+            result = course(cwd, "next", "--text", text)
+            self.assertEqual(result.returncode, 1, text)
+            self.assertIn("time limit reached", json.loads(result.stdout)["error"])
+
+    def test_the_time_limit_lets_a_running_plan_finish(self):
+        cwd = project(self)
+        course(cwd, "start", "--limit", f"until {minutes(60)}", "--agreed", "x", "--item", "plan 084")
+        course(cwd, "next", "--text", "loc-orchestrate 084")
+        prd = cwd / "loc" / "PRD.md"
+        prd.write_text(re.sub(r"\*\*Limit:\*\* until .*", f"**Limit:** until {minutes(-5)}",
+                              prd.read_text(encoding="utf-8")), encoding="utf-8")
+        stop_hook(cwd)
+        self.assertIn("**State:** open", section(cwd))
+        course(cwd, "done", "--item", "plan 084")
+        stop_hook(cwd)
+        self.assertIn("**State:** stopping — time limit", section(cwd))
+
     def test_time_limit_stops_even_while_waiting(self):
         cwd = project(self)
         course(cwd, "start", "--limit", f"until {minutes(-5)}", "--agreed", "x", "--item", "plan 084")
@@ -286,7 +333,7 @@ class SkillTest(unittest.TestCase):
     def test_skill_stops_and_reports(self):
         skill = (ROOT / "skills" / "loc-director" / "SKILL.md").read_text(encoding="utf-8")
         for marker in ("`course.py` refuses a stuck file", "Done:", "Skipped:", "Left:",
-                       "/masterskills:loc-director", "should I continue", "never invent"):
+                       "/masterskills:loc-director", "never asking to continue", "never invent"):
             self.assertIn(marker, skill)
 
     def test_skill_starts_without_asking_when_told_to_work(self):
@@ -294,6 +341,20 @@ class SkillTest(unittest.TestCase):
         for marker in ("Calling you is the agreement", "without asking", "without limits", "none means `goal`"):
             self.assertIn(marker, skill)
 
+
+    def test_a_user_file_or_a_question_holds_back_only_what_depends_on_it(self):
+        # 024 B-49, B-57, B-61; 029 #7: one U file or one PRD question stopped the whole course.
+        skill = (ROOT / "skills" / "loc-director" / "SKILL.md").read_text(encoding="utf-8")
+        run = skill.split("## 2. Run it", 1)[1].split("\n## ", 1)[0]
+        for part in ("a course's `stuck` file goes in at once, without asking", "failing again, it leaves a `U` file",
+                     "holds back only items whose plan's `## Code context` names a file of those errors",
+                     "the plans from its input wait on that `U` file until answered; the rest goes on"):
+            self.assertIn(part, run)
+        self.assertIn("an open `PRD:` question named as the cause", skill)
+        qa = (ROOT / "skills" / "loc-qa" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("add `--file <that file>`, so it stays in one file", qa)
+        orchestrate = (ROOT / "skills" / "loc-orchestrate" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("an open `PRD:` `question` names this plan or its input in its `**Source:**`", orchestrate)
 
 
 class CourseNeverAsksTest(unittest.TestCase):

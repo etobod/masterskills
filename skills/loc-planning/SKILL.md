@@ -27,14 +27,14 @@ The **key** names the run: the inbox number (`014`), else a short slug of the PR
 
 ## 2. Before the planner
 
-Steps 1–3 and 6 of `references/plan.md` §2 are the planner's. Here, in this session:
+Steps 1–3 and 6 of `references/plan.md` §2 are the planner's. Here, in this session, steps 5 and 6 ask together: every matter (each PRD point, a contradiction the input still holds, the criteria) in one `AskUserQuestion` call, never round after round:
 
 4. The frame first, before anything else: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`; not `ok`: the one repair question of `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md`. The answer "no" stops: no note, no planner.
-5. **What the team will read, before the plan.** Read the input, `loc/PRD.md` and the project's `CLAUDE.md`. The `architect`, `judge`, `pm` and the critics weigh work against `loc/PRD.md` and `CLAUDE.md`, never against the input. Compare the input with them: a goal, scenario, lasting decision (a brainstorm's `B-NN` later plans must follow becomes a `D-NN`), invariant, limit or visual direction it settles or relies on that is missing there or contradicted; an undecided name, text, look or concept is left to step 6 of `references/plan.md` §2. Any found: stop, ask the user now (`references/prd.md`, "Before the plan") and write no plan until they answer, so no agent rejects work for a point still waiting in a question. An open `PRD:` question with this input as `**Source:**` already asks it: unanswered, point to it; answered under `## Resolution`, apply the answer (`references/prd.md`), then plan.
+5. **What the team will read, before the plan.** The `architect`, `judge`, `pm` and the critics weigh work against `loc/PRD.md` and `CLAUDE.md`, never the input. Compare the input with them: a goal, scenario, lasting decision (a brainstorm's `B-NN` later plans must follow becomes a `D-NN`), invariant, limit or visual direction it settles or relies on that is missing there or contradicted; an undecided name, text, look or concept is left to step 6 of `references/plan.md` §2. Any found: ask the user now (`references/prd.md`, "Before the plan"); no plan until they answer, so no agent rejects work for a point still in a question. An open `PRD:` question with this input as `**Source:**` already asks it: unanswered, point to it; answered under `## Resolution`, apply the answer (`references/prd.md`), then plan.
 
 Then write the record, with the date from `date "+%Y-%m-%d"`: the line `PRD check: done <date>` in the note, replacing an older one, created with the heading `# Planning note <key>` when missing; for plain text or `fix N`, also `Task:` with the text or the chosen `enough` line. An unanswered `PRD:` question for this input: no record, no planner; a hook refuses the start without them.
 
-6. **Acceptance criteria, for a PRD heading or plain text** (not `fix N`): draft them, one per thing the input changes, each a check that can be seen as met or not (`` `greet("Ann", "de")` returns `"Hallo, Ann"` ``), and ask the user in one blocking `AskUserQuestion`: `Accept` (recommended), `Change` (their words). Write the accepted list in the note under `## Acceptance criteria` as `- AC-NN: …`, and the line `Criteria: accepted <date>`. A hook refuses the planner without it. In a `loc-director` course the item waits for the answer like a `PRD:` question. Other inputs bring their own (`references/plan.md`, "Acceptance criteria").
+6. **Acceptance criteria, for a PRD heading or plain text** (not `fix N`): draft them, one per thing the input changes, each a check that can be seen as met or not (`` `greet("Ann", "de")` returns `"Hallo, Ann"` ``), and ask: `Accept` (recommended), `Change` (their words), `Do not plan this` (close the input as `prd.md` "No" says). Write the accepted list in the note under `## Acceptance criteria` as `- AC-NN: …`, and the line `Criteria: accepted <date>`. A hook refuses the planner without it. In a `loc-director` course the item waits for the answer like a `PRD:` question. Other inputs bring their own (`references/plan.md`, "Acceptance criteria").
 
 ## 3. Run the planner
 
@@ -46,7 +46,7 @@ Note: loc/state/plan-<key>.md
 Procedure: ${CLAUDE_PLUGIN_ROOT}/skills/loc-planning/references/plan.md")
 ```
 
-Its report starts with `Status:` and ends with `End of report.` A lost report (empty, no end line) is asked for again from the same agent, up to 3 times (core rule 6a); still lost: stop, the note kept; never start a second planner on it.
+A lost report (empty, no `End of report.`) is asked for again from the same agent, up to 3 times (core rule 6a); still lost: stop, the note kept; never a second planner.
 
 - `Status: done` → §5; a question file it names (a `PRD:` raised after the gate) → §4 first.
 - `Status: waiting: questions` → §4.

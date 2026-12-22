@@ -69,6 +69,18 @@ class CommitPlanTest(unittest.TestCase):
         self.assertEqual(self.git("status", "--porcelain"), "M notes.txt")
         self.assertEqual(self.state()["commit"], self.git("rev-parse", "HEAD"))
 
+    def test_unmet_criteria_go_into_the_commit_body(self):
+        # 029 #5: a plan closed with unmet criteria says which in its commit.
+        self.write("app.py", "x = 1\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "chore: start")
+        self.start_plan()
+        self.write("app.py", "x = 2\n")
+        code, out = self.commit("--message", "feat: two", "--unmet", "AC-03, AC-05")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.git("log", "-1", "--format=%s"), "feat: two")
+        self.assertEqual(self.git("log", "-1", "--format=%b").strip(), "Unmet: AC-03, AC-05")
+
     def test_a_plan_longer_than_the_command_line(self):
         # Windows caps a command line at 32767 characters; the paths go to git on stdin.
         self.write("app.py", "x = 1\n")

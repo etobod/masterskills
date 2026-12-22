@@ -6,7 +6,8 @@ Creates `loc/inbox/`, `loc/inbox/done/`, `loc/state/`, `loc/review/`, `loc/PRD.m
 listing the project's test files as unmapped), the standard `CLAUDE.md` sections
 (`## Tests` with the rule against testing what a `qa-*` skill checks), a `loc/` entry in
 `.gitignore` and `.claude/settings.json` (no auto memory, no AI
-attribution). Existing files are never overwritten: a missing `CLAUDE.md` section,
+attribution). A `loc-*` skill or command of the project's own (not one of the plugin's) moves,
+unchanged, to `loc/tmp/`. Existing files are never overwritten: a missing `CLAUDE.md` section,
 `.gitignore` entry or settings value is added, everything else is left alone,
 so running it again is safe. A project without git is refused and nothing is
 created.
@@ -29,6 +30,12 @@ replaced, so it updates the plugin from origin/main, and the project's own lines
 `empty` lists the sections that hold nothing but the template's comment or
 `<placeholder>`: the ones `loc-init` may fill from a brainstorm.
 
+A new project (no `loc/PRD.md`) starts with its brainstorm (024 B-11): without `--setup` only
+`loc/inbox/` and `NNN-U-brainstorm-project.md` are created, once, with a `## Project` section
+of five lines (`PROJECT_LINES`), and it prints {"ok": true, "stage": "brainstorm",
+"brainstorm": ..., "missing": [...]}. `--setup` sets the project up only when none of the five
+is missing; otherwise {"ok": false, "error": "brainstorm-incomplete", "missing": [...]}, exit 1.
+
 `--check` writes nothing. After filling sections from a brainstorm it prints
 {"ok": true, "project": ..., "empty": {...}, "not_english": [...]}, where
 `not_english` lists the `CLAUDE.md` sections holding Polish letters
@@ -36,7 +43,7 @@ replaced, so it updates the plugin from origin/main, and the project's own lines
 
 Prints JSON to stdout:
     {"ok": true, "project": ..., "created": [...], "updated": [{"path", "added"}],
-     "existing": [...], "skipped": [{"path", "reason"}],
+     "existing": [...], "skipped": [{"path", "reason"}], "moved": [{"from", "to"}] (when any),
      "empty": {"CLAUDE.md": [...], "loc/PRD.md": [...]}, "format": {"ok", "items"}}
 or, without git (exit code 2):
     {"ok": false, "project": ..., "error": "no-git", "message": ...}
@@ -88,6 +95,36 @@ OPENCODE_BAT = """@rem Updates masterskills for OpenCode, then starts OpenCode i
 BEGIN, END = "@rem masterskills: begin", "@rem masterskills: end"
 INSTALLER_CALL = re.compile(r'^@call ".*opencode-install\.bat"\s*$', re.IGNORECASE)
 CD_HERE = '@cd /d "%~dp0"'
+
+
+# The plugin's own skills: the only `loc-*` skills a project may have (024 B-08).
+PLUGIN_SKILLS = ("loc-brainstorm", "loc-debug", "loc-diagram", "loc-director", "loc-init", "loc-journal",
+                 "loc-orchestrate", "loc-planning", "loc-qa", "loc-review")
+
+
+def plugin_skills() -> set:
+    return set(PLUGIN_SKILLS)
+
+
+def foreign_skills(project: Path) -> list:
+    """The project's own `loc-*` skills and commands (e.g. `loc-complete`), relative paths."""
+    claude, own = project / ".claude", plugin_skills()
+    found = [path for path in sorted((claude / "commands").glob("loc-*.md")) if path.stem not in own]
+    found += [path for path in sorted((claude / "skills").glob("loc-*")) if path.is_dir() and path.name not in own]
+    return [path.relative_to(project).as_posix() for path in found]
+
+
+def move_foreign_skills(project: Path, report: dict) -> None:
+    """024 B-09: a `loc-*` skill or command that is not the plugin's goes, unchanged, to `loc/tmp/`."""
+    import shutil
+    for rel in foreign_skills(project):
+        target = project / "loc" / "tmp" / rel
+        if target.exists():
+            report["skipped"].append({"path": rel, "reason": f"loc/tmp/{rel} already exists"})
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(project / rel), str(target))
+        report.setdefault("moved", []).append({"from": rel, "to": f"loc/tmp/{rel}"})
 
 NO_GIT = (
     "This directory is not the root of a git repository. masterskills needs git: plans take a "
@@ -366,11 +403,70 @@ def check(project: Path) -> dict:
             "not_english": [name for name in names if POLISH.search(bodies.get(name, ""))]}
 
 
+# 024 B-17: what a new project's brainstorm must say before the project is set up.
+PROJECT_LINES = [("For", "what the project is for"), ("Users", "who uses it and how"),
+                 ("Stands on", "the few points it stands on"), ("Built with", "what it is built with"),
+                 ("First", "what to build first, and how to tell that it works")]
+PROJECT_SECTION = re.compile(r"(?ms)^## Project\s*?$(.*?)(?=^## |\Z)")
+
+
+def project_brainstorm(project: Path):
+    """The brainstorm that describes a new project (it has `## Project`), or None."""
+    for folder in (project / "loc" / "inbox", project / "loc" / "inbox" / "done"):
+        for path in sorted(folder.glob("*-brainstorm-*.md")) if folder.is_dir() else []:
+            if PROJECT_SECTION.search(path.read_text(encoding="utf-8", errors="replace")):
+                return path
+    return None
+
+
+def project_missing(path) -> list:
+    """The `## Project` lines still empty: none written, or only a `<placeholder>`."""
+    section = PROJECT_SECTION.search(path.read_text(encoding="utf-8", errors="replace")) if path else None
+    body = section.group(1) if section else ""
+    missing = []
+    for key, what in PROJECT_LINES:
+        line = re.search(rf"(?m)^- \*\*{re.escape(key)}:\*\*(.*)$", body)
+        if not line or not PLACEHOLDER.sub("", line.group(1)).strip():
+            missing.append(what)
+    return missing
+
+
+def is_new(project: Path) -> bool:
+    """No loc/ yet, or only what a new project starts with: its brainstorm in inbox/, a PRD.md."""
+    return not any(path.name not in ("inbox", "PRD.md") for path in (project / "loc").glob("*"))
+
+
+def seed(project: Path) -> dict:
+    """024 B-11, B-12: a project without `loc/PRD.md` starts with its brainstorm, nothing else."""
+    report = {"ok": True, "project": project.as_posix(), "stage": "brainstorm", "created": []}
+    path = project_brainstorm(project)
+    if path is None:
+        import next_number
+        for rel in ("loc/inbox", "loc/inbox/done"):
+            if not (project / rel).is_dir():
+                (project / rel).mkdir(parents=True)
+                report["created"].append(rel + "/")
+        number = next_number.next_number(project)
+        path = project / "loc" / "inbox" / f"{number}-U-brainstorm-project.md"
+        now = __import__("datetime").datetime.now().strftime("%Y-%m-%d %H:%M")
+        text = (TEMPLATES / "loc" / "inbox" / "brainstorm.md").read_text(encoding="utf-8")
+        for key, value in (("{NNN}", number), ("{TITLE}", f"The project {project.name}"), ("{DATE}", now),
+                           ("{SOURCE}", "loc-init"), ("{BY}", "loc-init")):
+            text = text.replace(key, value)
+        lines = "\n".join(f"- **{key}:** <{what}>" for key, what in PROJECT_LINES)
+        text = text.replace("\n## Notes\n", f"\n## Project\n{lines}\n\n## Notes\n", 1)
+        write(path, text)
+        report["created"].append(path.relative_to(project).as_posix())
+    report["brainstorm"] = path.relative_to(project).as_posix()
+    report["missing"] = project_missing(path)
+    return report
+
+
 def init(project: Path, session: str = "") -> dict:
     report = {"ok": True, "project": project.as_posix(), "created": [], "updated": [], "existing": [],
               "skipped": []}
 
-    fresh = not (project / "loc").exists()
+    fresh = is_new(project)
     for rel in DIRS:
         path = project / rel
         if path.is_dir():
@@ -397,6 +493,7 @@ def init(project: Path, session: str = "") -> dict:
     ensure_gitignore(project, report)
     ensure_settings(project, report)
     ensure_launcher(project, report, session)
+    move_foreign_skills(project, report)
     import parts_map
     added = parts_map.add_unmapped(project)
     if added:
@@ -418,6 +515,8 @@ def main() -> int:
     parser.add_argument("--check", action="store_true",
                         help="write nothing; report empty sections and CLAUDE.md sections not in English")
     parser.add_argument("--session", default="", help="Claude Code session id for claude.bat to resume")
+    parser.add_argument("--setup", action="store_true",
+                        help="set up a new project (no loc/PRD.md yet) once its brainstorm says all of ## Project")
     args = parser.parse_args()
     project = args.project.resolve()
 
@@ -429,7 +528,22 @@ def main() -> int:
         print(json.dumps({"ok": False, "project": project.as_posix(), "error": "no-git", "message": NO_GIT}))
         return 2
 
-    print(json.dumps(check(project) if args.check else init(project, args.session), indent=2))
+    if args.check:
+        print(json.dumps(check(project), indent=2))
+        return 0
+    if not (project / "loc" / "PRD.md").exists():
+        if not args.setup:
+            print(json.dumps(seed(project), indent=2))
+            return 0
+        brainstorm = project_brainstorm(project)
+        missing = project_missing(brainstorm)
+        if brainstorm is None or missing:
+            print(json.dumps({"ok": False, "project": project.as_posix(), "error": "brainstorm-incomplete",
+                              "brainstorm": brainstorm.relative_to(project).as_posix() if brainstorm else None,
+                              "missing": missing, "message": "The project's brainstorm does not say yet: "
+                              + "; ".join(missing) + ". Nothing was set up."}, indent=2))
+            return 1
+    print(json.dumps(init(project, args.session), indent=2))
     return 0
 
 

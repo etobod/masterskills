@@ -35,7 +35,9 @@ class FrontendSectionTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, project, True)
         subprocess.run(["git", "init", "-q"], cwd=project, check=True)
         (project / "CLAUDE.md").write_text("## Commands\n`make test`\n", encoding="utf-8")
-        out = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "init_project.py"), "--project", "."],
+        from tests.test_scripts import describe_project
+        describe_project(project)
+        out = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "init_project.py"), "--project", ".", "--setup"],
                              cwd=project, capture_output=True, text=True, encoding="utf-8")
         report = json.loads(out.stdout)
         added = [u for u in report["updated"] if u["path"] == "CLAUDE.md"][0]["added"]
@@ -59,12 +61,10 @@ class PlanningUiTest(unittest.TestCase):
         self.assertIn("`ui_check.py` and the design review of the changed pages", text)
         self.assertIn("**Manual check:**", text)
 
-    def test_brainstorm_records_a_visual_direction(self):
-        text = read("skills/loc-brainstorm/SKILL.md")
-        rule = re.search(r"[^\n]*## Frontend[^\n]*", text).group(0)
-        self.assertIn("visual direction", rule)
-        self.assertIn("decision", rule)
-        self.assertRegex(rule, r"B-\d\d —")
+    def test_the_look_is_picked_in_planning_not_in_a_brainstorm(self):
+        # 024 B-26: a brainstorm takes everything; the visual direction is picked before the plan.
+        self.assertNotIn("visual direction", read("skills/loc-brainstorm/SKILL.md"))
+        self.assertIn("a visual direction or a concept", read("skills/loc-planning/references/plan.md"))
 
 
 class DesignReviewTest(unittest.TestCase):
@@ -86,14 +86,14 @@ class DesignFlowTest(unittest.TestCase):
     def test_reference_wires_the_agents_the_checks_and_the_sheet(self):
         text = read("skills/loc-orchestrate/references/design.md")
         for part in ("`designer` agent", "`design-critic` agent in `full` mode",
-                     "ui_check.py --detect", "--check", "--tokens <Tokens>", "added to the state file's `questions`", "declined <date>",
-                     "loc/tmp/design/references", "general words", "never assets", "checks.py --add", "--reference",
-                     "within the QA step's 3 rounds"):
+                     "ui_check.py --detect", "--check", "--tokens <Tokens>", "in a plan run `leftover.py --part questions`", "declined <date>",
+                     "loc/tmp/design/references", "general words", "never assets", "leftover.py --part look", "beside a reference",
+                     "within the review's rounds (the golden rule)"):
             self.assertIn(part, text)
 
     def test_skills_point_to_the_reference(self):
         for rel in ("skills/loc-orchestrate/references/run.md", "skills/loc-planning/references/plan.md", "skills/loc-review/SKILL.md",
-                    "skills/loc-brainstorm/SKILL.md", "skills/loc-init/SKILL.md"):
+                    "skills/loc-init/SKILL.md"):
             self.assertIn("references/design.md", read(rel), rel)
         orchestrate = read("skills/loc-orchestrate/references/run.md")
         self.assertIn("`designer` agent", orchestrate)

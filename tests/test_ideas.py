@@ -45,12 +45,12 @@ class PrdBeforePlanTest(unittest.TestCase):
         self.assertLess(skill.index("What the team will read, before the plan"),
                         skill.index('Agent(subagent_type: "masterskills:planner"'))
         self.assertIn("## 5. Write the plan", read("skills/loc-planning/references/plan.md"))
-        self.assertIn("write no plan until they answer", step)
+        self.assertIn("no plan until they answer", step)
         prd = read("skills/loc-planning/references/prd.md")
         self.assertIn("**Before the plan** (SKILL.md §2 step 5)", prd)
         self.assertIn("`Invariants`, `Limits` and `## Frontend` of `CLAUDE.md`", prd)
         self.assertIn("before the plan, no plan is written", prd)
-        self.assertIn("naming the refused point in `## Risks and decisions`", prd)
+        self.assertIn("A part refused: plan the rest", prd)
         # An unanswered question must not lose the input: it names it and how planning resumes.
         self.assertIn('--source "<input file, or the plan after its gate; a PRD heading or the task text (one line, without double quotes, dollar signs, backticks or backslashes), then key <key>>"', prd)
         self.assertIn("then /masterskills:loc-planning <input NNN>", prd)
@@ -58,7 +58,7 @@ class PrdBeforePlanTest(unittest.TestCase):
         # A second run on the same input must not ask again: the director looped, one question per pass.
         self.assertIn("An open `PRD:` question with this input as `**Source:**` already asks it: unanswered, point to it", step)
         self.assertIn("answered under `## Resolution`, apply the answer (`references/prd.md`), then plan", step)
-        self.assertIn("the item waits for the user on that `U` file, never run again before its answer",
+        self.assertIn("it and the plans from its input wait on that `U` file until answered",
                       read("skills/loc-director/SKILL.md"))
 
 
@@ -182,18 +182,40 @@ class GrillTest(unittest.TestCase):
 
 
 class DiagramMarksTest(unittest.TestCase):
+    """024 B-50, B-52: a simple picture for the user, drawn by an agent, only on request."""
+
     def test_every_element_is_read_or_marked(self):
-        text = read("skills/loc-diagram/SKILL.md")
+        text = read("agents/diagrammer.md")
         self.assertIn("every box and every arrow", text)
         self.assertIn("inferred", text)
         self.assertIn("`?`", text)
 
-    def test_the_file_is_english_the_answer_in_the_users_language(self):
-        # Core rule 1: English in `loc/`; the walk-through was written there in the user's language.
-        text = read("skills/loc-diagram/SKILL.md")
-        self.assertIn("Under the diagram, in English", text)
-        self.assertNotIn("Under the diagram, in the user's language", text)
-        self.assertIn("those three in the user's language", text)
+    def test_boxes_are_plain_words_and_file_lines_stay_in_the_file(self):
+        draw = read("agents/diagrammer.md")
+        self.assertIn("no function names, no `file:line`, no code", draw)
+        self.assertIn("**For the model**: per box its `file:line`", draw)
+        self.assertIn('Nothing from "For the model"', draw)
+        self.assertIn("the points as a list without `file:line`", draw)
+
+    def test_the_skill_starts_an_agent_only_on_request(self):
+        skill = read("skills/loc-diagram/SKILL.md")
+        self.assertIn('Agent(subagent_type: "masterskills:diagrammer"', skill)
+        self.assertIn("Only on the user's own request", skill)
+        self.assertNotIn("end of a plan", skill)
+        self.assertTrue((ROOT / "agents" / "diagrammer.md").is_file())
+        for rel in ("skills/loc-orchestrate/references/run.md", "skills/loc-qa/SKILL.md", "hooks/session_start.py",
+                    "skills/loc-planning/SKILL.md", "skills/loc-director/SKILL.md", "rules/core.md"):
+            self.assertNotIn("loc-diagram", read(rel), rel)
+        self.assertFalse((ROOT / "scripts" / "diagram_needed.py").exists())
+
+
+class ChangeOutsidePlanTest(unittest.TestCase):
+    def test_a_change_outside_a_plan_runs_the_tests_and_commits_only_on_request(self):
+        # 024 B-62, 029 #3: no plan, so no QA step; the project's tests still run before the journal entry.
+        rule = next(line for line in read("rules/core.md").splitlines() if line.startswith("7a."))
+        self.assertIn("run the project's tests (`Commands` of `CLAUDE.md`)", rule)
+        self.assertIn("commit only when the user asks", rule)
+        self.assertIn("`loc-journal` adds an entry", rule)
 
 
 class TrackedInputsTest(unittest.TestCase):
@@ -233,7 +255,7 @@ class LeanReviewTest(unittest.TestCase):
     def test_a_bare_review_asks_what_to_cover(self):
         review = self.read("skills/loc-review/SKILL.md")
         for part in ("**No range, paths or requirements**", "`AskUserQuestion`",
-                     "`Recent changes` (recommended)", "`Whole product`: `--from empty --exclude <test paths>`",
+                     "`Everything` (recommended): `Whole product`, then `Whole test suite`, then `Walkthroughs`", "one `review` file", "`Whole product`: `--from empty --exclude <test paths>`",
                      "`Whole test suite`: `--from empty --paths <test paths>`", "can it fail on wrong code",
                      "first says how many files `files` holds", "`**/tests/`",
                      "`Whole test suite` says the project has no tests and stops",
@@ -247,7 +269,6 @@ class LeanReviewTest(unittest.TestCase):
         ask = ("a test that cannot fail on wrong code: it compares with values copied "
                "from the source instead of taken from it, matches part of a value where the whole is meant, compares "
                "numbers as text, or re-implements a helper the code exports")
-        self.assertIn(ask, self.read("skills/loc-orchestrate/references/qa.md"))
         self.assertIn(ask, self.read("skills/loc-review/SKILL.md"))
         duck = self.read("agents/rubber-duck.md")
         for part in ("- **Tests.**", "it fails on wrong code", "not a copy of it",
@@ -257,8 +278,7 @@ class LeanReviewTest(unittest.TestCase):
         self.assertIn("a test that cannot fail on the wrong result it guards", self.read("skills/loc-orchestrate/references/gates.md"))
         judge = self.read("agents/judge.md")
         self.assertIn("or cannot fail on wrong code (copied values, a partial match", judge)
-        for path in ("skills/loc-orchestrate/references/qa.md", "skills/loc-qa/SKILL.md"):
-            self.assertIn("never copied from the code", self.read(path))
+        self.assertIn("never copied from the code", self.read("skills/loc-qa/SKILL.md"))
         self.assertIn("Report it at every level, as `high`.", self.read("opencode/agents/code-review.md"))
 
     def test_no_review_per_milestone_one_at_the_end(self):
@@ -278,7 +298,7 @@ class LeanReviewTest(unittest.TestCase):
         for part in ("a wrong result", "data lost or distorted", "a crash or a hang", "a failing test",
                      "a broken `## Invariants` entry", "Nothing else is blocking.",
                      "the `judge` gets the Blocking and Non-blocking findings not `rejected`",
-                     "## Rounds 2 and 3",
+                     "## Later rounds", "the rubber-duck's and code-review's alike",
                      "**A challenged decision.**"):
             self.assertIn(part, gates)
         final = gates.split("## The judge", 1)[1]
@@ -325,14 +345,20 @@ class PlanGateLoopTest(unittest.TestCase):
 
     def test_a_failed_plan_from_a_stuck_plan_gate_merges_into_it(self):
         # Each failed replan made a new stuck file and left the plans before it open.
-        gate = read("skills/loc-orchestrate/references/stuck.md").split("## Plan gate", 1)[1].split("\n## ", 1)[0]
-        self.assertIn("makes no stuck file of its own", gate)
-        self.assertIn("`**Status:** closed — replaced by <new plan>`", gate)
-        self.assertIn("`**Status:** closed — merged into <stuck file>`", gate)
-        self.assertIn("the stuck file stays open", gate)
+        # The golden rule (024 B-54, B-57): after round 6 what is left goes to leftover.py, never a new stuck file.
+        stuck = read("skills/loc-orchestrate/references/stuck.md")
+        gate = stuck.split("## The plan gate", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("`leftover.py --plan <the plan> --part errors`", gate)
+        self.assertIn("`open — gate failed`", gate)
+        self.assertIn("never built", gate)
+        self.assertIn("`**Status:** closed — replaced by <new plan>`", stuck)
         self.assertNotIn("**Ruling:**", gate)
         self.assertNotIn("stuck plan gate", read("agents/architect.md"))
-        self.assertIn("except a stuck `## plan gate` (`stuck.md`)", read("skills/loc-planning/references/plan.md"))
+        plan_gate = read("skills/loc-planning/references/plan.md").split("## 6. Gate", 1)[1].split("\n## ", 1)[0]
+        for part in ("the golden rule", "Rounds 1–3 alone", "rounds 4–6 add the `architect`", "After a failed round 6",
+                     "scripts/leftover.py --plan <plan> --part errors", "`open — gate failed`", "never built"):
+            self.assertIn(part, plan_gate)
+        self.assertNotIn("third round", plan_gate)
 
     def test_a_plan_that_is_not_ready_goes_to_planning_without_the_architect(self):
         # A run asked the architect (Decide), which rewrote the proofs in place and used up the last gate round.
@@ -435,7 +461,8 @@ class ProjectFrameTest(unittest.TestCase):
         init = read("skills/loc-init/SKILL.md")
         self.assertIn("any other text → a **description**", init)
         self.assertIn('"From a description"', init)
-        self.assertIn("After their first answer, draft the frame", init)
+        self.assertIn("## A new project", init)  # 024 B-11: a new project is described in its brainstorm first
+        self.assertIn("never invent one", init)
         self.assertIn("nothing they wrote may be lost", read("skills/loc-init/references/frame.md"))
         brainstorm = read("skills/loc-brainstorm/SKILL.md")
         self.assertIn("skills/loc-init/references/frame.md", brainstorm)
@@ -445,15 +472,78 @@ class ProjectFrameTest(unittest.TestCase):
         self.assertIn("an empty one is filled by asking", read("rules/core.md"))
 
 
+class UsersSectionTest(unittest.TestCase):
+    """024 B-20 to B-25: a brainstorm and a plan open with the human's scratchpad, which no model fills unasked."""
+
+    def test_the_brainstorm_and_the_planner_leave_it_to_the_user(self):
+        template = read("templates/loc/inbox/brainstorm.md")
+        self.assertLess(template.index("## User's section"), template.index("## Topic"))
+        self.assertIn("A model writes here only when the user names this section", template)
+        brainstorm = read("skills/loc-brainstorm/SKILL.md")
+        self.assertIn("Write there only when the user names it", brainstorm)
+        self.assertIn("\"add this to the brainstorm\" goes to your part", brainstorm)
+        self.assertIn("Leave `## User's section` empty", read("skills/loc-planning/references/plan.md"))
+
+
+class PlaygroundTest(unittest.TestCase):
+    """024 B-26, B-27, B-29: a brainstorm takes everything and is cleared once, when the user says to go with it."""
+
+    def test_a_brainstorm_asks_for_no_look_and_no_choice(self):
+        brainstorm = read("skills/loc-brainstorm/SKILL.md")
+        self.assertNotIn("visual direction", brainstorm)
+        self.assertIn("contradictions and fantasies too", brainstorm)
+        self.assertIn("you ask for no choice between them now", brainstorm)
+
+    def test_go_with_it_clears_the_brainstorm_in_one_round(self):
+        approval = read("skills/loc-brainstorm/SKILL.md").split("## Approval", 1)[1]
+        self.assertIn("in one `AskUserQuestion` round", approval)
+        self.assertIn("marked `(put off)` and is not planned", approval)
+        self.assertLess(approval.index("(put off)"), approval.index("approved <date>"))
+
+
+class ReviewJudgeTest(unittest.TestCase):
+    """024 B-48: a standalone review is judged before its file is written; planning takes those verdicts."""
+
+    def test_the_review_file_carries_the_judges_verdicts(self):
+        review = read("skills/loc-review/SKILL.md")
+        merge = review.split("## 3. Merge", 1)[1].split("## 4.", 1)[0]
+        self.assertIn("Then the `judge` agent, at once", merge)
+        self.assertIn("`Judge: fix — <reason>` or `Judge: enough — <reason> [<PRD point>]`", merge)
+        self.assertIn("with no second `judge`", review)
+        self.assertNotIn("Recent changes", review)
+
+    def test_planning_takes_the_verdicts_of_a_judged_review(self):
+        plan = read("skills/loc-planning/references/plan.md")
+        self.assertIn("A `review` whose every Blocking and Non-blocking finding ends with `Judge:` brings its verdicts: take them, no second judge.", plan)
+
+
+class OneQuestionRoundTest(unittest.TestCase):
+    """024 B-30 and 029 #2: planning asks once before the plan, and a refusal can end it."""
+
+    def test_the_prd_points_and_criteria_are_asked_in_one_call(self):
+        before = read("skills/loc-planning/SKILL.md").split("## 2. Before the planner", 1)[1].split("## 3.", 1)[0]
+        self.assertIn("steps 5 and 6 ask together", before)
+        self.assertIn("in one `AskUserQuestion` call, never round after round", before)
+        self.assertIn("`Do not plan this`", before)
+
+    def test_a_refused_input_gets_no_plan_and_a_refused_part_is_out_of_scope(self):
+        prd = read("skills/loc-planning/references/prd.md")
+        self.assertIn("The whole input refused: no plan", prd)
+        self.assertIn("`→ no plan (<date>): refused by the user`", prd)
+        self.assertIn("A part refused: plan the rest, the point under `## Out of scope`", prd)
+        self.assertNotIn("plan against them", prd)
+
+
 class StuckLadderTest(unittest.TestCase):
     """poe: 28 architect calls, no question to the user after day one, stuck 017 -> plan 024 -> stuck 021."""
 
     def test_one_replan_per_stuck_file_then_only_ask(self):
         triage = read("agents/architect.md").split("## Triage", 1)[1].split("## Report", 1)[0]
-        self.assertIn("A plan made from a stuck file that got stuck again: only **ask**", triage)
+        self.assertIn("After round 6 nobody asks you again", triage)
+        for gone in ("**retry**", "**search**", "**let go**"):
+            self.assertNotIn(gone, triage)
         stuck = read("skills/loc-orchestrate/references/stuck.md")
-        self.assertIn("A plan whose `**Source:**` is a stuck file gets only **ask**", stuck)
-        self.assertIn("after Triage (now only **ask**) the new plan", stuck)
+        self.assertIn("A plan made from a stuck file that fails again leaves a `U` file, never a second stuck file", stuck)
         self.assertIn("a `stuck` also gets `**Replanned:** <plan NNN>`", read("skills/loc-planning/references/plan.md"))
 
     def test_architect_escalates_by_a_checkable_list(self):
@@ -465,7 +555,7 @@ class StuckLadderTest(unittest.TestCase):
 
     def test_questions_of_a_plan_come_together(self):
         self.assertIn("a plan keeps one, a `###` per matter, asked together at its end", read("rules/core.md"))
-        self.assertIn("asks them all in one round when the plan ends", read("skills/loc-orchestrate/references/stuck.md"))
+        self.assertIn("`leftover.py --part questions`", read("skills/loc-orchestrate/references/qa.md"))
         self.assertIn("every matter in one `AskUserQuestion` round", read("skills/loc-orchestrate/SKILL.md"))
         self.assertIn("`Plan <NNN>: questions`", read("templates/loc/inbox/question.md"))
 

@@ -100,8 +100,9 @@ class CheckStateTest(unittest.TestCase):
         self.assertTrue(any("rule 4" in p for p in out["problems"]), out)
         ruling = "one cache module — fewer reads — cost if wrong: one file (architect, 2026-10-22)"
         self.assertEqual(self.run_check({**state({}), "deviations": [{**base, "ruling": ruling}]})[0], 0)
-        asked = {**base, "question": "loc/inbox/008-U-question-cache.md"}
-        self.assertEqual(self.run_check({**state({}), "deviations": [asked]})[0], 0)
+        for name in ("008-U-user-plan-005-cache.md", "008-U-question-cache.md"):  # the plan's U file; an older run's
+            asked = {**base, "question": f"loc/inbox/{name}"}
+            self.assertEqual(self.run_check({**state({}), "deviations": [asked]})[0], 0, name)
 
     def test_unknown_gate_is_rejected(self):
         # Gates of runs before loc/ format 6 are unknown too: format 6 stops those runs.
@@ -152,6 +153,41 @@ class CheckStateTest(unittest.TestCase):
         if phase == "done":
             data["commit"] = "0123abc"
         return data
+
+    def test_review_and_qa_follow_the_golden_rule(self):  # 024 B-54, B-58
+        left = "loc/inbox/008-U-user-plan-007-powitania.md"
+        stuck = "loc/inbox/008-stuck-plan-007-powitania.md"
+        good = (
+            ({"review": {"rounds": 2, "passed": True}, "qa": {"rounds": 1, "passed": True}}, "done", ()),
+            ({"review": {"rounds": 6, "passed": False, "left": left},
+              "qa": {"rounds": 6, "passed": False, "left": left}}, "done", (left,)),
+            ({"review": {"rounds": 6, "passed": False, "left": stuck}, "qa": {"rounds": 0, "passed": True}},
+             "journal", (stuck,)),
+            ({"review": {"rounds": 4, "passed": False}}, "review", ()),
+        )
+        for gates, phase, files in good:
+            code, out = self.run_check(self.finished(phase, gates), PLAN, files)
+            self.assertEqual(code, 0, (gates, out))
+        bad = (
+            ({"review": {"rounds": 7, "passed": True}, "qa": {"rounds": 1, "passed": True}}, "done", (),
+             "the limit is 6"),
+            ({"review": {"rounds": 6, "passed": False}}, "qa", (), "without 'left'"),
+            ({"review": {"rounds": 6, "passed": False, "left": left}}, "qa", (), "does not exist"),
+            ({"review": {"rounds": 3, "passed": False, "stuck": "plan"}}, "review", (), "no stuck"),
+            ({"review": {"rounds": 6, "passed": False, "left": "loc/inbox/008-deferred-x.md"}}, "qa", (),
+             "expected loc/inbox/NNN-U-user"),
+            ({"review": {"rounds": 2, "passed": True}}, "journal", (), "loc-qa's verdict"),
+            ({"qa": {"rounds": 1, "passed": True}, "review": {"rounds": 2, "passed": False}}, "journal", (),
+             "review that passed or was left"),
+        )
+        for gates, phase, files, problem in bad:
+            code, out = self.run_check(self.finished(phase, gates), PLAN, files)
+            self.assertEqual(code, 1, gates)
+            self.assertIn(problem, "\n".join(out["problems"]))
+        closed_open = PLAN.replace("done 2026-10-16", "open — QA failed", 1)
+        gates = {"review": {"rounds": 1, "passed": True}, "qa": {"rounds": 1, "passed": False, "left": left}}
+        code, out = self.run_check(self.finished("done", gates), closed_open, (left,))
+        self.assertIn("always closes to done", "\n".join(out["problems"]))
 
     def test_qa_phase_is_valid(self):
         code, out = self.run_check({**state({"qa": {"rounds": 1, "passed": False, "stuck": None}}), "phase": "qa"})
@@ -221,7 +257,7 @@ class CheckStateTest(unittest.TestCase):
         data = self.finished("qa", {})
         data["gates"]["M1/proof"]["verdicts"] = counts
         code, out = self.run_check(data, PLAN)
-        self.assertIn("gates.M1/proof.verdicts: only the qa gate has them", out["problems"])
+        self.assertIn("gates.M1/proof.verdicts: only the review and qa gates have them", out["problems"])
 
     def test_done_needs_the_plan_closed(self):
         data = self.finished("done", {"qa": {"rounds": 1, "passed": True, "stuck": None}})
@@ -303,7 +339,7 @@ class CheckStateTest(unittest.TestCase):
     def test_review_notes_accept_only_suggestion_and_unrealistic(self):
         gates = {"qa": {"rounds": 1, "passed": True, "stuck": None}}
         for note in ("- blocking (qa): `app.py:3` — zły wynik",
-                     "- suggestion (review): `app.py:3` — komentarz",
+                     "- suggestion (M2 proof): `app.py:3` — komentarz",
                      "Luźny tekst bez kategorii"):
             code, out = self.run_check(self.finished("done", gates), self.with_notes(note))
             self.assertEqual(code, 1, note)

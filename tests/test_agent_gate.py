@@ -140,6 +140,23 @@ class AgentGateTest(unittest.TestCase):
         self.assertNotEqual(decision(run_hook(project, orchestrator())), "deny")
         self.assertNotEqual(decision(run_hook(project, planner("020"))), "deny")
 
+    def test_an_open_prd_question_blocks_only_the_plans_that_depend_on_it(self):
+        # 024 B-61, 029 #7: one unanswered question stopped every ready plan of a course.
+        project = self.project()
+        inbox = project / "loc" / "inbox"
+        (inbox / QUESTION_NAME).write_text(QUESTION, encoding="utf-8")
+        (inbox / "016-plan-1-easy-export.md").write_text(
+            "# 016\n\n**Source:** loc/inbox/done/014-brainstorm-export.md B-01\n", encoding="utf-8")
+        (inbox / "017-plan-2-easy-colours.md").write_text(
+            "# 017\n\n**Source:** loc/inbox/done/015-review-colours.md\n", encoding="utf-8")
+        start = lambda name: agent_start("masterskills:orchestrator", f"Plan: loc/inbox/{name}\n")
+        self.assert_denied(run_hook(project, start("016-plan-1-easy-export.md")), QUESTION_NAME)
+        self.assertNotEqual(decision(run_hook(project, start("017-plan-2-easy-colours.md"))), "deny")
+        asked_by_plan = QUESTION.replace("loc/inbox/014-brainstorm-export.md", "loc/inbox/017-plan-2-easy-colours.md")
+        (inbox / QUESTION_NAME).write_text(asked_by_plan, encoding="utf-8")
+        self.assert_denied(run_hook(project, start("017-plan-2-easy-colours.md")), QUESTION_NAME)
+        self.assertNotEqual(decision(run_hook(project, start("016-plan-1-easy-export.md"))), "deny")
+
     def test_a_slug_key_matches_only_questions_without_an_inbox_input(self):
         # A slug key (a PRD heading, plain text) never matches part of another input's file name;
         # a question whose Source names no inbox file may be about it (final review of plan 016).

@@ -112,6 +112,15 @@ class CheckPlanTest(unittest.TestCase):
         text = plan("### M1 — opis\n")
         return text.replace("## Not defended against\n- none\n", section)
 
+    def test_the_users_section_is_not_checked(self):
+        # 024 B-21, AC-15: the human's scratchpad passes whatever it says; no milestone comes from it.
+        text = plan("### M1 — opis\n").replace("## Goal\n", "## User's section\n- TODO <ask Ann>: add dark mode\n\n## Goal\n", 1)
+        code, out = self.run_check(text)
+        self.assertEqual((code, out["issues"]), (0, []))
+        self.assertEqual(out["milestones"], 1)
+        template = (ROOT / "templates" / "loc" / "inbox" / "plan.md").read_text(encoding="utf-8")
+        self.assertLess(template.index("## User's section"), template.index("## Goal"))
+
     def test_a_milestone_holds_no_check(self):
         # Issue #61: one check, at the plan's end; a milestone holds no proof, test run or performer.
         for line, what in (("**Proof:** `python app.py` → `OK`", "**Proof:**"),
@@ -348,6 +357,9 @@ class CheckPlanTest(unittest.TestCase):
                 self.assertEqual(code == 0, ok, out)
                 if not ok:
                     self.assertIn("already replanned as plan 024", self.problems(out))
+        approved = stuck.replace("024\n", "024\n**Approved by user:** 2026-11-25 — once more\n", 1)
+        code, out = self.run_check(base, contents={"loc/inbox/done/017-stuck-x.md": approved})
+        self.assertEqual(code, 0, out)
 
     def test_ready_needs_the_project_frame(self):
         # The analysed project ran for a week on the empty template plus a Decisions list.

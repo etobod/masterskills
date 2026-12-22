@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The acceptance criteria of `loc/` format 7: everything the plugin needs to work in a project.
 
-Each item (P7-01 ... P7-13) is checked against the files as they are now and says who fixes
+Each item (P7-01 ... P7-14) is checked against the files as they are now and says who fixes
 it when it fails: `script` (the format 7 migration and `init_project.py` do it),
 `loc-init asking` (drafted and asked in one question, `skills/loc-init/references/frame.md`),
 `user` or `loc-qa` (a plan's QA step). `skills/loc-init/references/format.md` lists the
@@ -205,6 +205,11 @@ def docs(project: Path, migrating: bool) -> str:
     return f"missing {', '.join(missing)}" if missing else ""
 
 
+def own_skills(project: Path, migrating: bool) -> str:
+    found = init_project.foreign_skills(project)
+    return f"not the plugin's: {', '.join(found)}" if found else ""
+
+
 ITEMS = [
     ("P7-01", "loc/ has inbox/, inbox/done/, diagrams/, state/ and review/, and VERSION 7", structure,
      "script", "create the directories; the migration writes VERSION 7 once every other item passes"),
@@ -233,6 +238,8 @@ ITEMS = [
      "script", "add the entry and the missing values"),
     ("P7-13", "loc/ has PRD.md, PATTERNS.md, MEMORY.md and moves.md", docs,
      "script", "copy the missing ones from the templates"),
+    ("P7-14", "the project has no loc-* skill or command but the plugin's own", own_skills,
+     "script", "move each to loc/tmp/, unchanged"),
 ]
 
 

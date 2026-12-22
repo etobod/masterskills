@@ -1,6 +1,6 @@
 ---
 name: loc-journal
-description: Use after work that changed something, to record it in loc/MEMORY.md — after a review, a plan finished by hand, a fix outside any plan or an important decision (e.g. "loc-journal", "zapisz w dzienniku"). Also tidies contradicting entries in loc/PATTERNS.md.
+description: Use after work that changed something, to record it in loc/MEMORY.md — after a review, a plan finished by hand, a fix outside any plan or an important decision (e.g. "loc-journal", "zapisz w dzienniku").
 argument-hint: "[loc/inbox/done file | what was done]"
 ---
 
@@ -16,7 +16,7 @@ Keeps the project's diary, `loc/MEMORY.md`: what was done, newest first, one sho
 
 | Type | When |
 |---|---|
-| `Plan` | a plan was executed by hand (a plan run through orchestration writes its own entry) |
+| `Plan` | a plan was executed (at the end of an orchestrated run the `journal` agent writes it) |
 | `Planning` | a plan was made by hand (`loc-planning` writes its own entry) |
 | `Review` | a review was done (`loc-review` on its own) |
 | `Fix` | a change outside any plan that actually changed something |
@@ -28,25 +28,16 @@ If the project has no `loc/MEMORY.md`, ask as for any skill in a project without
 
 ## 2. Write the entry
 
-In English: a title of a few words, then **at most 3 sentences**: what was done and why, and what did not work out (a gate that ended in `stuck`, an open `question`). End with the source file: `Details: loc/inbox/done/NNN-<type>-<topic>.md`. Facts only: no praise, no plans for later.
+In English: a title of a few words, then **at most 3 sentences**: what was done and why, and what did not work out (a gate that ended in `stuck`, an open `question`). End with the source: `Details: loc/inbox/done/NNN-<type>-<topic>.md`, or, for work that has no such file, the commit or the main changed file (`Details: src/app.py`). Facts only: no praise, no plans for later.
 
 ```sh
-sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/memory_index.py --type <Plan|Planning|Review|Fix|Decision> --title "<title>" --text "<sentences> Details: <file>"
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/memory_index.py --type <Plan|Planning|Review|Fix|Decision> --title "<title>" --text "<sentences> Details: <source>"
 ```
 
 Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`, so the plugin's permissions cover it.
 
 The script adds the entry with the current time, sorts newest first, regenerates the index between the markers and trims to the newest 1000 entries. Never write the entry, the time or the index by hand.
 
-## 3. Tidy `loc/PATTERNS.md`
+## 3. Report
 
-New lessons go into `PATTERNS.md` at the moment they are learned (rule 10), not here. Here only check what this work touched:
-
-- An entry the work **contradicted** (a way that no longer works, a trap that is gone): correct that entry in place. Never add a second, conflicting one.
-- A lesson from this work that the code cannot tell and that is **not yet recorded**: add it, at most one, only if losing it would cost someone time again. It gets a **When to use** line, so planning and review find it with grep, and goes under ✅ Works, ❌ Does not work or ⚠️ Pitfalls.
-
-Nothing to change is the usual result.
-
-## 4. Report
-
-One or two lines in the user's language: the entry's heading, and what changed in `PATTERNS.md`, if anything.
+One line in the user's language: the entry's heading.

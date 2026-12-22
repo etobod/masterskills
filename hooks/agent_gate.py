@@ -6,7 +6,9 @@ Acts on an `Agent` (or `Task`) call whose `subagent_type` is `masterskills:plann
 agent, a project's own `planner` included, passes untouched. Denies when:
   - the frame is not ok (`scripts/frame.py`);
   - `loc/` is in an older format than `scripts/migrate.py` `FORMAT`;
-  - an open `PRD:` question waits in `loc/inbox/`: for the orchestrator any; for the planner one whose
+  - an open `PRD:` question waits in `loc/inbox/`: for the orchestrator one the plan depends on (its
+    `**Source:**` names the plan's number or an input of the plan's own `**Source:**`, or the plan cannot be
+    read, so the dependency is unknown); for the planner one whose
     `**Source:**` names its input's inbox number, or, for a key that is no number (a PRD heading or plain
     text), the `key <key>` that ends its Source;
   - (planner) `loc/state/plan-<key>.md` lacks the line `PRD check: done <today>`: a record from an earlier
@@ -39,6 +41,7 @@ from migrate import FORMAT, read_format  # noqa: E402
 
 GATED = ("masterskills:planner", "masterskills:orchestrator")
 INPUT = re.compile(r"(?m)^Input:[ \t]*([\w.-]+)[ \t]*$")
+PLAN_LINE = re.compile(r"(?m)^Plan:[ \t]*\S*?(\d{3,})-plan-[^\s/\\]*\.md")
 RECORD = re.compile(r"(?m)^PRD check: done (\d{4}-\d{2}-\d{2})")
 CRITERIA = re.compile(r"(?m)^Criteria: accepted \d{4}-\d{2}-\d{2}")
 FIX_TASK = re.compile(r"(?m)^Task:\W*enough \(")
@@ -67,6 +70,28 @@ def is_for(source: str, key: str) -> bool:
     if token:
         return token.group(1) == key
     return not key.isdigit() and INBOX_FILE.search(source) is None
+
+
+def plan_depends(project: Path, prompt: str, source: str) -> bool:
+    """Whether the orchestrator's plan waits on a question with this `**Source:**` (024 B-61): the question
+    names the plan or one of its inputs. A plan that cannot be found or read counts as depending."""
+    match = PLAN_LINE.search(prompt or "")
+    if not match:
+        return True
+    plan = next((p for folder in ("inbox", "inbox/done")
+                 for p in (project / "loc" / folder).glob(f"{match.group(1)}-plan-*.md")), None)
+    try:
+        text = plan.read_text(encoding="utf-8")
+    except (AttributeError, OSError, UnicodeDecodeError):
+        return True
+    asked = {name.split("-", 1)[0] for name in INBOX_FILE.findall(source)}
+    if asked:
+        return bool(asked & ({match.group(1)} | set(source_numbers(text))))
+    token = KEY_TOKEN.search(source)
+    plan_source = re.search(r"(?m)^\*\*Source:\*\*(.*)$", text)
+    plan_token = KEY_TOKEN.search(plan_source.group(1)) if plan_source else None
+    # A question that names neither an inbox file nor a `key` may be about any input: it counts.
+    return token is None or bool(plan_token and plan_token.group(1) == token.group(1))
 
 
 def note(project: Path, key: str) -> str:
@@ -101,7 +126,8 @@ def check(project: Path, agent: str, prompt: str):
     match = INPUT.search(prompt or "")
     key = match.group(1) if match else None
     for question in open_prd_questions(project):
-        if agent == "orchestrator" or (key and is_for(question["source"], key)):
+        if (agent == "orchestrator" and plan_depends(project, prompt, question["source"])) or (
+                agent == "planner" and key and is_for(question["source"], key)):
             return (f"the PRD question {question['path']} is still open; ask it with AskUserQuestion, record "
                     f"the answer (core rule 8), then start the {agent} again.")
     if agent == "planner" and not (key and has_record(project, key)):
