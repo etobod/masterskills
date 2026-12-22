@@ -193,7 +193,7 @@ Both cover the road from an idea through a plan and test-driven development to r
 | **Interruptions** | The `architect` decides what you need not; your questions wait in files with a recommended option while work continues; `loc-director` runs a course overnight |
 | **Review loops** | At most six rounds per gate, three alone and three with the `architect`, then the work closes and the rest waits in one file; the `judge` stops fixes the project does not need |
 | **Tests you can trust** | Every plan has acceptance criteria you accepted; QA tests each with expected values from the criterion, never from the code, and compares the final tests with the plan's starting copy |
-| **Across sessions** | Plans, decisions, questions and lessons in `loc/`; the open inbox is injected at every session start, resumed session, `/clear` and compaction |
+| **Across sessions** | Plans, decisions, questions and lessons in `loc/`; the open inbox and the installed plugin version are injected at every session start, resumed session, `/clear` and compaction, so a skill text an old session kept is replaced by the installed one |
 | **Project knowledge** | Project facts live in your `CLAUDE.md` and `loc/PRD.md`, never in the skills, so the skills stay the same in every project |
 | **Understanding the code** | Diagrams drawn from the code in plain words, on request, with a `file:line` behind every box |
 | **Other tools** | The same skills build for OpenCode |
