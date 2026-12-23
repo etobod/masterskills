@@ -39,9 +39,15 @@ def reason(project: Path, name: str) -> str:
     if is_eval(project):
         return (f"masterskills: `{name}` does not run here: this directory belongs to `loc-eval`. "
                 "Open the project's own directory for it.")
+    here = f"`{project.as_posix()}`, the directory this session was opened in, has no `loc/PRD.md`"
+    inside = ", ".join(f"`{path.parent.parent.name}`" for path in sorted(project.glob("*/loc/PRD.md")))
+    if inside:
+        return (f"masterskills: `{name}` does not run: {here}. A project is set up in its subdirectory {inside}, but the "
+                "plugin works only in the directory the session was opened in, and nothing in the session changes that. "
+                f"Open a session in {inside}, or set up this directory with `loc-init` and work here.")
     brainstorm = project_brainstorm(project)
     where = f"`{brainstorm.relative_to(project).as_posix()}`" if brainstorm else "a brainstorm"
-    return (f"masterskills: `{name}` waits until the project is set up. Describe the project in {where} "
+    return (f"masterskills: `{name}` waits until the project is set up: {here}. Describe the project in {where} "
             "(`loc-brainstorm`), then run `loc-init`, which sets it up once the brainstorm says what it is for, "
             "who uses it and how, what it stands on, what it is built with and what to build first.")
 

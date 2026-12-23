@@ -2,6 +2,10 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.37.3 — 2026-12-23
+
+- **A refused skill says which directory was checked.** Before a project is set up, `skill_gate` refused with "waits until the project is set up" and nothing more. It now names the directory and the missing `loc/PRD.md`, and when a subdirectory holds a project, it says so and that the plugin works only where the session was opened.
+
 ## 2.37.2 — 2026-12-23
 
 - **OpenCode: the plugin can be switched off for one directory.** A file `.masterskills-off` in the directory OpenCode was started in turns it off at once, without a restart: no rules, no hooks, its skills not listed, its skills and agents refused. Deleting the file turns it on. OpenCode still names the agents in its `task` tool.
