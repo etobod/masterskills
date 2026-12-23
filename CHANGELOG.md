@@ -2,6 +2,10 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.36.1 — 2026-12-23
+
+- **Each plan starts a new agent.** With `loc-director`, a new plan could be handed to an agent still alive from an earlier one, with all its context. A core rule and the director now forbid it, and `agent_gate` denies a `SendMessage` that carries a start prompt or names a plan whose run has not begun. Within its own plan the same agent still goes on: fixes, answered questions, a lost report.
+
 ## 2.36.0 — 2026-12-22
 
 `loc/PRD.md` and `CLAUDE.md` stay current after planning, and planning asks less (brainstorm 031).

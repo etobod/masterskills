@@ -269,6 +269,30 @@ class AgentGateTest(unittest.TestCase):
         self.assert_denied(run_hook(project, self.resume("Input: 014\ncontinue from the note")), "PRD check")
         self.assertNotEqual(decision(run_hook(project, self.resume("Thanks, all done."))), "deny")
 
+    def test_a_new_plan_never_goes_to_an_agent_of_an_earlier_one(self):
+        project = self.project()
+        state = project / "loc" / "state" / "016.json"
+        value = {"phase": "start", "milestones": [{"id": "M1", "status": "pending", "start": None, "end": None}]}
+        state.write_text(json.dumps(value), encoding="utf-8")
+        root = "C:/plugins/masterskills/skills"
+        for message in (
+            f"Plan: loc/inbox/017-plan-x.md\nState: loc/state/017.json\nProcedure: {root}/loc-orchestrate/references/run.md",
+            f"Input: 014\nNote: loc/state/plan-014.md\nProcedure: {root}/loc-planning/references/plan.md",
+            "Now execute loc/inbox/016-plan-1-easy-export.md.",
+            "Go on with loc/state/016.json, continue from the state file.",
+        ):
+            with self.subTest(message=message):
+                self.assert_denied(run_hook(project, self.resume(message)), "new agent")
+        # Within the same plan the agent goes on, and a lost report is asked for again.
+        value["milestones"][0]["start"] = "a1b2c3d"
+        value["phase"] = "implement"
+        state.write_text(json.dumps(value), encoding="utf-8")
+        for message in ("Answered: loc/inbox/done/030-question-cache.md\nloc/state/016.json: continue from the state file",
+                        "Fix the two findings of loc/inbox/016-plan-1-easy-export.md.",
+                        "Your report was lost, send it again."):
+            with self.subTest(message=message):
+                self.assertNotEqual(decision(run_hook(project, self.resume(message))), "deny")
+
     def test_hook_is_registered(self):
         config = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
         groups = [group for group in config["hooks"]["PreToolUse"]

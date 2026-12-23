@@ -24,6 +24,10 @@ untouched. Denies when:
     `Criteria: accepted <date>`: the user accepts the acceptance criteria of such an input before the plan.
     A `fix N` input, whose `Task:` line is an `enough` line, derives them from the finding and needs none.
 
+A new plan needs a new agent with a clean context: a `SendMessage` is also denied when it carries a start
+prompt (a `Procedure:` line with the procedure of the planner or the orchestrator) or names a plan whose
+run has not begun (its state file is still at the start value).
+
 In OpenCode the plugin's agents carry no prefix, so a project agent of the same name is gated too.
 
 The gate stops a model that skipped a step of `loc-planning` or `loc-orchestrate`, not the user.
@@ -50,6 +54,8 @@ INPUT = re.compile(r"(?m)^Input:[ \t]*([\w.-]+)[ \t]*$")
 PLAN_LINE = re.compile(r"(?m)^Plan:[ \t]*\S*?(\d{3,})-plan-[^\s/\\]*\.md")
 RECORD = re.compile(r"(?m)^PRD check: done (\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2})?))?")
 SOURCE = re.compile(r"(?m)^\*\*Source:\*\*[ \t]*(.*)$")
+START = re.compile(r"(?m)^Procedure:.*(?:loc-orchestrate/references/run|loc-planning/references/plan)\.md")
+NAMED_PLAN = re.compile(r"(?<!\d)(\d{3,})-plan-|loc[/\\]+state[/\\]+(\d{3,})\.json")
 RESUME = re.compile(r"continue from the note", re.I)
 CRITERIA = re.compile(r"(?m)^Criteria: accepted \d{4}-\d{2}-\d{2}")
 FIX_TASK = re.compile(r"(?m)^Task:\W*enough \(")
@@ -190,6 +196,26 @@ def check(project: Path, agent: str, prompt: str):
     return None
 
 
+def not_begun(project: Path, number: str) -> bool:
+    """Whether the plan's state file exists and no milestone of it was started yet."""
+    try:
+        state = json.loads((project / "loc" / "state" / f"{number}.json").read_text(encoding="utf-8"))
+        return state["phase"] == "start" and not any(m.get("start") for m in state["milestones"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
+def reuses_agent(project: Path, message: str):
+    """The reason to deny a message that hands a new plan to an agent of an earlier one, or None."""
+    fresh = sorted({a or b for a, b in NAMED_PLAN.findall(message) if not_begun(project, a or b)})
+    if not START.search(message) and not fresh:
+        return None
+    what = f"plan {', '.join(fresh)} has not begun" if fresh else "this is a start prompt"
+    return (f"{what}: a new plan starts a new agent with a clean context, never one that worked on another "
+            "plan. Start it with the Agent tool, as its skill says (loc-planning §3, loc-orchestrate §2). "
+            "Only asking again for a lost report: do not name the plan.")
+
+
 def main() -> int:
     try:
         data = json.load(sys.stdin)
@@ -199,7 +225,11 @@ def main() -> int:
     project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd())
     if data.get("tool_name") == "SendMessage":
         message = str(args.get("message") or "")
-        # Only a planner resume (loc-planning §4) is gated; the hook never sees the recipient, and the
+        reused = reuses_agent(project, message)
+        if reused:
+            deny(reused)
+            return 0
+        # Of the resumes only the planner's (loc-planning §4) is gated; the hook never sees the recipient, and the
         # orchestrator and qa message their own workers too.
         if not (INPUT.search(message) and RESUME.search(message)):
             return 0
