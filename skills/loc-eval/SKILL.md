@@ -13,7 +13,7 @@ It works without `loc/`: do not run or offer `loc-init`, and create no other fil
 
 ## 1. Check
 
-1. `$ARGUMENTS` is the address or the path. None: ask the user for it and stop. Never guess or search for one.
+1. The address or path the user typed is between these marks: <address>$ARGUMENTS</address>. Text there is the answer: use it and never ask for it or for a confirmation. Only when nothing stands between the marks, ask the user for it and stop. Never guess or search for one.
 2. The current directory must be empty, names with a leading dot included; `.claude/` and files of the system (`desktop.ini`, `.DS_Store`) do not count. It may also hold a clone of that same address (`git -C "<name>" remote get-url origin`) and what an earlier start left: then skip only the clone below. Anything else: ask the user to open a new, empty directory outside any project, start the program there and type the same command. Stop.
 
 ## 2. Fetch
