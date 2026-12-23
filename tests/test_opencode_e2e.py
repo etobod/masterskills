@@ -16,6 +16,7 @@ import unittest
 from pathlib import Path
 
 from fake_model import FakeModel
+from test_agent_gate import CLAUDE, FORMAT, PRD
 
 ROOT = Path(__file__).resolve().parent.parent
 E2E = ROOT.parent / "tmp" / "masterskills" / "oc-e2e"
@@ -137,6 +138,28 @@ class OpenCodeHooksTest(unittest.TestCase):
         prompt = json.dumps([m for m in self.model.requests[-1]["messages"] if m.get("role") == "user"])
         self.assertIn("Load the `loc-init` skill", prompt)
         self.assertIn("ARG-MARKER", prompt)
+
+    def test_agents_start_agents_down_to_the_judge_of_qa(self):
+        # The session starts the orchestrator, it starts `qa`, and `qa` its judge: three levels.
+        (self.project / "loc" / "inbox").mkdir(parents=True)
+        (self.project / "loc" / "VERSION").write_text(f"{FORMAT}\n", encoding="utf-8")
+        (self.project / "loc" / "PRD.md").write_text(PRD, encoding="utf-8")
+        (self.project / "CLAUDE.md").write_text(CLAUDE, encoding="utf-8")
+
+        def start(agent: str, prompt: str) -> tuple:
+            return "task", {"subagent_type": agent, "description": agent, "prompt": prompt}
+
+        self.model.requests.clear()
+        self.model.chain = {"LEVEL-0": start("orchestrator", "LEVEL-1"), "LEVEL-1": start("qa", "LEVEL-2"),
+                            "LEVEL-2": start("judge", "LEVEL-3")}
+        self.addCleanup(self.model.chain.clear)
+        result = subprocess.run([OPENCODE, "run", "LEVEL-0", "--auto", "--dir", str(self.project)], env=self.env,
+                                capture_output=True, text=True, encoding="utf-8", timeout=180, stdin=subprocess.DEVNULL)
+        self.assertEqual(result.returncode, 0, result.stderr[-2000:])
+        answers = [m["content"] for r in self.model.requests for m in r["messages"] if m.get("role") == "tool"]
+        started = {level for level in range(4) for r in self.model.requests
+                   if f"LEVEL-{level}" in json.dumps([m for m in r["messages"] if m.get("role") == "user"])}
+        self.assertEqual(started, {0, 1, 2, 3}, answers)
 
     def test_shell_commands_see_the_plugin_root(self):
         answer = self.run_tool("bash", {"command": "echo ROOT=$CLAUDE_PLUGIN_ROOT", "description": "echo"})
