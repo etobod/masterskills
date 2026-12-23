@@ -270,6 +270,22 @@ class SkillGateTest(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(self.skill(name), {})
 
+    def test_the_refusal_names_the_directory_and_a_project_inside(self):
+        project = scratch_dir(self)
+        data = {"cwd": str(project), "hook_event_name": "PreToolUse", "tool_name": "Skill", "tool_input": {"skill": "loc-planning"}}
+
+        def reason() -> str:
+            out = run_hook("skill_gate.py", data, {"CLAUDE_PROJECT_DIR": str(project)})
+            self.assertEqual(decision(out), "deny")
+            return out["hookSpecificOutput"]["permissionDecisionReason"]
+
+        self.assertIn(project.as_posix(), reason())
+        self.assertIn("loc/PRD.md", reason())
+        self.assertNotIn("subdirectory", reason())
+        (project / "app" / "loc").mkdir(parents=True)
+        (project / "app" / "loc" / "PRD.md").write_text("# PRD\n", encoding="utf-8")
+        self.assertIn("subdirectory `app`", reason())
+
     def test_a_set_up_project_runs_every_skill(self):
         self.assertEqual(self.skill("masterskills:loc-planning", prd=True), {})
 
