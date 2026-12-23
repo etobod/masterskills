@@ -35,7 +35,7 @@ The course lives in `loc/PRD.md` `## Course`; only `course.py` changes it. Run e
 
 ## 2. Run it
 
-Repeat, never asking:
+Repeat, never asking to continue:
 
 1. `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/course.py next --text "<the step, e.g. loc-orchestrate 084>"` **before** starting it, so a cut run resumes there; an `error` (a limit) is a stop rule. Show its `banner` as it is, alone on a line.
 2. Run it: `Skill(skill: "masterskills:loc-planning", args: "<NNN>")` for an inbox file or an agreed plan without one, `Skill(skill: "masterskills:loc-orchestrate", args: "<NNN>")` for a plan; each plan with a **new** agent. `loc-planning` that stopped on a `PRD:` or `Pick:` question wrote no plan: skip step 3; it and the plans from its input wait on that `U` file until answered; the rest goes on.
