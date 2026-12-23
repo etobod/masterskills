@@ -389,8 +389,10 @@ console.log(JSON.stringify(report))
         self.assertEqual(data["permission"], {"bash": "ask", "external_directory": {
             "D:/data/**": "deny", f"{base}/masterskills/**": "allow", f"{base}/skills/**": "allow",
             f"{base}/agents/**": "deny"}})
+        self.assertEqual(data["experimental"], {"subagent_depth": 3})
         version = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
         self.assertIn(f"masterskills {version}", result.stdout)
+        self.assertNotIn("add by hand", result.stdout)
         self.assertIn("Restart OpenCode", result.stdout)
 
     def test_install_leaves_a_single_external_directory_value(self):
@@ -405,6 +407,20 @@ console.log(JSON.stringify(report))
         self.assertEqual(data["instructions"], ["CLAUDE.md"])
         self.assertIn("add by hand", result.stdout)
         self.assertIn(f"{config.resolve().as_posix()}/masterskills/**", result.stdout)
+
+    def test_install_leaves_the_users_agent_depth(self):
+        for mine, told in (({"subagent_depth": 5}, False), ({"experimental": {"subagent_depth": 1, "x": True}}, True),
+                           ({"subagent_depth": 2}, True)):
+            with self.subTest(mine=mine):
+                home = self.scratch()
+                config = home / "opencode"
+                config.mkdir()
+                (config / "opencode.json").write_text(json.dumps(mine), encoding="utf-8")
+                result = self.run_build("--install", config_home=home)
+                data = json.loads((config / "opencode.json").read_text(encoding="utf-8"))
+                self.assertEqual({k: data.get(k) for k in ("subagent_depth", "experimental")},
+                                 {k: mine.get(k) for k in ("subagent_depth", "experimental")})
+                self.assertEqual('"experimental": {"subagent_depth": 3}' in result.stdout, told)
 
     def test_install_leaves_a_single_instructions_value(self):
         home = self.scratch()

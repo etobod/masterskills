@@ -2,8 +2,9 @@
 
 Each request to /v1/chat/completions is recorded in `requests`. The first request
 of a conversation (no tool result yet) answers with the scripted tool call; any
-later request answers with the text "done". Answers are streamed (SSE), as
-OpenCode asks for them.
+later request answers with the text "done". `chain` scripts several conversations
+at once: the call of the marker found in the conversation's user messages. Answers
+are streamed (SSE), as OpenCode asks for them.
 """
 
 import json
@@ -15,6 +16,7 @@ class FakeModel:
     def __init__(self):
         self.requests = []
         self.tool_call = None  # (tool name, arguments dict) for the next conversation
+        self.chain = {}  # marker in the user messages -> (tool name, arguments dict)
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), self.handler())
         self.port = self.server.server_address[1]
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -38,8 +40,10 @@ class FakeModel:
                 messages = body.get("messages", [])
                 answered = any(m.get("role") == "tool" for m in messages)
                 tools = {t.get("function", {}).get("name") for t in body.get("tools", [])}
-                if model.tool_call and not answered and model.tool_call[0] in tools:
-                    name, arguments = model.tool_call
+                asked = json.dumps([m.get("content") for m in messages if m.get("role") == "user"])
+                call = next((c for marker, c in model.chain.items() if marker in asked), model.tool_call)
+                if call and not answered and call[0] in tools:
+                    name, arguments = call
                     delta = {"role": "assistant", "tool_calls": [{"index": 0, "id": "call_1", "type": "function",
                              "function": {"name": name, "arguments": json.dumps(arguments)}}]}
                     finish = "tool_calls"

@@ -56,6 +56,8 @@ PAYLOAD = ("scripts", "hooks", "rules", "templates")
 SKIPPED = re.compile(r"(__pycache__|\.pyc$)")
 TEXT = {".md", ".json"}
 RULES = "masterskills/rules/core.md"
+# The session starts the orchestrator, it starts `qa`, and `qa` its judge. OpenCode's default is 1.
+AGENT_DEPTH = 3
 NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 SCRIPT = re.compile(r'sh "\$\{CLAUDE_PLUGIN_ROOT\}/scripts/py\.sh" (\S+\.py)')
 CODE_REVIEW = re.compile(r'Skill\(skill: "code-review", args: ("[^"]*")\)')
@@ -230,7 +232,8 @@ def build(out: Path, repo: Path = ROOT) -> str:
 def configure(out: Path) -> list:
     """Add to opencode.json what every project needs, leaving the user's values alone:
     the project's CLAUDE.md in `instructions` (OpenCode skips it when an AGENTS.md
-    exists), reading the plugin's own files without a prompt, and never reading agent definitions. Also removes the
+    exists), reading the plugin's own files without a prompt, and never reading agent definitions, and agents that
+    start agents (`AGENT_DEPTH`). Also removes the
     core rules entry 1.13.0 added: the plugin now puts them in the system prompt.
     Returns what could not be added, for the user to add by hand."""
     config = out / "opencode.json"
@@ -238,7 +241,8 @@ def configure(out: Path) -> list:
     # An agent is called, never read: its definition is for OpenCode, not for the session.
     allow = {f"{base}/masterskills/**": "allow", f"{base}/skills/**": "allow", f"{base}/agents/**": "deny"}
     manual = ['"instructions": ["CLAUDE.md"]',
-              '"permission": {"external_directory": ' + json.dumps(allow) + "}"]
+              '"permission": {"external_directory": ' + json.dumps(allow) + "}",
+              f'"experimental": {{"subagent_depth": {AGENT_DEPTH}}}']
     data = {"$schema": "https://opencode.ai/config.json"}
     if config.exists():
         try:
@@ -264,6 +268,16 @@ def configure(out: Path) -> list:
             external.setdefault(pattern, action)
     else:
         missing.append(manual[1])
+    # `subagent_depth` at the top level is the older name of the same setting.
+    experimental = data.get("experimental", {})
+    if not isinstance(experimental, dict):
+        missing.append(manual[2])
+    else:
+        depth = experimental.get("subagent_depth", data.get("subagent_depth"))
+        if depth is None:
+            data["experimental"] = {**experimental, "subagent_depth": AGENT_DEPTH}
+        elif not isinstance(depth, int) or depth < AGENT_DEPTH:
+            missing.append(manual[2])
     config.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return missing
 

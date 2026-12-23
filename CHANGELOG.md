@@ -2,6 +2,10 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.37.4 — 2026-12-24
+
+- **OpenCode: agents can start agents.** OpenCode lets an agent start no other agent by default ("Subagent depth limit reached (1)"), so the planner ran without its architect and critic, and the orchestrator without the designer, the reviewers, the judge and QA. The install now sets `experimental.subagent_depth` to 3 in `opencode.json`. A value of your own stays; when it is below 3, the install says what to change.
+
 ## 2.37.3 — 2026-12-23
 
 - **A refused skill says which directory was checked.** Before a project is set up, `skill_gate` refused with "waits until the project is set up" and nothing more. It now names the directory and the missing `loc/PRD.md`, and when a subdirectory holds a project, it says so and that the plugin works only where the session was opened.
