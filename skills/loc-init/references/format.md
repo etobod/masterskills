@@ -22,7 +22,7 @@
 | P7-11 | `claude.bat`, when there, runs `claude.exe`; `open-code.bat`, when there, has the masterskills block of the launcher `loc-init` writes, calling an `opencode-install.bat` that builds `origin/main` | script: only that block is upgraded from this machine's OpenCode build, the project's own lines stay; without one, run `opencode-install.bat`, then `loc-init` |
 | P7-12 | `.gitignore` ignores `loc/`; `.claude/settings.json` has every value of the template | script |
 | P7-13 | `loc/` has `PRD.md`, `PATTERNS.md`, `MEMORY.md` and `moves.md` | script |
-| P7-14 | the project has no `loc-*` skill or command of its own: only the plugin's (`loc-init`, `loc-brainstorm`, `loc-planning`, `loc-orchestrate`, `loc-qa`, `loc-review`, `loc-director`, `loc-debug`, `loc-journal`, `loc-diagram`) | script: moves each other one (e.g. `loc-complete`) unchanged to `loc/tmp/`; the plugin has no replacement |
+| P7-14 | the project has no `loc-*` skill or command of its own: only the plugin's (`loc-init`, `loc-brainstorm`, `loc-planning`, `loc-orchestrate`, `loc-qa`, `loc-review`, `loc-director`, `loc-debug`, `loc-journal`, `loc-diagram`, `loc-eval`) | script: moves each other one (e.g. `loc-complete`) unchanged to `loc/tmp/`; the plugin has no replacement |
 | P8-01 | `loc/PRD.md` and `CLAUDE.md` hold only what is current: no decision history, no state between plans, nothing the code no longer has | loc-init reviewing |
 
 The migration lists each existing test file as unmapped and changes no test: `loc-qa` maps a file when a plan's QA step touches its part (`skills/loc-qa/references/parts.md`).

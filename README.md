@@ -169,6 +169,7 @@ In Claude Code the code reviewer is its built-in `code-review` skill; the OpenCo
 | `loc-journal` | record what was done after work outside a plan |
 | `loc-diagram` | see how something works, drawn from the code, only when you ask |
 | `loc-debug` | fix a reported bug: reproduce it, pin it with a failing test, find the cause before changing code; the test stays in the e2e set |
+| `loc-eval` | fetch an evaluation from an address or a path you give, into an empty directory, and start it as its `EVAL.md` says; only when you type it |
 | `loc-director` | run an agreed course ("until plan 087 is done", "until 21:00") without you |
 
 ## Compared with other skill packs
@@ -232,7 +233,7 @@ Hooks apply wherever the plugin is enabled:
 - **Writes stay in the project.** `Write`, `Edit` and `NotebookEdit` outside the project directory are denied. For `Bash` and `PowerShell`, redirections, `tee` and the common PowerShell write cmdlets are checked.
 - **One CI check after a push.** In a project with `.github/workflows/`, every GitHub Actions run of the pushed commit is checked once; a failed or timed-out one becomes a `stuck` inbox file. A run still going is asked about again at the next session start, until all have finished, for at most a day.
 - **Agents start only after their checks.** `agent_gate` denies the start of the `planner` or the `orchestrator` while the project's frame is missing, `loc/` is in an old format or a `PRD:` question the work depends on is open, and the `planner` until `loc-planning` has recorded its PRD check that day. A `SendMessage` that resumes the planner is checked the same way, and is denied while a question answered after the PRD check waits for that check to be done again. Each plan gets a new agent with a clean context: a message that hands a new plan to an agent of an earlier one is denied; within its plan the same agent goes on, fixes included.
-- **A new project starts with its brainstorm.** `skill_gate` refuses every skill of the plugin but `loc-init` and `loc-brainstorm` until the project is set up.
+- **A new project starts with its brainstorm.** `skill_gate` refuses every skill of the plugin but `loc-init` and `loc-brainstorm` until the project is set up; `loc-eval` needs no project, and in its directory only it runs.
 - **No AI attribution in commits.** A `git commit` carrying a `Co-authored-by` line for Claude, "Generated with Claude Code", a session link or the Anthropic no-reply address is denied.
 
 A deny from a guard wins over an allow. A managed setting that allows only managed hooks (`allowManagedHooksOnly`) turns these off.

@@ -44,12 +44,14 @@ def project_dir(hook_input: dict) -> Path:
     return Path(os.environ.get("CLAUDE_PROJECT_DIR") or hook_input.get("cwd") or os.getcwd())
 
 
-def inbox_section(summary: dict) -> str:
+def inbox_section(summary: dict, project: Path) -> str:
+    if init_project.is_eval(project):
+        return "## Evaluation directory\nOnly `loc-eval` works here. No `loc/` and no `loc-init`: do not offer them."
     if not summary["has_inbox"]:
         # OpenCode names its Python in MASTERSKILLS_PYTHON; its choice prompt is the `question` tool.
         ask = "the `question` tool" if os.environ.get("MASTERSKILLS_PYTHON") else "`AskUserQuestion`"
         return ("## No loc/ yet\nThis project has no `loc/inbox/` yet. Before any masterskills skill other than "
-                f"`loc-init` runs here, ask with {ask}: `Run loc-init first` (recommended) or `Do nothing`. "
+                f"`loc-init` runs here (unless the skill says it works without `loc/`), ask with {ask}: `Run loc-init first` (recommended) or `Do nothing`. "
                 "Run: the `loc-init` skill with the argument `for <skill>`, then that skill. "
                 "Do nothing: the skill does not run.")
 
@@ -154,7 +156,7 @@ def main() -> int:
     rules = (PLUGIN_ROOT / "rules" / "core.md").read_text(encoding="utf-8").strip()
     summary = summarize(project)
 
-    context = f"{rules}\n\n{frame_section(project)}{inbox_section(summary)}{migration_section(project)}{ci_section(project)}{mutation}{version_section()}\n"
+    context = f"{rules}\n\n{frame_section(project)}{inbox_section(summary, project)}{migration_section(project)}{ci_section(project)}{mutation}{version_section()}\n"
     output = {
         "hookSpecificOutput": {
             "hookEventName": "SessionStart",

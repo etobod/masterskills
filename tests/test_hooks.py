@@ -266,7 +266,7 @@ class SkillGateTest(unittest.TestCase):
         self.assertEqual(decision(out), "deny")
         self.assertIn("loc-brainstorm", out["hookSpecificOutput"]["permissionDecisionReason"])
         self.assertEqual(decision(self.skill("loc-orchestrate")), "deny")
-        for name in ("masterskills:loc-init", "masterskills:loc-brainstorm", "other:loc-planning", "code-review"):
+        for name in ("masterskills:loc-init", "masterskills:loc-brainstorm", "masterskills:loc-eval", "other:loc-planning", "code-review"):
             with self.subTest(name=name):
                 self.assertEqual(self.skill(name), {})
 
