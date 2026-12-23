@@ -55,7 +55,9 @@ class OpenCodeBuildTest(unittest.TestCase):
     def test_every_skill_and_agent_is_built_without_the_plugin_root(self):
         out = self.built()
         for skill in (ROOT / "skills").iterdir():
-            self.assertTrue((out / "skills" / skill.name / "SKILL.md").is_file(), skill.name)
+            typed = "\ndisable-model-invocation: true\n" in (skill / "SKILL.md").read_text(encoding="utf-8")
+            self.assertEqual((out / "skills" / skill.name / "SKILL.md").is_file(), not typed, skill.name)
+            self.assertTrue((out / "commands" / f"{skill.name}.md").is_file(), skill.name)
         for agent in (ROOT / "agents").glob("*.md"):
             self.assertTrue((out / "agents" / agent.name).is_file(), agent.name)
         self.assertTrue((out / "masterskills" / "scripts" / "py.sh").is_file())
@@ -224,6 +226,14 @@ class OpenCodeBuildTest(unittest.TestCase):
         from measure import measure
         items = {item["path"]: item for item in measure(ROOT)["items"]}
         self.assertEqual(items["opencode/agents/code-review.md"]["kind"], "agent")
+
+    def test_a_skill_only_the_user_starts_is_a_command_with_its_text(self):
+        # OpenCode lists every skill to the model; a command it does not see.
+        text = (self.built() / "commands" / "loc-eval.md").read_text(encoding="utf-8")
+        self.assertNotIn("skill with the skill tool", text)
+        self.assertIn("## 2. Fetch", text)
+        self.assertIn("$ARGUMENTS", text)
+        self.assertFalse((self.built() / "skills" / "loc-eval").exists())
 
     def test_the_hooks_plugin_points_at_the_install(self):
         out = self.built()

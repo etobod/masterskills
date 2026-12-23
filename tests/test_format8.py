@@ -119,6 +119,12 @@ class MigrationTo8Test(Project, unittest.TestCase):
         out = self.migrate()
         self.assertEqual((out["to"], out["failed"]), (8, []))
 
+    def test_a_kept_line_exempts_only_itself(self):  # review 034 #9
+        old, new = "- D-01 — CSV, replaces D-02 — asked", "- D-01 — JSON, replaces D-02 — asked again"
+        self.assertEqual(prd_lint.hits(old, (f"{old} — the reason matters",)), [])
+        self.assertEqual(len(prd_lint.hits(new, (f"{old} — the reason matters",))), 1)
+        self.assertEqual(len(prd_lint.hits(old, (old,))), 1, "a kept line needs its reason")
+
     def test_a_prd_with_nothing_written_needs_no_review(self):
         # A project whose frame is still empty is asked the frame first (P7-02); nothing to review yet.
         self.assertTrue(self.fresh_project_has_no_review_item())

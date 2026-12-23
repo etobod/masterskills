@@ -29,7 +29,7 @@ class EvalSkillTest(unittest.TestCase):
     def test_it_says_nothing_about_the_content(self):
         text = SKILL.read_text(encoding="utf-8")
         self.assertNotRegex(text, r"(?i)hidden|criteri|judg|verdict|score|benchmark|run\.py|--\w+ (?:claude|opencode)")
-        self.assertEqual(re.findall(r"github\.com/([^`)\s]+)", text), ["<owner>/<name>"])
+        self.assertEqual(set(re.findall(r"github\.com/([^`\")\s]+)", text)), {"<owner>/<name>"})
 
 
 class EvalDirectoryTest(unittest.TestCase):
@@ -53,6 +53,10 @@ class EvalDirectoryTest(unittest.TestCase):
 
     def test_a_directory_with_an_eval_file_of_its_own_is_not_one(self):
         (self.here / "fetched" / ".git").rmdir()
+        self.assertFalse(is_eval(self.here))
+
+    def test_a_workspace_of_many_clones_is_not_one(self):
+        (self.here / "other" / ".git").mkdir(parents=True)
         self.assertFalse(is_eval(self.here))
 
     def test_only_loc_eval_runs(self):

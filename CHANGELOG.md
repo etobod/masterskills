@@ -4,7 +4,8 @@ All notable changes to the `masterskills` plugin. Versions follow the `version` 
 
 ## 2.37.0 — 2026-12-23
 
-- **New skill `loc-eval`.** `/masterskills:loc-eval <address or path>` in an empty directory fetches a git repository (its newest tag) and follows the `EVAL.md` in it. The plugin holds nothing of its content. Only the user starts it, and the model does not see it in its list. In such a directory every other skill refuses, and the session start does not ask for `loc-init`.
+- **New skill `loc-eval`.** `/masterskills:loc-eval <address or path>` in an empty directory fetches a git repository (its newest tag) and follows the `EVAL.md` in it. The plugin holds nothing of its content. Only the user starts it, and the model does not see it in its list. In such a directory every other skill refuses, and the session start does not ask for `loc-init`. In OpenCode it is a command only.
+- **A line kept in the PRD review exempts only itself.** `Kept: - D-01 — … — <reason>` was cut at the first dash, so later history in D-01 passed the check.
 
 ## 2.36.1 — 2026-12-23
 

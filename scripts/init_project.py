@@ -107,10 +107,12 @@ def plugin_skills() -> set:
 
 
 def is_eval(project: Path) -> bool:
-    """A directory `loc-eval` works in: a clone with an `EVAL.md` in it, and no project of its own."""
+    """A directory `loc-eval` works in: its only clone has an `EVAL.md`, and it is no project itself.
+    A folder of many clones is an ordinary workspace, whatever one of them holds."""
     if (project / ".git").exists() or (project / "loc" / "PRD.md").exists():
         return False
-    return any((path.parent / ".git").exists() for path in project.glob("*/EVAL.md"))
+    clones = [path.parent for path in project.glob("*/.git")]
+    return len(clones) == 1 and (clones[0] / "EVAL.md").is_file()
 
 
 def foreign_skills(project: Path) -> list:
