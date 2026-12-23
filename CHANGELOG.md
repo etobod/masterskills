@@ -2,6 +2,10 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.37.1 — 2026-12-23
+
+- **`loc-eval` does not ask for an address already typed.** The address stood in a sentence a smaller model read as empty, so it asked for it again. It is now marked, and the skill asks only when nothing was typed.
+
 ## 2.37.0 — 2026-12-23
 
 - **New skill `loc-eval`.** `/masterskills:loc-eval <address or path>` in an empty directory fetches a git repository (its newest tag) and follows the `EVAL.md` in it. The plugin holds nothing of its content. Only the user starts it, and the model does not see it in its list. In such a directory every other skill refuses, and the session start does not ask for `loc-init`. In OpenCode it is a command only.

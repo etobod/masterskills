@@ -232,7 +232,7 @@ class OpenCodeBuildTest(unittest.TestCase):
         text = (self.built() / "commands" / "loc-eval.md").read_text(encoding="utf-8")
         self.assertNotIn("skill with the skill tool", text)
         self.assertIn("## 2. Fetch", text)
-        self.assertIn("$ARGUMENTS", text)
+        self.assertIn("<address>$ARGUMENTS</address>", text)
         self.assertFalse((self.built() / "skills" / "loc-eval").exists())
 
     def test_the_hooks_plugin_points_at_the_install(self):
