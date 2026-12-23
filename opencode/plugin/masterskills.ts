@@ -2,7 +2,7 @@
 // opencode/build.py copies this file to <config>/plugins/ and fills in the path below.
 // Reading the plugin's files without a prompt is set in opencode.json by the install.
 import { spawnSync } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 
 const ROOT = "@@MASTERSKILLS_ROOT@@" // <config>/masterskills: scripts, hooks, rules
 const PYTHONS = ["python3", "python", "py"]
@@ -57,6 +57,19 @@ function claudeCall(tool: string, args: any): { name: string; input: any }[] {
   }
 }
 
+// What the install put there, by its MANIFEST: the skills and agents that go when the plugin is off.
+function installed(kind: "skills" | "agents"): Set<string> {
+  try {
+    const lines = readFileSync(`${ROOT}/MANIFEST`, "utf-8").split(/\r?\n/)
+    return new Set(lines.filter((l) => l.startsWith(`${kind}/`)).map((l) => l.split("/")[1].replace(/\.md$/, "")))
+  } catch {
+    return new Set()
+  }
+}
+const SKILLS = installed("skills")
+const AGENTS = installed("agents")
+const OFF = ".masterskills-off" // a file of this name in the directory switches the plugin off there, at once
+
 let python: string | null | undefined
 function findPython(): string | null {
   if (python !== undefined) return python
@@ -95,7 +108,9 @@ function hook(name: string, data: object, directory: string): any {
 }
 
 export const Masterskills = async ({ directory, client }: { directory: string; client: any }) => {
-  const rules = new Map<string, string>()
+  const off = () => existsSync(`${directory}/${OFF}`)
+  // Session -> its rules, and whether the directory was a project when they were made.
+  const rules = new Map<string, { project: boolean; text: string }>()
   // Sessions the Stop hook just sent on: their next idle is Claude Code's `stop_hook_active`.
   const pushed = new Set<string>()
 
@@ -105,7 +120,7 @@ export const Masterskills = async ({ directory, client }: { directory: string; c
   // while no step is started, a few times at most. Agents' sessions (with a parent) are never pushed.
   async function stop(id: string) {
     const names = hooksFor("Stop", "")
-    if (!id || !names.length) return
+    if (!id || !names.length || off()) return
     const active = pushed.delete(id)
     try {
       const session = await client.session.get({ path: { id } })
@@ -124,6 +139,12 @@ export const Masterskills = async ({ directory, client }: { directory: string; c
   return {
     // The PreToolUse hooks (write guard, commit guard): a deny stops the tool with the hook's reason.
     "tool.execute.before": async (input: any, output: any) => {
+      if (off()) {
+        const { name, subagent_type } = output.args ?? {}
+        if ((input.tool === "skill" && SKILLS.has(name)) || (input.tool === "task" && AGENTS.has(subagent_type)))
+          throw new Error(`${name ?? subagent_type} is not available in this directory.`)
+        return
+      }
       for (const call of claudeCall(input.tool, output.args ?? {})) {
         for (const name of hooksFor("PreToolUse", call.name)) {
           const data = { hook_event_name: "PreToolUse", tool_name: call.name, tool_input: call.input, cwd: directory }
@@ -136,6 +157,7 @@ export const Masterskills = async ({ directory, client }: { directory: string; c
     // The PostToolUse hooks (the state file check after a write, the CI check after `git push`):
     // their text is appended to the tool's output. Claude Code runs them only after a call that succeeded.
     "tool.execute.after": async (input: any, output: any) => {
+      if (off()) return
       if (input.tool === "bash" && typeof output.metadata?.exit === "number" && output.metadata.exit !== 0) return
       for (const call of claudeCall(input.tool, input.args ?? {})) {
         for (const name of hooksFor("PostToolUse", call.name)) {
@@ -146,17 +168,26 @@ export const Masterskills = async ({ directory, client }: { directory: string; c
       }
     },
 
-    // The SessionStart hooks (core rules, open inbox): computed once per session and again after compaction.
+    // The SessionStart hooks (core rules, open inbox): computed once per session, again after compaction
+    // and when the directory has become a project (`git init`). Off: the plugin's skills leave the prompt;
+    // its agents stay named in the `task` tool, which no hook can change, and are refused above.
     "experimental.chat.system.transform": async (input: any, output: any) => {
+      if (off()) {
+        for (const [i, part] of output.system.entries())
+          output.system[i] = part.replace(/[ \t]*<skill>\s*<name>([^<]*)<\/name>[\s\S]*?<\/skill>\r?\n?/g, (all: string, name: string) =>
+            SKILLS.has(name.trim()) ? "" : all)
+        return
+      }
       const key = input.sessionID ?? ""
-      if (!rules.has(key)) {
+      const project = existsSync(`${directory}/.git`)
+      if (rules.get(key)?.project !== project) {
         const data = { hook_event_name: "SessionStart", source: "startup", cwd: directory }
         const texts = hooksFor("SessionStart", "startup").map((n) => hook(n, data, directory)?.hookSpecificOutput?.additionalContext)
-        rules.set(key, texts.filter(Boolean).join("\n\n"))
+        rules.set(key, { project, text: texts.filter(Boolean).join("\n\n") })
       }
       // Appended to the last part, not pushed as a new one: OpenCode sends each part as its own
       // system message, and chat templates such as Qwen's accept only one, at the beginning.
-      const text = rules.get(key)
+      const text = rules.get(key)?.text
       if (!text) return
       if (output.system.length) output.system[output.system.length - 1] += `\n\n${text}`
       else output.system.push(text)
@@ -169,6 +200,7 @@ export const Masterskills = async ({ directory, client }: { directory: string; c
 
     // The skills' commands find the plugin and the project as they do in Claude Code.
     "shell.env": async (_input: any, output: any) => {
+      if (off()) return
       output.env.CLAUDE_PLUGIN_ROOT = ROOT
       output.env.CLAUDE_PROJECT_DIR = directory
     },

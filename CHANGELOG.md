@@ -2,6 +2,11 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.37.2 — 2026-12-23
+
+- **OpenCode: the plugin can be switched off for one directory.** A file `.masterskills-off` in the directory OpenCode was started in turns it off at once, without a restart: no rules, no hooks, its skills not listed, its skills and agents refused. Deleting the file turns it on. OpenCode still names the agents in its `task` tool.
+- **OpenCode: the session start text follows the directory.** It was made once per session and stayed wrong after `git init` had turned the directory into a project.
+
 ## 2.37.1 — 2026-12-23
 
 - **`loc-eval` does not ask for an address already typed.** The address stood in a sentence a smaller model read as empty, so it asked for it again. It is now marked, and the skill asks only when nothing was typed.

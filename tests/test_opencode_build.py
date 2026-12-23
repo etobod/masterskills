@@ -280,6 +280,67 @@ console.log(JSON.stringify({ counts, sent }))
         self.assertEqual(report["sent"][0][0], "main")
         self.assertIn("director's course", report["sent"][0][1])
 
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_a_file_in_the_directory_switches_the_plugin_off_at_once(self):
+        out = self.scratch()
+        self.run_build("--out", str(out))
+        project = self.scratch()
+        driver = out / "driver.mjs"
+        driver.write_text("""
+import { pathToFileURL } from "node:url"
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+const { Masterskills } = await import(pathToFileURL(process.argv[2]).href)
+const dir = process.argv[3]
+const plugin = await Masterskills({ directory: dir, client: {} })
+const skill = (n) => `  <skill>\\n    <name>${n}</name>\\n    <description>d</description>\\n  </skill>\\n`
+const system = async () => {
+  const output = { system: ["<available_skills>\\n" + skill("mine") + skill("loc-planning") + "</available_skills>"] }
+  await plugin["experimental.chat.system.transform"]({ sessionID: "s" }, output)
+  return output.system.join("")
+}
+const refused = async (tool, args) => {
+  try { await plugin["tool.execute.before"]({ tool }, { args }); return false } catch { return true }
+}
+const env = async () => { const o = { env: {} }; await plugin["shell.env"]({}, o); return Object.keys(o.env).length }
+const report = { on: await system(), onEnv: await env() }
+writeFileSync(dir + "/.masterskills-off", "")
+report.off = await system()
+report.offEnv = await env()
+report.offSkill = await refused("skill", { name: "loc-init" })
+report.offAgent = await refused("task", { subagent_type: "planner", prompt: "x" })
+report.offOwnSkill = await refused("skill", { name: "mine" })
+report.offOwnAgent = await refused("task", { subagent_type: "general", prompt: "x" })
+report.offWrite = await refused("write", { filePath: dir + "/../elsewhere.txt", content: "x" })
+rmSync(dir + "/.masterskills-off")
+report.onWrite = await refused("write", { filePath: dir + "/../elsewhere.txt", content: "x" })
+report.again = await system()
+mkdirSync(dir + "/clone/.git", { recursive: true })
+writeFileSync(dir + "/clone/EVAL.md", "x")
+const fresh = await Masterskills({ directory: dir, client: {} })
+const text = async () => { const o = { system: [""] }; await fresh["experimental.chat.system.transform"]({ sessionID: "s" }, o); return o.system[0] }
+report.before = await text()
+mkdirSync(dir + "/.git")
+report.project = await text()
+console.log(JSON.stringify(report))
+""", encoding="utf-8")
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+        result = subprocess.run(["node", str(driver), str(out / "plugins" / "masterskills.ts"), str(project)],
+                                capture_output=True, text=True, encoding="utf-8", env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout.strip().splitlines()[-1])
+        for text in (report["on"], report["again"]):
+            self.assertIn("core rules", text)
+            self.assertIn("<name>loc-planning</name>", text)
+        self.assertNotIn("core rules", report["off"])
+        self.assertNotIn("loc-", report["off"])
+        self.assertIn("<name>mine</name>", report["off"])
+        self.assertEqual((report["onEnv"], report["offEnv"]), (2, 0))
+        self.assertEqual([report[k] for k in ("offSkill", "offAgent", "offOwnSkill", "offOwnAgent", "offWrite", "onWrite")],
+                         [True, True, False, False, False, True])
+        # The text of the session start follows the directory when it becomes a project.
+        self.assertIn("Evaluation directory", report["before"])
+        self.assertNotIn("Evaluation directory", report["project"])
+
     def test_script_commands_run_without_sh(self):
         # OpenCode on Windows runs commands in PowerShell, which has no `sh`.
         out = self.built()
