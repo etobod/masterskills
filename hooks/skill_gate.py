@@ -2,9 +2,10 @@
 """PreToolUse (`Skill`) and UserPromptSubmit hook: a new project works only on its brainstorm.
 
 024 B-12: a project without `loc/PRD.md` has not been set up yet (`loc-init` starts it with a
-brainstorm, `scripts/init_project.py`). Until it is, every skill of the plugin but `loc-init`
-and `loc-brainstorm` is refused, whether the model calls it (`Skill`) or the user types it
+brainstorm, `scripts/init_project.py`). Until it is, every skill of the plugin but `loc-init`,
+`loc-brainstorm` and `loc-eval` (which needs no project) is refused, whether the model calls it (`Skill`) or the user types it
 (`/masterskills:loc-planning`), with a reason that points to the brainstorm.
+In a directory `loc-eval` works in, only `loc-eval` runs.
 """
 import json
 import os
@@ -13,9 +14,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-from init_project import plugin_skills, project_brainstorm  # noqa: E402
+from init_project import is_eval, plugin_skills, project_brainstorm  # noqa: E402
 
-ALLOWED = {"loc-init", "loc-brainstorm"}
+ALLOWED = {"loc-init", "loc-brainstorm", "loc-eval"}
 TYPED = re.compile(r"^\s*/(?:masterskills:)?(loc-[\w-]+)")
 
 
@@ -35,6 +36,9 @@ def skill_name(hook_input: dict) -> str:
 
 
 def reason(project: Path, name: str) -> str:
+    if is_eval(project):
+        return (f"masterskills: `{name}` does not run here: this directory belongs to `loc-eval`. "
+                "Open the project's own directory for it.")
     brainstorm = project_brainstorm(project)
     where = f"`{brainstorm.relative_to(project).as_posix()}`" if brainstorm else "a brainstorm"
     return (f"masterskills: `{name}` waits until the project is set up. Describe the project in {where} "
@@ -49,7 +53,8 @@ def main() -> int:
         return 0
     name = skill_name(hook_input)
     project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or hook_input.get("cwd") or os.getcwd())
-    if not name or name in ALLOWED or (project / "loc" / "PRD.md").exists():
+    allowed = {"loc-eval"} if is_eval(project) else ALLOWED
+    if not name or name in allowed or (project / "loc" / "PRD.md").exists():
         return 0
     text = reason(project, name)
     if hook_input.get("hook_event_name") == "UserPromptSubmit":

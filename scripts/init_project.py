@@ -98,12 +98,21 @@ CD_HERE = '@cd /d "%~dp0"'
 
 
 # The plugin's own skills: the only `loc-*` skills a project may have (024 B-08).
-PLUGIN_SKILLS = ("loc-brainstorm", "loc-debug", "loc-diagram", "loc-director", "loc-init", "loc-journal",
-                 "loc-orchestrate", "loc-planning", "loc-qa", "loc-review")
+PLUGIN_SKILLS = ("loc-brainstorm", "loc-debug", "loc-diagram", "loc-director", "loc-eval", "loc-init",
+                 "loc-journal", "loc-orchestrate", "loc-planning", "loc-qa", "loc-review")
 
 
 def plugin_skills() -> set:
     return set(PLUGIN_SKILLS)
+
+
+def is_eval(project: Path) -> bool:
+    """A directory `loc-eval` works in: its only clone has an `EVAL.md`, and it is no project itself.
+    A folder of many clones is an ordinary workspace, whatever one of them holds."""
+    if (project / ".git").exists() or (project / "loc" / "PRD.md").exists():
+        return False
+    clones = [path.parent for path in project.glob("*/.git")]
+    return len(clones) == 1 and (clones[0] / "EVAL.md").is_file()
 
 
 def foreign_skills(project: Path) -> list:

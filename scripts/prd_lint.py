@@ -32,21 +32,28 @@ COMMENT = re.compile(r"<!--.*?-->", re.S)
 
 
 REVIEW = Path("loc") / "state" / "prd-review.md"
-KEPT = re.compile(r"(?m)^Kept:\s*(.+?)\s*(?:—|--)\s")
+KEPT = re.compile(r"(?m)^Kept:\s*(.+?)\s*$")
+
+
+def is_kept(line: str, kept: tuple) -> bool:
+    """The whole line, then a dash and the reason: the line may hold dashes of its own (`- D-01 — …`)."""
+    line = line.strip().removeprefix("- ")
+    return any(k.startswith(line) and re.match(r"\s+(?:—|--)\s", k[len(line):])
+               for k in (k.removeprefix("- ") for k in kept))
 
 
 def hits(text: str, kept: tuple = ()) -> list:
     text = COMMENT.sub(lambda m: "\n" * m.group(0).count("\n"), text.replace("\r\n", "\n"))
     return [{"line": number, "text": line.strip()}
             for number, line in enumerate(text.split("\n"), 1)
-            if (HISTORY.search(line) or INTERIM.search(line)) and not any(k in line for k in kept)]
+            if (HISTORY.search(line) or INTERIM.search(line)) and not is_kept(line, kept)]
 
 
 def kept(project: Path) -> tuple:
     """Lines the user chose to keep in loc-init's review: `Kept: <text of the line> — <reason>`."""
     path = project / REVIEW
     text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
-    return tuple(match.strip() for match in KEPT.findall(text) if match.strip())
+    return tuple(KEPT.findall(text.replace("\r\n", "\n")))
 
 
 FILES = ("loc/PRD.md", "CLAUDE.md")

@@ -2,6 +2,11 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.37.0 — 2026-12-23
+
+- **New skill `loc-eval`.** `/masterskills:loc-eval <address or path>` in an empty directory fetches a git repository (its newest tag) and follows the `EVAL.md` in it. The plugin holds nothing of its content. Only the user starts it, and the model does not see it in its list. In such a directory every other skill refuses, and the session start does not ask for `loc-init`. In OpenCode it is a command only.
+- **A line kept in the PRD review exempts only itself.** `Kept: - D-01 — … — <reason>` was cut at the first dash, so later history in D-01 passed the check.
+
 ## 2.36.1 — 2026-12-23
 
 - **Each plan starts a new agent.** With `loc-director`, a new plan could be handed to an agent still alive from an earlier one, with all its context. A core rule and the director now forbid it, and `agent_gate` denies a `SendMessage` that carries a start prompt or names a plan whose run has not begun. Within its own plan the same agent still goes on: fixes, answered questions, a lost report.

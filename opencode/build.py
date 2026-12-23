@@ -6,7 +6,9 @@ The Claude Code plugin is the source; this script only translates it:
   `description`;
 - `commands/<name>.md`: a `/<name>` command per skill that loads it (OpenCode
   lists skills only in `/skills`, not as commands of their own); a skill with
-  `context: fork` runs in its `agent` as a subtask;
+  `context: fork` runs in its `agent` as a subtask; a skill with
+  `disable-model-invocation: true` is only a command that holds its text, so
+  the model does not see it in its list;
 - `agents/<name>.md`: `mode: subagent`, and `tools:` turned into `permission:`;
   `opencode/agents/` adds agents for what Claude Code has built in (`code-review`),
   and a `Skill(skill: "code-review", ...)` call becomes a call of that agent; an
@@ -121,11 +123,18 @@ def skill(source: Path, out: Path) -> str:
     return head + translate(body, out)
 
 
-def command(source: Path) -> str:
-    fields, _ = front_matter(source.read_text(encoding="utf-8"))
+def only_typed(source: Path) -> bool:
+    """A skill only the user starts: OpenCode has no such field, so it is built as a command alone."""
+    return front_matter(source.read_text(encoding="utf-8"))[0].get("disable-model-invocation") == "true"
+
+
+def command(source: Path, out: Path) -> str:
+    fields, body = front_matter(source.read_text(encoding="utf-8"))
     head = f"---\ndescription: {json.dumps(fields['description'], ensure_ascii=False)}\n"
     if fields.get("context") == "fork" and fields.get("agent"):
         head += f"agent: {fields['agent'].removeprefix('masterskills:')}\nsubtask: true\n"
+    if only_typed(source):
+        return head + f"---\n{translate(body, out)}"
     return head + f"---\nLoad the `{fields['name']}` skill with the skill tool and follow it.\n\n$ARGUMENTS\n"
 
 
@@ -166,10 +175,13 @@ def files(out: Path, repo: Path = ROOT) -> dict:
     result = {}
     for source in sorted((ROOT / "skills").glob("*/**/*.md")):
         rel = source.relative_to(ROOT).as_posix()
-        result[rel] = skill(source, out) if source.name == "SKILL.md" else translate(
-            source.read_text(encoding="utf-8"), out)
-        if source.name == "SKILL.md":
-            result[f"commands/{source.parent.name}.md"] = command(source)
+        if source.name != "SKILL.md":
+            result[rel] = translate(source.read_text(encoding="utf-8"), out)
+            continue
+        built = skill(source, out)  # also checks the name and the description
+        if not only_typed(source):
+            result[rel] = built
+        result[f"commands/{source.parent.name}.md"] = command(source, out)
     for source in sorted((ROOT / "agents").glob("*.md")) + sorted((ROOT / "opencode" / "agents").glob("*.md")):
         result[f"agents/{source.name}"] = agent(source, out)
     for top in PAYLOAD:
