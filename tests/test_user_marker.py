@@ -140,6 +140,20 @@ class OwnerTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(json.loads(result.stdout)["changed"])
 
+    def test_a_brainstorm_with_an_unread_code_fact_is_not_handed_over(self):  # 033 B-65
+        cwd = project(self)
+        path = cwd / "loc" / "inbox" / "093-U-brainstorm-x.md"
+        path.write_text("# 093\n\n## Decisions\n- B-01 — show a dot\n", encoding="utf-8")
+        args = ("scripts/inbox_owner.py", "--project", str(cwd), "--number", "093")
+        result = run(*args, "--director", cwd=cwd)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("B-01", json.loads(result.stdout)["error"])
+        self.assertTrue(path.is_file())
+        path.write_text("# 093\n\n## Decisions\n- B-01 — show a dot (code: none)\n", encoding="utf-8")
+        self.assertEqual(run(*args, "--director", cwd=cwd).returncode, 0)
+        path.with_name("093-brainstorm-x.md").write_text("# 093\n\n## Decisions\n- B-01 — x\n", encoding="utf-8")
+        self.assertEqual(run(*args, "--user", cwd=cwd).returncode, 0)  # back to the user: always
+
     def test_missing_file_fails(self):
         cwd = project(self)
         result = run("scripts/inbox_owner.py", "--project", str(cwd), "--number", "092", "--user", cwd=cwd)

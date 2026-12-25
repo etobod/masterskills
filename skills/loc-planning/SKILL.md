@@ -8,6 +8,8 @@ argument-hint: "<inbox number or file | PRD fragment | task text>"
 
 Starts the `planner` agent on an input. The agent reads the code, writes `loc/inbox/NNN-plan-<group>-<difficulty>-<topic>.md`, gates it and writes what it changes in `loc/PRD.md` and `CLAUDE.md`; this session gives it an input, asks the user what nobody else may decide, and reports.
 
+**DO NOT GUESS ANYTHING**: a fact about the code is read before it is written or said.
+
 **Do not execute the plan, do not change code, do not write the plan here.** Do the steps in order; none is optional.
 
 Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`, so the plugin's permissions cover it.
@@ -33,6 +35,7 @@ It names an unplanned hidden brainstorm instead: the same matter → go on with 
 
 - `## Topic`; `## Notes`: what was said and found, with `file:line`.
 - `## Decisions`: `- B-01: <decision>. The user: "<their own words, unchanged>"`. What you add because they did not say it: `- B-02 (assumption): <…>`. An assumption settles a detail; it never removes something or moves the project's goal. A heading: its text is the decision, the user's words the call. `fix N`: the finding with its `file:line`, the words "fix N".
+  Each ends with where you read the code fact it rests on, `` (code: `src/app.py:184-190`) ``, or `(code: none)`.
 - `## Acceptance criteria`: `- AC-01 (B-01): <a check seen as met or not>`, at least one per decision that changes something.
 
 ## 2. Before the planner
@@ -67,6 +70,6 @@ A `PRD:` or `Pick:` question left unanswered: no resume; report it. Otherwise re
 
 ## 5. Report
 
-The agent's report, in the user's language and briefly: the plan's path and milestones, its acceptance criteria, each assumption of a hidden brainstorm in one line, an effect of `Not defended against` the user will notice (in plain words, never the list), what changed in `loc/PRD.md` and `CLAUDE.md` in at most five lines (the old wording is in the plan), the queue order with the `pm` agent's reasons (none for the only open plan), the gate result, new `question` files, the judge's numbered `enough` lines ("fix 2" goes back to `loc-planning`), what moved to `loc/inbox/done/`.
+The agent's report, in the user's language and briefly: the plan's path and milestones, its acceptance criteria, each assumption of a hidden brainstorm in one line, an effect of `Not defended against` the user will notice (in plain words, never the list), what changed in `loc/PRD.md` and `CLAUDE.md` in at most five lines (the old wording is in the plan), the queue order with the `pm` agent's reasons (none for the only open plan), the gate result, new `question` files, the judge's numbered `enough` lines ("fix 2" goes back to `loc-planning`), what moved to `loc/inbox/done/`. A premise the code proved wrong is named as the model's error, first.
 
 End with the next step: `/masterskills:loc-orchestrate <NNN>` when the user decides. Do not start it. In a `loc-director` course the director goes on: never ask to continue.

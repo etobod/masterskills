@@ -17,7 +17,7 @@
 <added as the conversation goes, no length limit>
 
 ## Decisions
-- B-01 — <the decision and briefly why>
+- B-01 — <the decision and briefly why> (code: <`file:line` where the code fact it rests on was read, or none>)
 
 ## Acceptance criteria
 - AC-01 (B-01): <a check that can be seen as met or not, once the decision is built>

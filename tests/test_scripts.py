@@ -121,6 +121,23 @@ class InitProjectTest(unittest.TestCase):
         after = {p: p.read_bytes() for p in self.project.rglob("*") if p.is_file() and ".git" not in p.parts}
         self.assertEqual(before, after)
 
+    def test_claude_md_starts_with_the_ban_on_guessing(self):  # 033 B-65
+        ban = "**DO NOT GUESS ANYTHING.**"
+        setup(self.project)
+        claude = self.project / "CLAUDE.md"
+        self.assertTrue(claude.read_text(encoding="utf-8").split("\n\n")[1].startswith(ban))
+        for old, start in (("# App\r\nAn app.\r\n", "# App\r\n\r\n" + ban), ("An app.\n\n## Commands\nx\n", ban),
+                           ("\ufeff# App\n\nAn app.\n", "\ufeff# App\n\n" + ban)):
+            with self.subTest(old=old):
+                claude.write_bytes(old.encode("utf-8"))
+                setup(self.project)
+                once = claude.read_bytes()
+                text = once.decode("utf-8")
+                self.assertTrue(text.startswith(start), text[:80])
+                self.assertIn("An app.", text)
+                setup(self.project)
+                self.assertEqual(claude.read_bytes(), once)
+
     def test_check_reports_without_writing(self):
         setup(self.project)
         claude = self.project / "CLAUDE.md"

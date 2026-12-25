@@ -267,12 +267,31 @@ def claude_sections() -> list:
     return [(p.splitlines()[0][3:].strip(), p.rstrip() + "\n") for p in parts if p.startswith("## ")]
 
 
+def no_guessing() -> str:
+    """The first sentence of templates/CLAUDE.md, above its first section."""
+    return (TEMPLATES / "CLAUDE.md").read_text(encoding="utf-8").split("## ", 1)[0].strip()
+
+
+def ensure_no_guessing(project: Path, report: dict) -> None:
+    """Put the ban on guessing at the top of a `CLAUDE.md` that lacks it, under its title."""
+    path = project / "CLAUDE.md"
+    raw = path.read_bytes().decode("utf-8")
+    if "DO NOT GUESS ANYTHING" in raw:
+        return
+    nl = newline_of(raw)
+    bom, text = ("\ufeff", raw[1:]) if raw.startswith("\ufeff") else ("", raw)
+    title = re.match(r"\s*# [^\n]*(?:\n|\Z)", text)
+    head, rest = (title.group(0).rstrip() + nl * 2, text[title.end():]) if title else ("", text)
+    write(path, bom + head + no_guessing() + nl * 2 + rest.lstrip("\r\n"))
+    report["updated"].append({"path": "CLAUDE.md", "added": ["DO NOT GUESS ANYTHING, as its first sentence"]})
+
+
 def ensure_claude_md(project: Path, report: dict) -> None:
     path = project / "CLAUDE.md"
     sections = claude_sections()
     if not path.exists():
         body = "\n".join(block for _, block in sections)
-        write(path, f"# {project.name}\n\n{body}")
+        write(path, f"# {project.name}\n\n{no_guessing()}\n\n{body}")
         report["created"].append("CLAUDE.md")
         return
 
@@ -498,6 +517,7 @@ def init(project: Path, session: str = "") -> dict:
         report["created"].append("loc/VERSION")
 
     ensure_claude_md(project, report)
+    ensure_no_guessing(project, report)
     ensure_overlap_rule(project, report)
     ensure_gitignore(project, report)
     ensure_settings(project, report)

@@ -10,7 +10,9 @@ renamed in `loc/inbox/`:
     inbox_owner.py --number 091 --director   091-U-stuck-x.md -> 091-stuck-x.md
 
 Prints JSON `{"old", "new", "changed"}` (paths relative to the project). Exits 1
-when no open file, or more than one, has that number.
+when no open file, or more than one, has that number, and when a brainstorm goes to
+`--director` (it is approved) with a decision that does not say where the code fact it
+rests on was read (`fact_problems` of `frame_draft.py`).
 """
 
 import argparse
@@ -19,6 +21,8 @@ import os
 import re
 import sys
 from pathlib import Path
+
+from frame_draft import FACT_HELP, fact_problems
 
 NAME = re.compile(r"^(\d{3,})-(?:U-)?(.+)$")
 
@@ -48,6 +52,11 @@ def main() -> int:
         return 1
     old = found[0]
     rest = NAME.match(old.name).group(2)
+    if args.director and rest.startswith("brainstorm-"):
+        facts = fact_problems(args.project.resolve(), old.read_text(encoding="utf-8", errors="replace"))
+        if facts:
+            print(json.dumps({"error": f"{'; '.join(facts)}. {FACT_HELP}"}, ensure_ascii=False))
+            return 1
     new = inbox / (f"{number}-U-{rest}" if args.user else f"{number}-{rest}")
     if new != old:
         old.rename(new)

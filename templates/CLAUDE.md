@@ -1,3 +1,5 @@
+**DO NOT GUESS ANYTHING.** Check it in the code or by running it, or say that it was not checked.
+
 ## Commands
 <!-- Exact build, test, lint and run commands. Skills use these and never guess. -->
 <!-- A milestone runs no tests; the whole suite, e2e included, runs once, in the plan's QA step. -->
