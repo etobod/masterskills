@@ -19,6 +19,10 @@ One brainstorm is active at a time, an approved one too until it is planned: whi
 holds one, `--type brainstorm` creates nothing, names it in `path` and exits 1. `--separate`
 with the user's words asking for another one creates it, and keeps the words in Source.
 
+`--hidden` makes the brainstorm `loc-planning` writes from a text or a talk: approved from the start, without
+`U`, never the active one, whatever other brainstorm is open. While an earlier hidden one is not planned yet
+it is named instead (that planning run was cut: go on with it); `--new-matter` when this is another matter.
+
 Prints JSON to stdout:
     {"number": "006", "now": "2026-01-15 14:30"}
     {"number": "006", "now": ..., "path": "loc/inbox/006-plan-csv-export.md", "created": true}
@@ -32,6 +36,10 @@ import re
 import sys
 import unicodedata
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from inbox_summary import is_hidden, read_title  # noqa: E402
 
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES = PLUGIN_ROOT / "templates" / "loc" / "inbox"
@@ -61,10 +69,10 @@ def next_number(project: Path) -> str:
     return f"{max(numbers, default=0) + 1:03d}"
 
 
-def active_brainstorms(project: Path) -> list[str]:
+def open_brainstorms(project: Path, hidden: bool) -> list[str]:
     inbox = project / "loc" / "inbox"
     return sorted(path.relative_to(project).as_posix() for path in inbox.glob("*.md")
-                  if BRAINSTORM.match(path.name))
+                  if BRAINSTORM.match(path.name) and is_hidden(path) == hidden)
 
 
 def slugify(text: str) -> str:
@@ -91,6 +99,10 @@ def main() -> int:
                         help="mark a deferred, review or stuck file as waiting for the user (U)")
     parser.add_argument("--separate", metavar="WORDS",
                         help="the user's own words asking for another brainstorm while one is active")
+    parser.add_argument("--hidden", action="store_true",
+                        help="the brainstorm loc-planning makes from the user's words: approved, never the active one")
+    parser.add_argument("--new-matter", action="store_true",
+                        help="with --hidden: the unplanned hidden brainstorm is about something else")
     for option, heading in SECTIONS.items():
         parser.add_argument(f"--{option}", help=f"text of the '{heading}' section")
     args = parser.parse_args()
@@ -110,7 +122,16 @@ def main() -> int:
         words = " ".join((args.separate or "").split())
         if args.separate is not None and (args.type != "brainstorm" or not words):
             parser.error("--separate: only for a brainstorm, with the user's words asking for it")
-        if args.type == "brainstorm" and not words and (active := active_brainstorms(project)):
+        if (args.hidden and (args.type != "brainstorm" or words)) or (args.new_matter and not args.hidden):
+            parser.error("--hidden: only for a brainstorm, without --separate; --new-matter only with --hidden")
+        if args.hidden and not args.new_matter and (waiting := open_brainstorms(project, hidden=True)):
+            print(json.dumps({"path": waiting[-1], "title": read_title(project / waiting[-1]), "waiting": waiting,
+                              "created": False, "error": "unplanned hidden brainstorm",
+                              "message": "The same matter: plan this file, its planning was cut. Another matter: "
+                                         "run the command again with --new-matter."}))
+            return 1
+        if args.type == "brainstorm" and not words and not args.hidden and (
+                active := open_brainstorms(project, hidden=False)):
             print(json.dumps({"path": active[-1], "active": active, "created": False, "error": "active brainstorm",
                               "message": "Continue it: a new topic is a `### ` heading under its `## Notes`; an "
                                          "approved one goes back to open (inbox_owner.py --user). Only when the user "
@@ -121,7 +142,7 @@ def main() -> int:
         if not slug:
             parser.error(f"{'--slug' if args.slug else '--title'} has no usable characters for the file name; "
                          "give --slug in ASCII")
-        marker = "U-" if args.user or args.type in USER_TYPES else ""
+        marker = "U-" if args.user or (args.type in USER_TYPES and not args.hidden) else ""
         rel = f"loc/inbox/{number}-{marker}{args.type}-{slug}.md"
         path = project / rel
         if path.exists():
@@ -138,6 +159,9 @@ def main() -> int:
                 text = fill(text, heading, value)
                 if text is None:
                     parser.error(f"--{option}: a {args.type} file has no '## {heading}' section")
+        if args.hidden:
+            text = text.replace("**Status:** open\n", f"**Status:** approved {now[:10]}\n"
+                                "**Hidden:** made by loc-planning from the user's words; never the active brainstorm\n", 1)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(text.encode("utf-8"))
         result.update(path=rel, created=True)

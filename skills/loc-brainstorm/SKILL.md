@@ -12,7 +12,7 @@ Brainstorming only records. **Do not write code, do not write a plan**, even whe
 
 ## 1. Find the active file
 
-Look for `loc/inbox/*-brainstorm-*.md` (not `loc/inbox/done/`).
+Look for `loc/inbox/*-brainstorm-*.md` (not `loc/inbox/done/`). One with a `**Hidden:**` line is `loc-planning`'s own and never active: skip it.
 
 - **One exists**, open or approved (an approved one stays active until it is planned): continue it, even if the topic drifted or has nothing to do with it. Add a `### <new topic>` subheading under `## Notes` when it did.
 - **Several exist**: continue the one about this topic; if none is, the most recent.

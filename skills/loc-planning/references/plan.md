@@ -1,12 +1,12 @@
 # Planning
 
-The procedure of the `planner` agent. `loc-planning` has found the input and its key, checked the frame and compared the input with `loc/PRD.md` and `CLAUDE.md` (the note's `PRD check: done` line); you get the key, the note `loc/state/plan-<key>.md` and this file. Turn the input into `loc/inbox/NNN-plan-<group>-<difficulty>-<topic>.md`: a plan someone can execute without deciding anything.
+The procedure of the `planner` agent. `loc-planning` has made sure the input is an inbox file the user accepted and that the frame is there; you get its number (the key), the path of your note `loc/state/plan-<key>.md` and this file. Turn the input into `loc/inbox/NNN-plan-<group>-<difficulty>-<topic>.md`: a plan someone can execute without deciding anything.
 
 **Do not execute the plan, do not change code.** Do the steps in order; none is optional. **Never ask the user**: what needs them becomes a `question` file, named in your report (§8), and the main session asks it.
 
 ## 1. Input
 
-The key is the input `loc-planning` §1 found: an inbox number (the file in `loc/inbox/`), a `loc/PRD.md` heading, plain text or `fix N`, whose text is the note's `Task:` line, or a plan marked `**Status:** needs rework (format 6)`. The note holds what an earlier run on it found: a resume after answers continues from there, reading the files the main session names as answered; a fresh planner reads the `question` files the note lists, answered ones in `loc/inbox/done/`.
+The key is the number of the input, a file in `loc/inbox/` (an answered `question`: `loc/inbox/done/`). A brainstorm with a `**Hidden:**` line was made from the user's words: its decisions quote them, and one marked `(assumption)` is the model's, a detail you may settle otherwise with a reason. Start the note with `# Planning note <key>` when there is none. A note that exists holds what an earlier run on this input found: a resume after answers continues from there, reading the files the main session names as answered; a fresh planner reads the `question` files the note lists, answered ones in `loc/inbox/done/`.
 
 **Rework of an old plan** (written for an older `loc/` format): the new plan keeps its Goal, Out of scope, Not defended against and the milestones not yet done (a run in progress: those after the last committed one in `loc/state/<NNN>.format5.json`); each milestone's `**Criteria:**` move to `## Acceptance criteria`, its test-author and code-review steps, proofs and performer drop out (§5). §3 does not apply. §7 closes the old plan as an input file, with `→ reworked into <new NNN> (<date>)`.
 
@@ -16,7 +16,7 @@ The key is the input `loc-planning` §1 found: an inbox number (the file in `loc
 2. The code the change touches. For more than a couple of files, delegate to the `researcher` agent with the question "what exists today for <change>" and use its `file:line` report. Documents are not evidence; code is.
 3. If the project has no `CLAUDE.md` `Commands` section, say so in the plan's risks and use the commands you verified by running them. A run leaves no files behind: nothing new in `git status --short` (Python: `python -B`).
 4. The frame was checked by `loc-planning`. Other gaps: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/init_project.py --check` (writes nothing). Empty `CLAUDE.md` sections never stop you: what the plan can establish goes into a milestone, the rest into the report. Sections that contradict each other ("two separate chains" vs "one complex chain") become a `question` (§4).
-5. **What the team will read** was compared by `loc-planning` (`SKILL.md` §2 step 5). A point only the code shows, missing in `loc/PRD.md` or `CLAUDE.md` or contradicted there: a `PRD:` question (`references/prd.md`, "Before the plan", without its asking), named in your report; write no plan until it is answered.
+5. **What the team will read.** The agents weigh work against `loc/PRD.md` and `CLAUDE.md`, never the input. Bring both up to date in copies, each change on a basis the user accepted (`references/prd.md` §1–2); an undecided name, text, look or concept is left to step 6. From here on every agent, in this procedure and its references, gets the copies `loc/state/draft-<key>/PRD.draft.md` and `CLAUDE.draft.md` where it says `loc/PRD.md` and `CLAUDE.md`, with the words: weigh by these, not by the project's own files. Something would happen the user never accepted: a `PRD:` question at once, no plan until it is answered (`prd.md` §3); the same whenever the code shows it later.
 6. **Divergent choices, before the plan.** A name, a text, a visual direction or a concept the input needs and the user has not decided (never identifiers in code, bug fixes, texts whose form a project rule sets) is chosen now, not built and asked later: variants, the `design-critic`, the user's pick (`references/divergent.md`), asked by the main session from your report. No pick yet: write no plan. An open `Pick:` question with this input as `**Source:**` (or listed in the note, answered ones in `loc/inbox/done/`): unanswered, name it in your report; answered, record the pick (step 5 of the reference), then plan. The plan builds only the pick, as a proof milestone.
 
 ## 3. The judge decides which findings become work
@@ -51,7 +51,7 @@ Anything else you would ask the user goes **before** the plan is written to the 
 ## 5. Write the plan
 
 ```sh
-sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type plan --slug "<group>-<difficulty>-<topic>" --title "<title>" --source "<input file or PRD heading or conversation>" --by loc-planning
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type plan --slug "<group>-<difficulty>-<topic>" --title "<title>" --source "<input file, with its B-NN when a brainstorm>" --by loc-planning
 ```
 
 Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`, so the plugin's permissions cover it.
@@ -68,7 +68,7 @@ The file comes from the template with all sections. Leave `## User's section` em
 - **Not defended against**: who produces inputs the code deliberately does not defend against, with the reason (e.g. an administrator who could disable the tool anyway). Never a foreseeable user mistake. `- none` when nothing. Reviews call such inputs Unrealistic.
 - **Code context**: the files and `file:line` the plan relies on, as read now.
 - **Milestones**: `### M1 — <name>`, `### M2 …`. Each is a working piece of the change, described so it can be built without deciding anything. **A milestone holds no check** (below). Optional `**Manual check:**` for what only a person can see. A milestone's product is never a decision, an audit or a question.
-- **Risks and decisions**: references to brainstorm decisions (`B-01`…), decisions of `loc/PRD.md` (`D-01`…, cited, never restated) and `question` files, and what each risk would cost. A lasting choice later plans must follow: `references/prd.md`.
+- **Risks and decisions**: references to brainstorm decisions (`B-01`…), decisions of `loc/PRD.md` or its copy (`D-01`…, cited, never restated) and `question` files, and what each risk would cost. A lasting choice later plans must follow: `references/prd.md`.
 
 ### Search milestones
 
@@ -78,10 +78,9 @@ A milestone is a **build** milestone unless the requirement is a number to impro
 
 `## Acceptance criteria` lists what the plan must achieve, one line each, `- AC-NN: <a check that can be seen as met or not>`, numbered from `AC-01`: what the code must do (`greet("Ann", "de")` returns `"Hallo, Ann"`; an unknown language gives the English greeting, no error), never "a test exists" or "it works". At the plan's end the QA step (`loc-qa`) writes a test for each and runs the whole suite once; the review there weighs findings against them, and a real defect no criterion covers joins them as `- AC-NN (added in run): …`. Where they come from depends on the input:
 
-- **A brainstorm** with `## Acceptance criteria`: copy those of the decisions the plan covers, with the same number and source (`- AC-03 (B-02): …`); `check_plan.py` fails one left out. A brainstorm split into several plans: each takes those of its decisions. An older brainstorm without them: drafted, as for a PRD heading.
-- **A PRD heading or plain text**: drafted and accepted by the user in the main session (`loc-planning` §2) before you start; the note's `Criteria: accepted <date>` line holds them: copy them.
+- **A brainstorm** with `## Acceptance criteria`: copy those of the decisions the plan covers, with the same number and source (`- AC-03 (B-02): …`); `check_plan.py` fails one left out. A brainstorm split into several plans: each takes those of its decisions. An older brainstorm without them: drafted, one per thing its decisions change.
 - **A `review`, `deferred` or `stuck`**: derived from the `fix` findings, one per finding (`- AC-02 (003 #1): …`). A `deferred` the user caused (a rejected criterion, an answer other than the interim option) and its criteria went back to them: name it in your report as a question. A `stuck` replanned: keep the original plan's criteria that are not met yet, with their numbers.
-- **An answered question or `fix N`**: derived from the answer or the `enough` line, no question.
+- **An answered question**: derived from the answer, no question.
 - **A plan marked `needs rework`**: its criteria: each `K<n>` of its milestones becomes an `AC-NN`, no question.
 
 ### No checks inside the plan
@@ -103,13 +102,15 @@ With a user interface (`## Frontend` in `CLAUDE.md`), the first such plan starts
 Each round, recorded as one line in `## Plan gate`:
 
 1. `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/check_plan.py <plan>` must exit `0`. Fix every issue it lists. An unaccounted review finding means step 3 was skipped: do it now, with the judge. A `join` note (another open plan from the same input) is no issue: move this work into that plan unless its limit or an order forbids, and say which in the gate.
-2. The `rubber-duck` agent with **what was asked** (the input) and **what was produced** (the plan path); ask it also whether a milestone does several independent things, and whether the plan contradicts a `D-NN` of `loc/PRD.md` that no `PRD:` question rewrites (blocking). Fix every Blocking and Non-blocking finding; a finding you reject goes into `## Risks and decisions` with the reason.
+2. The `rubber-duck` agent with **what was asked** (the input) and **what was produced** (the plan path); ask it also whether a milestone does several independent things, whether the plan contradicts a `D-NN` of the copy, and whether it makes a point of either copy untrue or drops something neither the input nor an answered question mentions (all blocking). Fix every Blocking and Non-blocking finding; a finding you reject goes into `## Risks and decisions` with the reason.
 
 The round passes when the script exits `0` and the critic reports nothing blocking. A lost agent report is asked for again (core rule 6a), never a relaunch. Rounds 1–3 alone; rounds 4–6 add the `architect` agent in Triage mode, whose `fix` you follow. After a failed round 6, no seventh: each issue left goes to `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --plan <plan> --part errors --text "<issue>"`, the plan's `**Status:**` becomes `open — gate failed`, and it is never built (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/stuck.md`, "The plan gate").
 
-## 7. Close the input
+## 7. Write the documents, close the input
 
-Also after a plan that did not pass the gate. Take the date with `date "+%Y-%m-%d"`; never from memory. Move files with `mv` (`loc/` is not in git). Nothing in `loc/inbox/` is ever deleted.
+**`loc/PRD.md` and `CLAUDE.md`** first, only after a passed gate: `references/prd.md` §4. A failed gate: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame_draft.py discard --key <key>`, both files stay as they were.
+
+Then close the input, also after a plan that did not pass the gate. Take the date with `date "+%Y-%m-%d"`; never from memory. Move files with `mv` (`loc/` is not in git). Nothing in `loc/inbox/` is ever deleted.
 
 **A brainstorm**: `**Source:**` names the decisions the plan covers (`loc/inbox/004-brainstorm-x.md B-01, B-03`); run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/brainstorm_close.py --brainstorm <NNN> --plan <plan NNN> --covers B-01,B-03`. It marks them and closes the file once nothing is left; `closed: true` → `**Source:**` points to `loc/inbox/done/`. Report its `unplanned` decisions.
 
@@ -120,15 +121,13 @@ Also after a plan that did not pass the gate. Take the date with `date "+%Y-%m-%
 3. Move it to `loc/inbox/done/` under the same name.
 4. Point the plan's `**Source:**` to `loc/inbox/done/<name>`.
 
-A `question` with an empty `## Resolution` is not closed: it stays open and the plan only refers to it. **A PRD fragment**: `references/prd.md`. **Plain text**: nothing to close; `**Source:**` says `conversation` with a one-line summary.
+A `question` with an empty `## Resolution` is not closed: it stays open and the plan only refers to it.
 
 **Journal entry** (English, at most 3 sentences: what was planned, from which input, the gate result); no `loc/MEMORY.md`: skip it:
 
 ```sh
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/memory_index.py --type Planning --title "<title>" --text "<sentences> Details: loc/inbox/NNN-plan-<topic>.md"
 ```
-
-Then `references/prd.md` when a PRD fragment is stale, or the plan changes `Goal`, `Core idea`, `Scenarios` or `Decisions`.
 
 **Queue.** With this plan the only open one, no `pm`: its group stays. Otherwise the `pm` agent orders the whole queue anew: give it the new plan numbers, and "urgent" only when the user said so, never on your own judgement. Run the `plan_queue.py --set NNN=G …` command it returns exactly (`sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/plan_queue.py --set …`); the plan's name changes with its group.
 
@@ -151,6 +150,8 @@ Then, briefly:
 - the gate result (rounds, "scan clean, critic has no blocking notes", or what remains and the file `leftover.py` wrote);
 - new `question` files, each with its question in one line;
 - the judge's `enough` lines, numbered;
-- what moved to `loc/inbox/done/`, and what changed in `loc/PRD.md`.
+- each assumption of a hidden brainstorm the plan stands on;
+- what moved to `loc/inbox/done/`;
+- what changed in `loc/PRD.md` and `CLAUDE.md`: the `summary` lines of `frame_draft.py apply`, as they are.
 
 The next step is `/masterskills:loc-orchestrate <NNN>` when the user decides. Do not start it.

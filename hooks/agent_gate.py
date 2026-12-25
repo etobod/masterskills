@@ -10,19 +10,13 @@ untouched. Denies when:
   - `loc/` is in an older format than `scripts/migrate.py` `FORMAT`;
   - an open `PRD:` question waits in `loc/inbox/`: for the orchestrator one the plan depends on (its
     `**Source:**` names the plan's number or an input of the plan's own `**Source:**`, or the plan cannot be
-    read, so the dependency is unknown); for the planner one whose
-    `**Source:**` names its input's inbox number, or, for a key that is no number (a PRD heading or plain
-    text), the `key <key>` that ends its Source;
-  - (planner) `loc/state/plan-<key>.md` lacks the line `PRD check: done <today>`: a record from an earlier
-    day is stale, the PRD may have changed since. The key is the value of the prompt's `Input:` line; a
-    prompt without one counts as a missing record;
-  - (planner) a `question` file was answered after that record (written in `loc/inbox/done/` later than the
-    record's time, `PRD check: done <date> <HH:MM:SS>`; a record without a time counts as midnight) and
-    is named in the note or has a `**Source:**` about the key: the answer may change the direction, so the
-    PRD check is done again and the record rewritten before the planner starts or resumes;
-  - (planner) the key is no number (a PRD heading or plain text) and the note lacks a line
-    `Criteria: accepted <date>`: the user accepts the acceptance criteria of such an input before the plan.
-    A `fix N` input, whose `Task:` line is an `enough` line, derives them from the finding and needs none.
+    read, so the dependency is unknown); for the planner one whose `**Source:**` names its input's number;
+  - (planner) the prompt's `Input:` line names no inbox number, or no file has it: every input is an inbox
+    file, a text or a talk too (`loc-planning` makes a hidden brainstorm of it first);
+  - (planner) the input is a question without an answer, or a plan not marked `needs rework`;
+  - (planner) the input brainstorm is still `**Status:** open`: a plan stands on what the user approved;
+  - (planner) the input is a hidden brainstorm that does not hold the user's words: a decision with neither a
+    quote nor `(assumption)`, or no acceptance criteria.
 
 A new plan needs a new agent with a clean context: a `SendMessage` is also denied when it carries a start
 prompt (a `Procedure:` line with the procedure of the planner or the orchestrator) or names a plan whose
@@ -37,7 +31,6 @@ allowed. Always exits 0.
 
 import json
 import os
-from datetime import date, datetime
 import re
 import sys
 from pathlib import Path
@@ -46,19 +39,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import frame  # noqa: E402
 from check_plan import source_numbers  # noqa: E402
-from inbox_summary import open_prd_questions  # noqa: E402
+from frame_draft import ANY_NUMBER, answered, hidden_problems, inbox_file, kind_of  # noqa: E402
+from inbox_summary import is_hidden, open_prd_questions  # noqa: E402
 from migrate import FORMAT, read_format  # noqa: E402
 
 GATED = ("masterskills:planner", "masterskills:orchestrator")
 INPUT = re.compile(r"(?m)^Input:[ \t]*([\w.-]+)[ \t]*$")
 PLAN_LINE = re.compile(r"(?m)^Plan:[ \t]*\S*?(\d{3,})-plan-[^\s/\\]*\.md")
-RECORD = re.compile(r"(?m)^PRD check: done (\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2})?))?")
-SOURCE = re.compile(r"(?m)^\*\*Source:\*\*[ \t]*(.*)$")
 START = re.compile(r"(?m)^Procedure:.*(?:loc-orchestrate/references/run|loc-planning/references/plan)\.md")
 NAMED_PLAN = re.compile(r"(?<!\d)(\d{3,})-plan-|loc[/\\]+state[/\\]+(\d{3,})\.json")
 RESUME = re.compile(r"continue from the note", re.I)
-CRITERIA = re.compile(r"(?m)^Criteria: accepted \d{4}-\d{2}-\d{2}")
-FIX_TASK = re.compile(r"(?m)^Task:\W*enough \(")
 
 
 def deny(reason: str) -> None:
@@ -71,28 +61,6 @@ def deny(reason: str) -> None:
 
 KEY_TOKEN = re.compile(r"(?<![\w-])key ([\w-]+)\W*$")
 INBOX_FILE = re.compile(r"(?<![\w-])\d{3,}-[\w-]+\.md")
-
-
-def is_for(source: str, key: str) -> bool:
-    """Whether a question with this `**Source:**` is about the input `key`: an inbox number among its
-    inputs, or the `key <key>` that `loc-planning` writes at the end of the Source for a heading or text,
-    compared whole, never a word of the heading. A Source with neither an inbox file nor a closing `key`
-    token may be about any input: it counts."""
-    if key.isdigit() and key in source_numbers(f"**Source:** {source}"):
-        return True
-    token = KEY_TOKEN.search(source)
-    if token:
-        return token.group(1) == key
-    return not key.isdigit() and INBOX_FILE.search(source) is None
-
-
-def about(source: str, key: str) -> bool:
-    """Strictly about the input `key`: its inbox number, or exactly its `key <key>` token. Unlike
-    `is_for`, a Source naming no input never counts: an answer to another matter keeps the record."""
-    if key.isdigit():
-        return key in source_numbers(f"**Source:** {source}")
-    token = KEY_TOKEN.search(source)
-    return bool(token) and token.group(1) == key
 
 
 def plan_depends(project: Path, prompt: str, source: str) -> bool:
@@ -117,50 +85,30 @@ def plan_depends(project: Path, prompt: str, source: str) -> bool:
     return token is None or bool(plan_token and plan_token.group(1) == token.group(1))
 
 
-def note(project: Path, key: str) -> str:
-    try:
-        return (project / "loc" / "state" / f"plan-{key}.md").read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return ""
-
-
-def has_record(project: Path, key: str) -> bool:
-    return any(day == date.today().isoformat() for day, _ in RECORD.findall(note(project, key)))
-
-
-def answered_after(project: Path, key: str) -> list:
-    """The `question` files answered after the note's latest PRD check record that bear on this input."""
-    text = note(project, key)
-    stamps = []
-    for day, clock in RECORD.findall(text):
-        clock = clock or "00:00:00"
-        try:
-            stamps.append(datetime.fromisoformat(f"{day}T{clock if clock.count(':') == 2 else clock + ':00'}"))
-        except ValueError:
-            continue
-    if not stamps:
-        return []
-    since = max(stamps).timestamp()
-    named = set(INBOX_FILE.findall(text))
-    found = []
-    for path in sorted((project / "loc" / "inbox" / "done").glob("*-question-*.md")):
-        try:
-            if path.stat().st_mtime < since + 1:  # the record's own second counts as before it
-                continue
-            source = SOURCE.search(path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError):
-            continue
-        if path.name in named or (source and about(source.group(1).strip(), key)):
-            found.append(path.name)
-    return found
-
-
-def needs_criteria(project: Path, key: str) -> bool:
-    """A PRD heading or plain text whose criteria the user has not accepted yet."""
-    if key.isdigit():
-        return False
-    text = note(project, key)
-    return not CRITERIA.search(text) and not FIX_TASK.search(text)
+def input_problem(project: Path, key):
+    """Why the planner's input is nothing to plan from yet, or None."""
+    if not key or not key.isdigit():
+        return (f"the prompt's Input: line {f'says {key!r}' if key else 'is missing'}: it names an inbox number. A text, "
+                "a talk, a PRD heading or `fix N` first becomes a hidden brainstorm (skills/loc-planning/SKILL.md §1); "
+                "start the planner with its number.")
+    path = inbox_file(project, key)
+    if not path:
+        return f"no file {key} in loc/inbox/ or loc/inbox/done/; start the planner with the number of the input."
+    text = path.read_text(encoding="utf-8", errors="replace")
+    if kind_of(path) == "question" and not answered(text):
+        return f"{path.name} has no answer yet: ask the user, record it (core rule 8), then start the planner."
+    if kind_of(path) == "plan" and not frame.REWORK.search(text):
+        return (f"{path.name} is a plan already: masterskills:loc-orchestrate builds it. Only one marked "
+                "`**Status:** needs rework` is planned again.")
+    if kind_of(path) != "brainstorm":
+        return None
+    if re.search(r"(?m)^\*\*Status:\*\* open", text):
+        return (f"{path.name} is still open: settle its open points and set it to approved first "
+                "(skills/loc-planning/SKILL.md §2), then start the planner.")
+    problems = hidden_problems(text) if is_hidden(path) else []
+    if problems:
+        return f"{path.name}: {'; '.join(problems)}. Complete it (skills/loc-planning/SKILL.md §1), then start the planner."
+    return None
 
 
 def check(project: Path, agent: str, prompt: str):
@@ -177,22 +125,13 @@ def check(project: Path, agent: str, prompt: str):
     key = match.group(1) if match else None
     for question in open_prd_questions(project):
         if (agent == "orchestrator" and plan_depends(project, prompt, question["source"])) or (
-                agent == "planner" and key and is_for(question["source"], key)):
+                agent == "planner" and key in ANY_NUMBER.findall(question["source"])):
             return (f"the PRD question {question['path']} is still open; ask it with AskUserQuestion, record "
                     f"the answer (core rule 8), then start the {agent} again.")
-    if agent == "planner" and not (key and has_record(project, key)):
-        where = f"loc/state/plan-{key}.md" if key else "the note named by the prompt's Input: line"
-        return (f"no 'PRD check: done {date.today().isoformat()}' line in {where}; run the PRD check of loc-planning first "
-                "(skills/loc-planning/SKILL.md), write that line, then start the planner with an Input: line.")
     if agent == "planner":
-        later = answered_after(project, key)
-        if later:
-            return (f"{', '.join(later)} was answered after the PRD check in loc/state/plan-{key}.md; weigh whether "
-                    "the answer changes the direction, do the PRD check again (skills/loc-planning/SKILL.md §2 step 5), "
-                    "rewrite the 'PRD check: done <date> <time>' line, then start or resume the planner.")
-    if agent == "planner" and needs_criteria(project, key):
-        return (f"no 'Criteria: accepted <date>' line in loc/state/plan-{key}.md; draft the acceptance criteria, ask "
-                "the user to accept them (skills/loc-planning/SKILL.md), write that line, then start the planner.")
+        problem = input_problem(project, key)
+        if problem:
+            return problem
     return None
 
 

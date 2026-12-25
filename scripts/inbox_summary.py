@@ -9,9 +9,10 @@ project without `loc/inbox/` gives an empty list, not an error.
 
 Prints JSON to stdout:
     {"project": ..., "has_inbox": bool,
-     "inbox": [{"path", "number", "type", "user", "title", "template"}], "state": [path, ...]}
+     "inbox": [{"path", "number", "type", "user", "title", "template", "hidden"}], "state": [path, ...]}
 
-`template` is true when the file still holds its template's first placeholder.
+`template` is true when the file still holds its template's first placeholder; `hidden` for a brainstorm
+`loc-planning` made from the user's words.
 """
 
 import argparse
@@ -25,6 +26,7 @@ NAME = re.compile(r"^(\d{3,})-(?:(U)-)?([a-z]+)[-.]")
 HTML_TITLE = re.compile(r"<title>\s*\d+\s*[—-]+\s*(.*?)\s*</title>", re.S)
 TITLE = re.compile(r"^#\s+\d+\s*[—-]+\s*(.+?)\s*$")
 SOURCE = re.compile(r"(?m)^\*\*Source:\*\*[ \t]*(.*)$")
+HIDDEN = re.compile(r"(?m)^\*\*Hidden:\*\*")
 PLACEHOLDER = re.compile(r"^<(?!!--)[^\n]*>$", re.M)  # a template comment is no placeholder
 TEMPLATES = Path(__file__).resolve().parent.parent / "templates" / "loc" / "inbox"
 
@@ -56,6 +58,14 @@ def read_title(path: Path) -> str:
     except (OSError, UnicodeDecodeError):
         pass
     return ""
+
+
+def is_hidden(path: Path) -> bool:
+    """A brainstorm `loc-planning` made from the user's words; it is never the active one."""
+    try:
+        return bool(HIDDEN.search(path.read_text(encoding="utf-8")))
+    except (OSError, UnicodeDecodeError):
+        return False
 
 
 def open_prd_questions(project: Path) -> list:
@@ -100,6 +110,7 @@ def summarize(project: Path) -> dict:
                 "user": bool(match and (match.group(2) or match.group(3) == "question")),
                 "title": read_title(path),
                 "template": bool(match) and is_template(path, match.group(3)),
+                "hidden": bool(match) and match.group(3) == "brainstorm" and is_hidden(path),
             })
         inbox.sort(key=lambda item: not item["user"])
 

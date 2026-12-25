@@ -26,11 +26,8 @@ class PlanningTest(unittest.TestCase):
         self.assertIn("`easy` 24, `medium` 16, `hard` 12", read("skills/loc-planning/references/plan.md"))
 
     def test_criteria_come_from_the_input(self):  # AC-17, AC-24, AC-25, AC-39
-        skill = read("skills/loc-planning/SKILL.md")
-        for part in ("in one `AskUserQuestion` call", "`Criteria: accepted <date>`", "A hook refuses the planner without it."):
-            self.assertIn(part, skill)
         plan = read("skills/loc-planning/references/plan.md")
-        for part in ("`- AC-NN (added in run): …`", "the note's `Criteria: accepted <date>` line holds them",
+        for part in ("`- AC-NN (added in run): …`", "copy those of the decisions the plan covers",
                      "each `K<n>` of its milestones becomes an `AC-NN`, no question"):
             self.assertIn(part, plan)
         self.assertNotIn("**Criteria:**\n- K1", plan)

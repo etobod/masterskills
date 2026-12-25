@@ -166,13 +166,11 @@ class TextTest(unittest.TestCase):
         self.assertIn("scripts/prd_lint.py", prd)
         self.assertIn("**rewrite**", read(ROOT / "agents/architect.md"))
 
-    def test_the_prd_check_lists_what_goes_away(self):  # AC-01
+    def test_the_draft_lists_what_goes_away(self):  # AC-01
         prd = read(ROOT / "skills/loc-planning/references/prd.md")
-        before = prd.split("**Before the plan**", 1)[1]
-        self.assertIn("**What goes away.**", before)
-        self.assertIn("grep `loc/PRD.md` and `CLAUDE.md`", before)
-        for name in ("**Goes away**", "**Changes**", "**Is added**"):
-            self.assertIn(name, before)
+        draft = prd.split("## 1. Draft", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("**What goes away.**", draft)
+        self.assertIn("grep both files for each", draft)
         self.assertIn("never into the PRD", prd)
 
     def test_code_answers_are_cited_not_asked(self):  # AC-03
@@ -190,12 +188,10 @@ class TextTest(unittest.TestCase):
             self.assertNotIn("for the user to accept", text, path)
             self.assertIn("in plain words", text, path)
 
-    def test_a_direction_change_reopens_the_prd_check(self):  # AC-02
-        skill = read(ROOT / "skills/loc-planning/SKILL.md")
-        questions = skill.split("## 4. Questions", 1)[1]
-        self.assertIn("After every answer round rewrite the record", questions)
-        self.assertIn("`Input: <key>`", questions)
-        self.assertIn('date "+%Y-%m-%d %H:%M:%S"', skill)
+    def test_an_answer_becomes_a_basis_of_the_draft(self):  # AC-02
+        prd = read(ROOT / "skills/loc-planning/references/prd.md")
+        self.assertIn("it runs after every later edit of a copy too", prd)
+        self.assertIn("- **Yes**: the question's number is the basis.", prd)
 
 
 if __name__ == "__main__":

@@ -3,14 +3,14 @@
 What the project is for and where it is heading. Only what is current.
 
 - `## Goal`, `## Core idea` and `## Scenarios` are fixed: they never move into a plan. The
-  review judge weighs by them what a fix really gives the project. `loc-planning`
-  proposes every change to them in conversation and writes it only after the
-  user agrees.
+  review judge weighs by them what a fix really gives the project. A filled one
+  changes only on what the user accepted: an approved brainstorm or an answered
+  question. `loc-planning` writes it once the plan has passed its gate.
 - `## Directions` are ideas waiting for a plan. The fragment a plan is made from
   moves in full into that plan's `## PRD fragment` section and disappears from here.
   What was done is told by `loc/MEMORY.md`.
 - `## Decisions` are lasting choices later plans follow and cite (`D-01`)
-  instead of restating them. `loc-planning` adds one after the user agrees.
+  instead of restating them. `loc-planning` adds one the user's decisions settle.
 - `## Priorities` is written only by the user. The `pm` agent orders the
   queue of plans by it.
 - `## Course` appears at the end while `loc-director` works: the course the user

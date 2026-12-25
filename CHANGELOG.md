@@ -2,6 +2,13 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.38.0 — 2026-12-25
+
+- **`loc/PRD.md` and `CLAUDE.md` change without a wall of text.** `loc-planning` used to show the full wording of every entry and ask for a click before the plan. Now the planner drafts the changes in copies of both files (`scripts/frame_draft.py`), names the accepted decision each one follows from, and its agents weigh the plan by the copies. After the plan's gate the `architect` checks how the entries are written, the `judge` whether you accepted them, and both files are written in one step or not at all. The report says what changed in at most five lines; the plan keeps the old wording.
+- **You are asked only about what you never agreed to.** A plan that would remove something the input does not mention stops at once with one question in plain words: what happens, how it came out, what a "no" means.
+- **Every plan has an input you accepted.** `loc-planning` called with a sentence, or after a talk, first writes a brainstorm from it by itself: each decision quotes your words, what the model added is marked as an assumption. It does not touch the active brainstorm and ends in `loc/inbox/done/`. An assumption can only add a detail, never remove or rewrite a point; neither it nor a review finding can change the goal, the core idea, the scenarios or the priorities.
+- `agent_gate` checks the planner's input instead of a note saying that a check was done: an unanswered question or a plan that needs no rework is refused too.
+
 ## 2.37.5 — 2026-12-25
 
 - **One active brainstorm, enforced.** `next_number.py --type brainstorm` created a second brainstorm without a word, and an approved one looked finished. The script now refuses while `loc/inbox/` holds one, open or approved, and names the one to continue; `--separate` with the user's words asking for it creates another. `loc-brainstorm` never offers a separate one, and the session start list says that an approved brainstorm stays active until it is planned.

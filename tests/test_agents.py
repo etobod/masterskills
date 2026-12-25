@@ -61,10 +61,16 @@ class DecisionSkillsTest(unittest.TestCase):
         self.assertIn("## Decisions", prd)
         self.assertIn("keeps its number and is rewritten in full", prd)
 
-    def test_planning_asks_about_proposed_decisions(self):
-        decisions = read("skills/loc-planning/references/prd.md").split("## `Decisions`")[1]
-        self.assertIn('--type question --slug "decisions"', decisions)
-        self.assertIn("After the answer: write the approved lines to loc/PRD.md ## Decisions.", decisions)
+    def test_entries_are_checked_by_the_architect_then_the_judge(self):  # 033 AC-56
+        review = read("skills/loc-planning/references/prd.md").split("## 4. Review and write", 1)[1]
+        architect = review.index("The `architect` agent, `Mode: entries`: the paths of both copies and of `changes.md`")
+        judge = review.index("The `judge` agent, `Mode: entries`: the same paths, the input, the plan.")
+        self.assertLess(architect, judge)
+        self.assertIn("Any edit of a copy makes both reviews start again", review)
+        self.assertIn("## Entries", read("agents/architect.md"))
+        entries = read("agents/judge.md").split("## Mode: entries", 1)[1].split("\n## ", 1)[0]
+        for part in ("**allowed**", "**not allowed**", "missing — <file, section>"):
+            self.assertIn(part, entries)
 
     def test_triage_says_how_to_fix_rounds_4_to_6(self):  # 024 B-54, B-58
         architect = read("agents/architect.md")
@@ -103,7 +109,7 @@ class DecisionSkillsTest(unittest.TestCase):
         self.assertNotIn("the user tracks their own questions", rules)
         self.assertIn("a question the user may miss never does", rules)
         self.assertIn("When work waits on one, also ask it with `AskUserQuestion`", rules)
-        self.assertIn("a filled one changes only with the user's consent in a `PRD:` `question` file", rules)
+        self.assertIn("a filled one changes only on a basis the user accepted", rules)
         orchestrate = read("skills/loc-orchestrate/references/run.md")
         for marker in ("--add <dir>", "--leave <dir>", ".gitignore"):
             self.assertIn(marker, orchestrate)

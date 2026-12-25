@@ -36,7 +36,7 @@ class PlannerAgentTest(unittest.TestCase):
         rule = [line for line in agent.splitlines() if "`Status: waiting: questions`" in line and "note" in line]
         self.assertTrue(rule, "no rule to write the note before returning questions")
         self.assertIn("`file:line`", rule[0])
-        self.assertIn("Keep its `PRD check: done` line", rule[0])
+        self.assertIn("are never edited by hand", agent)
         self.assertRegex(agent, r"Delete the note once the plan is written and the input closed")
         report = agent.split("## Report", 1)[1]
         self.assertIn("`Status: waiting: questions`", report)
@@ -45,10 +45,6 @@ class PlannerAgentTest(unittest.TestCase):
     def test_the_planner_never_asks(self):
         for path in sorted((PLANNING / "references").glob("*.md")):
             text = path.read_text(encoding="utf-8")
-            if path.name == "prd.md":
-                before, after = text.split("**Before the plan**", 1)[1].split("\n- **Yes**", 1)
-                self.assertIn("AskUserQuestion", before)
-                text = text.split("**Before the plan**", 1)[0] + after
             self.assertNotIn("AskUserQuestion", text, path.name)
         self.assertNotIn("AskUserQuestion", read("agents/planner.md"))
 
@@ -59,23 +55,13 @@ class PlannerStarterTest(unittest.TestCase):
 
     def test_starter_steps(self):
         skill = self.skill()
-        for part in ("references/prd.md", "PRD check: done",
-                     'Agent(subagent_type: "masterskills:planner"'):
-            self.assertIn(part, skill)
         frame = skill.index("scripts/frame.py")
-        check = skill.index("references/prd.md")
-        record = skill.index("PRD check: done")
+        approved = skill.index("set `**Status:** approved <date>`")
         start = skill.index('Agent(subagent_type: "masterskills:planner"')
-        self.assertLess(frame, check)
-        self.assertLess(check, record)
-        self.assertLess(record, start)
-        self.assertIn("loc/state/plan-<key>.md", skill)
-        # The key is a slug: plain text and `fix N` reach the planner only through the note (M3 review).
-        self.assertIn("also `Task:` with the text or the chosen `enough` line", skill)
-        self.assertIn("whose text is the note's `Task:` line", read("skills/loc-planning/references/plan.md"))
+        self.assertLess(frame, approved)
+        self.assertLess(approved, start)
         # A PRD: question raised after the gate comes with a finished plan: still asked (M3 review).
-        self.assertIn("- `Status: done` → §5; a question file it names (a `PRD:` raised after the gate) → §4 first.",
-                      skill)
+        self.assertIn("- `Status: done` → §5; a question file it names → §4 first.", skill)
         prompt = skill[start:].split(")", 1)[0]
         for line in ("Input: <key>", "Note: loc/state/plan-<key>.md",
                      "Procedure: ${CLAUDE_PLUGIN_ROOT}/skills/loc-planning/references/plan.md"):
@@ -106,24 +92,17 @@ class PlannerStarterTest(unittest.TestCase):
                       read("skills/loc-planning/references/plan.md"))
 
 
-    def test_a_resumed_question_keeps_its_key(self):
-        # A run from an answered question must find the note and divergent log of the first run (017 #1).
-        skill = self.skill()
-        planned = "An answered `PRD:` or `Pick:` question whose `**Source:**` is not a plan is planned from that input."
-        self.assertIn(planned, skill)
-        after = skill.split(planned, 1)[1]
-        self.assertTrue(after.startswith(" Its key is the `key <key>` its `**Source:**` names, else the number of that input, never the question's own."))
-        # An ordinary answered question keeps its own number as the key: only the resumed PRD:/Pick: case loses it (final review).
-        self.assertIn("The **key** names the run: the inbox number (`014`), else a short slug of the PRD heading or the text (`csv-export`).", skill)
-        # The resume command names an answered question, which core rule 8 moved to loc/inbox/done/ (M1 review).
-        self.assertIn("find the file in `loc/inbox/`, an answered question in `loc/inbox/done/`.", skill)
+    def test_the_key_is_always_an_inbox_number(self):  # 033 B-60
+        self.assertIn("The planner always gets an inbox file, and its number is the **key** of the run.", self.skill())
+        self.assertIn("The key is the number of the input, a file in `loc/inbox/` (an answered `question`: `loc/inbox/done/`)",
+                      read("skills/loc-planning/references/plan.md"))
 
 
 class PlannerProcedureTest(unittest.TestCase):
     def test_procedure_sections(self):
         plan = read("skills/loc-planning/references/plan.md")
         for heading in ("## 2. Read the code", "## 3. The judge", "## 4. Unknowns", "## 5. Write the plan",
-                        "## 6. Gate", "## 7. Close the input", "## 8. Report"):
+                        "## 6. Gate", "## 7. Write the documents, close the input", "## 8. Report"):
             self.assertIn(heading, plan)
         self.assertIn("`architect` agent in Decide mode", plan)
         for part in ("check_plan.py", "`rubber-duck`", "brainstorm_close.py", "memory_index.py", "plan_queue.py --set",

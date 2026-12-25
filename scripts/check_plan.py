@@ -396,8 +396,9 @@ DECISION = re.compile(r"\bD-\d{2,}\b")
 QUESTION = re.compile(r"\b\d{3,}-(?:U-)?question-")
 
 
-def check_decisions(text: str, issues: list) -> None:
-    """A decision the plan proposes waits for the user in a question file, never only in a report."""
+def check_decisions(text: str, issues: list, drafts: bool = True) -> None:
+    """A decision the plan cites is in the PRD, in the draft of the planning run (`frame_draft.py`; not when the
+    plan is about to be built: then the draft must be in the PRD already), or waits for the user in a question."""
     if QUESTION.search(text):
         return
     try:
@@ -406,11 +407,16 @@ def check_decisions(text: str, issues: list) -> None:
         prd = ""
     fragment = "\n".join(sections_of(text).get("PRD fragment", []))
     known = set(DECISION.findall(prd)) | set(DECISION.findall(fragment))
+    source = re.search(r"^\*\*Source:\*\*(.*)$", text, re.MULTILINE)
+    for number in re.findall(r"(?<![\w-])(\d{3,})-", source.group(1)) if source and drafts else []:
+        draft = project_dir() / "loc" / "state" / f"draft-{number}" / "PRD.draft.md"
+        if draft.is_file():
+            known |= set(DECISION.findall(draft.read_text(encoding="utf-8", errors="replace")))
     new = sorted(set(DECISION.findall(text)) - known)
     if new:
-        issues.append({"line": 0, "problem": f"{', '.join(new)} not in loc/PRD.md ## Decisions: a proposed decision "
-                       "goes into one question file (`next_number.py --type question --slug \"decisions\"`, "
-                       "references/prd.md) and the plan names that file"})
+        issues.append({"line": 0, "problem": f"{', '.join(new)} not in loc/PRD.md ## Decisions: a decision that "
+                       "follows from the input goes into the draft of loc/PRD.md (scripts/frame_draft.py, "
+                       "references/prd.md); one the user never accepted stays out of the plan"})
 
 
 def check(text: str) -> dict:
@@ -502,7 +508,7 @@ def own_issues(path: Path) -> list:
     text = path.read_text(encoding="utf-8", errors="replace")
     result = check(text)
     check_review(text, result["issues"])
-    check_decisions(text, result["issues"])
+    check_decisions(text, result["issues"], drafts=False)
     check_ready(text, result["issues"])
     return [issue["problem"] for issue in result["issues"] if not issue.get("format")]
 
@@ -561,7 +567,7 @@ def main() -> int:
         return 2
     result = check(text)
     check_review(text, result["issues"])
-    check_decisions(text, result["issues"])
+    check_decisions(text, result["issues"], drafts=not args.ready)
     check_brainstorm(text, result["issues"])
     check_stuck(text, result["issues"])
     check_join(args.plan, text, result)
