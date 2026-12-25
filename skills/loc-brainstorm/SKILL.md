@@ -14,9 +14,10 @@ Brainstorming only records. **Do not write code, do not write a plan**, even whe
 
 Look for `loc/inbox/*-brainstorm-*.md` (not `loc/inbox/done/`).
 
-- **One exists**: continue it, even if the topic drifted. Add a `### <new topic>` subheading under `## Notes` when it did.
+- **One exists**, open or approved (an approved one stays active until it is planned): continue it, even if the topic drifted or has nothing to do with it. Add a `### <new topic>` subheading under `## Notes` when it did.
 - **Several exist**: continue the one about this topic; if none is, the most recent.
-- **None exists, or the user explicitly asks for a separate one**: create it with the script. Never pick the number yourself.
+- **None exists**: create it with the script. Never pick the number yourself.
+- **The user asks for a separate one**: add `--separate "<their words>"`. Never offer one yourself, and an option they pick is not such a request.
 
 ```sh
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type brainstorm --slug "<topic, few words>" --title "<topic>" --source "conversation" --by loc-brainstorm
@@ -55,7 +56,6 @@ Asked to grill ("grill me", "przepytaj mnie"), lead: one question at a time abou
 
 ## Rules
 
-- One active brainstorm; a second only when the user asks.
 - The file makes sense to someone who missed the conversation.
 - The brainstorm is closed by `loc-planning`, never by this skill.
 

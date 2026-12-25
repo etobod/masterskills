@@ -161,7 +161,7 @@ In Claude Code the code reviewer is its built-in `code-review` skill; the OpenCo
 | Skill | Use it to |
 |---|---|
 | `loc-init` | start a new project with a brainstorm and set up `loc/`, `CLAUDE.md` and `loc/PRD.md` from it; bring an existing project up to date |
-| `loc-brainstorm` | keep the notes and decisions of a design conversation in one file, contradictions and wild ideas included; they are cleared up in one round when you say to go with it; "grill me" to be questioned about an idea |
+| `loc-brainstorm` | keep the notes and decisions of a design conversation in one file (a second one only when you ask for it), contradictions and wild ideas included; they are cleared up in one round when you say to go with it; "grill me" to be questioned about an idea |
 | `loc-planning` | turn a brainstorm, a review or a task into plans with acceptance criteria and milestones; first one round of questions (contradictions, what differs from `loc/PRD.md` and `CLAUDE.md`, criteria to accept), then the `planner` agent writes the plan; your session asks its questions and resumes the same agent |
 | `loc-orchestrate` | execute a plan in the `orchestrator` agent: the milestones with no checks between them, the review and its fixes, `loc-qa`, the journal entry, one commit; your session asks its questions and resumes the same agent |
 | `loc-qa` | write and run the e2e tests of a plan or a change, fix what they find and get a verdict, at any time |

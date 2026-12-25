@@ -2,6 +2,10 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.37.5 — 2026-12-25
+
+- **One active brainstorm, enforced.** `next_number.py --type brainstorm` created a second brainstorm without a word, and an approved one looked finished. The script now refuses while `loc/inbox/` holds one, open or approved, and names the one to continue; `--separate` with the user's words asking for it creates another. `loc-brainstorm` never offers a separate one, and the session start list says that an approved brainstorm stays active until it is planned.
+
 ## 2.37.4 — 2026-12-24
 
 - **OpenCode: agents can start agents.** OpenCode lets an agent start no other agent by default ("Subagent depth limit reached (1)"), so the planner ran without its architect and critic, and the orchestrator without the designer, the reviewers, the judge and QA. The install now sets `experimental.subagent_depth` to 3 in `opencode.json`. A value of your own stays; when it is below 3, the install says what to change.

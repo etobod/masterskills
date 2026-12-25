@@ -60,6 +60,8 @@ def inbox_section(summary: dict, project: Path) -> str:
         kind = item["type"] or "?"
         empty = " — still the empty template: fill it or delete it" if item.get("template") else ""
         user = " — waits for you" if item.get("user") else ""
+        if item["type"] == "brainstorm" and not item.get("user"):
+            user = " — approved, still the active brainstorm until planned: new topics go here"
         lines.append(f"- `{item['path']}` ({kind}) {item['title']}".rstrip() + user + empty)
     if not summary["inbox"]:
         lines.append("Nothing open.")
