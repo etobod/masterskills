@@ -88,6 +88,16 @@ class RunTest(unittest.TestCase):
         self.assertIn("every criterion `added in run` (the user may reject one: it becomes a `deferred` file)",
                       read("skills/loc-orchestrate/references/run.md"))
 
+    def test_the_tests_stay_blind_and_a_cut_run_keeps_what_it_saw(self):  # 033 B-70, AC-70, AC-71
+        # The judge's criterion comes from the review: in the plan before loc-qa it would lead the tests.
+        self.assertIn('Keep it as `"criterion"` in the finding (§4), not in the plan',
+                      read("skills/loc-orchestrate/references/qa.md"))
+        findings = read("skills/loc-qa/references/findings.md")
+        self.assertIn("the judge's `criterion` when the finding has one", findings)
+        # The failure is written down before the fix, or a fixed bug would look like a false alarm.
+        self.assertIn("write its name into `test` now, before any fix", findings)
+        self.assertIn("It passes now: `tested`, without the judge.", findings)
+
     def test_qa_writes_criterion_tests_and_may_edit_the_test_plan(self):  # AC-23, AC-26
         skill = read("skills/loc-qa/SKILL.md")
         for part in ("**No test suite yet**", "Every new test enters the e2e plan of `loc/TEST-PLAN.md`",

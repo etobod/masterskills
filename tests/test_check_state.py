@@ -164,8 +164,9 @@ class CheckStateTest(unittest.TestCase):
             ({"review": {"rounds": 2, "passed": True}, "qa": {"rounds": 1, "passed": True}}, "done", ()),
             ({"review": {"rounds": 6, "passed": False, "left": left},
               "qa": {"rounds": 6, "passed": False, "left": left}}, "done", (left,)),
-            ({"review": {"rounds": 6, "passed": False, "left": stuck}, "qa": {"rounds": 0, "passed": True}},
-             "journal", (stuck,)),
+            # Older than 2.39: fixed within the review, whose gate holds "review_from" from round 2.
+            ({"review": {"rounds": 6, "passed": False, "left": stuck, "review_from": "a" * 40},
+              "qa": {"rounds": 0, "passed": True}}, "journal", (stuck,)),
             ({"review": {"rounds": 4, "passed": False}}, "review", ()),
         )
         for gates, phase, files in good:
@@ -237,7 +238,14 @@ class CheckStateTest(unittest.TestCase):
     def test_a_review_without_a_findings_file_is_refused_only_in_the_new_flow(self):  # 033 B-70
         for phase in ("qa", "journal"):
             self.assertIn("name the findings file", self.findings_check(phase, [], review={"findings": None}))
-        for old in ({"rounds": 2}, {"rounds": 0}):  # an older run, and a run with nothing to review
+            # A review cut and started again counts two rounds: still the new flow.
+            self.assertIn("name the findings file",
+                          self.findings_check(phase, [], review={"findings": None, "rounds": 2}))
+            # An older run cut in the middle of its rounds: its unfixed findings are in no file yet.
+            self.assertIn("name the findings file", self.findings_check(
+                phase, [], review={"findings": None, "rounds": 3, "passed": False, "review_from": "a" * 40}))
+        # An older run that ended its review, and a run with nothing to review.
+        for old in ({"rounds": 2, "review_from": "a" * 40}, {"rounds": 0}):
             self.assertEqual(self.findings_check("journal", [], review={"findings": None, **old}), "")
         self.assertEqual(self.findings_check("done", [], review={"findings": None}), "")
 

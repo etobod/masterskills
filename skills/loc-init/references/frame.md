@@ -10,7 +10,7 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py
 
 ## 1. Draft
 
-**An existing project** (any code, or files in `loc/inbox/`): the `framer` agent reads and drafts, so its reading stays out of this session. **A new project**, with nothing to read but this conversation: draft yourself, by the rules of `references/draft.md`.
+**An existing project** (it has `loc/PRD.md`): the `framer` agent reads and drafts, so its reading stays out of this session. **A new project** (no `loc/PRD.md`, `stage: brainstorm`), whatever code it holds: start no `framer`; draft yourself, by the rules of `references/draft.md`, "The missing parts".
 
 ```
 Agent(subagent_type: "masterskills:framer", prompt: "Missing: <the `missing` list of frame.py, or the `failed` list of migrate.py>
@@ -55,6 +55,6 @@ This first fill of an empty part is the window question; a part that is already 
 The user described the project once; nothing they wrote may be lost.
 
 1. The structure first: `init_project.py` as usual.
-2. The frame from the description: sections 1 to 3 above, in one question. In the same question show what else the description gives for `CLAUDE.md` (`Commands`, `Frontend`, `Limits`, `User language`), filled only where those sections are empty.
+2. The frame from the description: sections 1 to 3 above, in one question. In the same question show what else the description gives for `CLAUDE.md` (`Commands`, `Frontend`, `Limits`, `User language`), filled only where those sections are empty; add it to `loc/tmp/frame-drafts.md` before you ask, so the framer writes it too.
 3. The rest is work: a new brainstorm (`sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type brainstorm --slug "<topic>" --title "<topic>" --source "loc-init description" --by loc-init`; refused because one is active: continue that one). `## Topic`: one paragraph. `## Notes`: the description edited, every fact, name, link and number kept, nothing that went into the frame repeated. `## Open`: each unclear point, with a recommendation when there is one. No decisions: the user has not made any yet.
 4. Report in one line that the user can keep talking in that brainstorm or plan it with `/masterskills:loc-planning <NNN>`.

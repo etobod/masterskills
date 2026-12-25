@@ -1,12 +1,12 @@
 ---
 name: loc-init
-description: Use when the user wants to set up masterskills in a project (optionally filling CLAUDE.md and the PRD's goal from a brainstorm, e.g. "loc-init 001"), or to bring an existing project up to date with the current plugin version (missing loc/ files, CLAUDE.md sections, the loc/ ignore entry or .claude/settings.json keys). Safe to run again.
+description: Use when the user wants to set up masterskills in a project (optionally filling CLAUDE.md and the PRD's goal from a brainstorm, e.g. "loc-init 001"), or to bring an existing project up to date with the current plugin version (missing loc/ files, CLAUDE.md sections, the loc/ ignore entry or .claude/settings.json keys). Safe to rerun.
 argument-hint: "[project directory] [brainstorm number or file | project description]"
 ---
 
 # loc-init
 
-Sets up the project structure. A script does all the work; you run it and report. Given a brainstorm, you then fill the empty sections that describe the project from it.
+Sets up the project structure. A script does the work; you run it and report. Given a brainstorm, you then fill the empty sections from it.
 
 ## Migrate first
 
@@ -46,7 +46,7 @@ The script made or found the project's brainstorm (`brainstorm`), nothing else. 
 
 1. Write into it all you were given (the description, this conversation, a named brainstorm) and what the code shows (`README`, manifest, entry points, tests). Fill each `## Project` line you have a source for; never invent one.
 2. Run the script again. `missing` not empty: refuse, naming each, and go on as `loc-brainstorm`; so on every call.
-3. None missing: draft what the brainstorm lacks of the test command, `Invariants`, `Limits` and `User language` (`references/frame.md` §1), show the drafts, then one blocking `AskUserQuestion`, "Is this everything? Should I set up the project?": `Set up` (recommended) or `Not yet`, which ends here.
+3. None missing: draft what the brainstorm lacks of the test command, `Invariants`, `Limits` and `User language` yourself (`references/draft.md`, "The missing parts"; no `framer` agent), show the drafts, then one blocking `AskUserQuestion`, "Is this everything? Should I set up the project?": `Set up` (recommended) or `Not yet`, which ends here.
 4. `Set up` accepts the drafts: write them under `## Notes`. Then the same command with `--setup`, then "From a brainstorm" with that brainstorm, then the report.
 
 ## From a brainstorm
@@ -64,7 +64,7 @@ The script prints JSON.
   - each `skipped` file with its reason: the user fixes it;
   - each `moved` skill or command: not the plugin's, now in `loc/tmp/`;
   - `format`: each item not `ok`, with its `problem` and `by` (`references/format.md`), or "format 8: every item met".
-  `.claude/settings.json` turns off auto memory (lessons go to `loc/PATTERNS.md`) and AI attribution in commits. Nothing `created` or `updated`: say nothing changed. With a user interface (HTML, UI framework, canvas), fill an empty `## Frontend` yourself, before this report and in the same write as the other `CLAUDE.md` sections (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/design.md`, "Filled by loc-init"). Then point out the next step:
+  `.claude/settings.json` turns off auto memory (lessons go to `loc/PATTERNS.md`) and AI attribution in commits. Nothing `created` or `updated`: say nothing changed. With a user interface (HTML, UI framework, canvas), fill an empty `## Frontend` yourself, unless the `framer` drafted it, before this report and in the same write as the other `CLAUDE.md` sections (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/design.md`, "Filled by loc-init"). Then point out the next step:
   - fill the empty `CLAUDE.md` sections (`Commands` first: skills run those commands and never guess them);
   - fill the empty parts of `loc/PRD.md` (`Goal`, `Core idea`, `Scenarios`, `Directions`); the judge weighs findings against the first three.
 - **`ok: false`.** Show `message`, in the user's language. With `no-git`, `AskUserQuestion`: `Run git init in <dir>` (recommended) or `No`; run `git init "<dir>"`, then the script again. No, or another error: stop.

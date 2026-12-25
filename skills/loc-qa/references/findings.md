@@ -4,9 +4,13 @@ The tests of step 2 are written and have run. `loc/state/<NNN>/findings.json` ho
 
 ## Each open finding
 
-1. **A test fails because of it.** That is its test: step 4 of the skill fixes the code on it.
-2. **No test fails.** The finding shows a behaviour no criterion names. Add `- AC-NN (added in run): <the behaviour>` to the plan, never the bug's own words, and test it as any other criterion, with several inputs, never only the finding's own: a test written for one bug proves only that bug gone. Then run it:
-   - it fails: that is its test;
+**It already has a `test`** (a cut run): that test was seen failing. It passes now: `tested`, without the judge. It fails: step 4 fixes the code on it.
+
+Otherwise:
+
+1. **A test fails because of it.** That is its test: write its name into `test` now, before any fix, the status still `open`; step 4 of the skill fixes the code on it.
+2. **No test fails.** The finding shows a behaviour no criterion names. Add `- AC-NN (added in run): <the behaviour>` to the plan (the judge's `criterion` when the finding has one), never the bug's own words, and test it as any other criterion, with several inputs, never only the finding's own: a test written for one bug proves only that bug gone. Then run it:
+   - it fails: that is its test, written into `test` as above;
    - it passes: the `judge` agent gets the finding, the test with its output, the plan path, `loc/PRD.md` and `CLAUDE.md`. `false`: status `false`, its reason in `note`; the test stays. `fix`: add the input it names. Still passes: no test reaches it (3).
 3. **No test can reach it** (duplicated code, a race, the look), or its `note` says `small, no test`: "Fixes without a test" below.
 

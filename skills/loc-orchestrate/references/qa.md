@@ -35,7 +35,7 @@ Give every finding a category and a verdict (`references/gates.md`). The `judge`
 - `fix`;
 - `enough`;
 - `challenges D-NN`;
-- `fix` with a new criterion: a real defect that breaks no criterion. Add the criterion to the plan's `## Acceptance criteria` as `- AC-NN (added in run): <text>`; `loc-qa` tests it.
+- `fix` with a new criterion: a real defect that breaks no criterion. Keep it as `"criterion"` in the finding (§4), not in the plan: `loc-qa` adds it there when its own tests miss the defect.
 
 A `question` verdict means no document says what is correct. Send it through `leftover.py --part questions` with the judge's recommended text. The work goes on.
 

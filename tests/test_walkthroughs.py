@@ -26,6 +26,11 @@ class WalkthroughTest(unittest.TestCase):
         for rel in ("skills/loc-orchestrate/references/qa.md", "skills/loc-qa/SKILL.md"):
             self.assertNotIn("walkthrough", read(rel).lower(), rel)
 
+    def test_each_scope_has_its_own_diff_file(self):  # 033 B-68: all diffs are made before the one agent starts
+        skill = (ROOT / "skills" / "loc-review" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("--out loc/review/<NNN or date>-<scope>.diff", skill)
+        self.assertNotIn("<NNN or date>.diff", skill)
+
     def test_no_diff_needed_and_the_requirements(self):
         # AC-37
         scope = self.skill.split("  - `Walkthroughs`", 1)[1].split("\n", 1)[0]

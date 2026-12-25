@@ -163,8 +163,9 @@ def agent(source: Path, out: Path) -> str:
     rules = "".join(f"  {key}: allow\n" for key in allowed)
     # "*" would also cover external_directory; keep the plugin's own files readable.
     base = out.resolve().as_posix()
-    # Only an agent that runs a skill reads the skills; the others have their rules in their own file.
-    skills = "allow" if "Skill" in tools else "deny"
+    # Only an agent that runs a skill, or is given a procedure file (they lie in skills/), reads the skills;
+    # the others have their rules in their own file.
+    skills = "allow" if "Skill" in tools or "**Procedure**" in body else "deny"
     rules += (f"  external_directory:\n    \"{base}/masterskills/**\": allow\n"
               f"    \"{base}/skills/**\": {skills}\n")
     head = (f"---\ndescription: {json.dumps(fields.get('description', ''), ensure_ascii=False)}\n"

@@ -457,6 +457,16 @@ class ProjectFrameTest(unittest.TestCase):
         for part in ("**Test command**", "**Invariants**", "**Limits**", "**User language**", "`- none`"):
             self.assertIn(part, draft)
 
+    def test_a_new_project_starts_no_framer(self):  # 033 B-67, AC-67
+        frame = read("skills/loc-init/references/frame.md")
+        self.assertIn("**An existing project** (it has `loc/PRD.md`): the `framer`", frame)
+        self.assertIn("**A new project** (no `loc/PRD.md`, `stage: brainstorm`), whatever code it holds: "
+                      "start no `framer`", frame)
+        skill = read("skills/loc-init/SKILL.md")
+        new = skill[skill.index("## A new project"):skill.index("## From a brainstorm")]
+        self.assertIn('`references/draft.md`, "The missing parts"; no `framer` agent', new)
+        self.assertNotIn("frame.md", new)
+
     def test_repair_question_comes_before_anything_else(self):
         # One blocking question before any work; "no" stops with nothing changed (brainstorm 022 B-15).
         frame = read("skills/loc-init/references/frame.md")

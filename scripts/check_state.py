@@ -249,8 +249,10 @@ def check_findings(data: dict, project: Path, problems: list) -> None:
     where = "gates.review.findings"
     rel = review.get("findings")
     if rel is None:
-        # An older run fixed within the review: more than one round, or it is over.
-        if review.get("rounds") == 1 and phase in ("qa", "journal"):
+        # An older run fixed within the review: from round 2 its gate holds "review_from". `rounds` alone
+        # proves nothing: a review cut and started again counts two rounds in the new flow as well.
+        older = "review_from" in review and finished_gate(review)
+        if review.get("rounds") and not older and phase in ("qa", "journal"):
             problems.append(f"{where}: name the findings file, loc/state/<NNN>/findings.json, "
                             "`[]` when nothing is to fix (references/qa.md)")
         return

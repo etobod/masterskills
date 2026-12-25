@@ -31,8 +31,10 @@ Every review here is the user's own: it reports, it never fixes. A plan run's re
 Write the diff to a file and list the changed files (`loc/inbox/` is left out; without `--to` the end is a fresh snapshot):
 
 ```sh
-sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/review_diff.py --from <from|empty> [--to <to>] --out loc/review/<NNN or date>.diff [--paths <paths>] [--exclude <paths>]
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/review_diff.py --from <from|empty> [--to <to>] --out loc/review/<NNN or date>-<scope>.diff [--paths <paths>] [--exclude <paths>]
 ```
+
+`<scope>` is a word of its own for each scope or directory reviewed (`product`, `tests`, `tests-api`): two diffs under one name overwrite each other.
 
 Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`, so the plugin's permissions cover it.
 

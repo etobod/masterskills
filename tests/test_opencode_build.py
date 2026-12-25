@@ -149,6 +149,19 @@ class OpenCodeBuildTest(unittest.TestCase):
         self.assertIn('task(subagent_type: "framer"', frame)
         self.assertIn("one fresh framer with the same prompt as §1", frame)
 
+    def test_an_agent_can_read_its_procedure(self):
+        # A procedure file lies in skills/: an agent denied that directory starts with nothing to follow.
+        out = self.built()
+        given = 0
+        for skill in (out / "skills").rglob("*.md"):
+            for name, path in re.findall(r'task\(subagent_type: "([\w-]+)", prompt: "[^"]*?Procedure: (\S+?\.md)"',
+                                         skill.read_text(encoding="utf-8")):
+                given += 1
+                self.assertTrue(Path(path).is_file(), path)
+                head = front((out / "agents" / f"{name}.md").read_text(encoding="utf-8"))
+                self.assertIn(f'"{out.resolve().as_posix()}/skills/**": allow', head, name)
+        self.assertEqual(given, 5)  # planner, orchestrator, debugger, framer, reviewer
+
     def test_resume_is_a_fresh_task(self):
         # OpenCode has no SendMessage: the answers go on in a fresh agent from the note or the state file.
         out = self.built()
