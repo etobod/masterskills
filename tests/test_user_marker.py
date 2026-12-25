@@ -51,6 +51,49 @@ class NextNumberTest(unittest.TestCase):
                          "004")
 
 
+class OneBrainstormTest(unittest.TestCase):
+    def files(self, cwd):
+        return sorted(path.name for path in (cwd / "loc" / "inbox").glob("*.md"))
+
+    def test_a_second_one_is_refused_and_the_first_named(self):
+        for name in ("004-U-brainstorm-look.md", "004-brainstorm-look.md"):  # open, approved
+            cwd = project(self)
+            (cwd / "loc" / "inbox" / name).write_text("# 004\n", encoding="utf-8")
+            result = create(cwd, "brainstorm")
+            self.assertEqual(result.returncode, 1, name)
+            self.assertEqual(json.loads(result.stdout)["path"], f"loc/inbox/{name}")
+            self.assertEqual(self.files(cwd), [name])
+
+    def test_other_files_do_not_block_it(self):
+        cwd = project(self)
+        inbox = cwd / "loc" / "inbox"
+        (inbox / "done").mkdir(exist_ok=True)
+        (inbox / "done" / "001-brainstorm-old.md").write_text("# 001\n", encoding="utf-8")
+        (inbox / "002-plan-1-easy-brainstorm-list.md").write_text("# 002\n", encoding="utf-8")
+        self.assertEqual(json.loads(create(cwd, "brainstorm").stdout)["path"], "loc/inbox/003-U-brainstorm-x.md")
+
+    def test_the_words_of_the_user_allow_a_separate_one(self):
+        cwd = project(self)
+        create(cwd, "brainstorm")
+        self.assertNotEqual(create(cwd, "brainstorm", "--separate", " ").returncode, 0)
+        self.assertNotEqual(create(cwd, "plan", "--separate", "a new file, please").returncode, 0)
+        self.assertEqual(len(self.files(cwd)), 1)
+        out = json.loads(create(cwd, "brainstorm", "--separate", "a new file, please").stdout)
+        self.assertIn('"a new file, please"', (cwd / out["path"]).read_text(encoding="utf-8"))
+
+    def test_session_start_says_an_approved_one_is_still_active(self):
+        cwd = project(self)
+        for name, active in (("004-brainstorm-look.md", True), ("005-U-brainstorm-x.md", False), ("006-deferred-y.md", False)):
+            (cwd / "loc" / "inbox" / name).write_text(f"# {name[:3]} — X\n", encoding="utf-8")
+        env = {**os.environ, "CLAUDE_PROJECT_DIR": str(cwd)}
+        out = subprocess.run([sys.executable, "-B", str(ROOT / "hooks" / "session_start.py")], input="{}",
+                             capture_output=True, text=True, encoding="utf-8", cwd=cwd, env=env)
+        text = json.loads(out.stdout)["hookSpecificOutput"]["additionalContext"]
+        lines = {line.split("inbox/")[1][:3]: line for line in text.splitlines() if line.startswith("- `loc/inbox/")}
+        self.assertEqual({k: "still the active brainstorm" in v for k, v in lines.items()},
+                         {"004": True, "005": False, "006": False})
+
+
 class OwnerTest(unittest.TestCase):
     def test_rename_by_number(self):
         cwd = project(self)

@@ -35,7 +35,7 @@ OVERRIDES = {
     "skills/loc-review/SKILL.md": 1300,
     "skills/loc-qa/SKILL.md": 1250,
     "skills/loc-director/SKILL.md": 930,
-    "skills/loc-brainstorm/SKILL.md": 850,
+    "skills/loc-brainstorm/SKILL.md": 900,
     "skills/loc-init/references/frame.md": 960,
     "skills/loc-init/SKILL.md": 870,
     "skills/loc-orchestrate/references/design.md": 850,

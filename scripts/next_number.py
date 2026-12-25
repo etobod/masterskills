@@ -15,6 +15,10 @@ current time filled in. An existing file is never overwritten. `--what`, `--why`
 `--when` fill the sections of a `deferred` file in the same step, so it is never
 left as the empty template; for a type without that section they are an error.
 
+One brainstorm is active at a time, an approved one too until it is planned: while `loc/inbox/`
+holds one, `--type brainstorm` creates nothing, names it in `path` and exits 1. `--separate`
+with the user's words asking for another one creates it, and keeps the words in Source.
+
 Prints JSON to stdout:
     {"number": "006", "now": "2026-01-15 14:30"}
     {"number": "006", "now": ..., "path": "loc/inbox/006-plan-csv-export.md", "created": true}
@@ -34,6 +38,7 @@ TEMPLATES = PLUGIN_ROOT / "templates" / "loc" / "inbox"
 TYPES = ["brainstorm", "plan", "question", "deferred", "review", "stuck", "user"]
 USER_TYPES = {"question", "brainstorm", "user"}  # always wait for the user when created
 NUMBER = re.compile(r"^(\d{3,})-")
+BRAINSTORM = re.compile(r"^\d{3,}-(?:U-)?brainstorm-")
 SECTIONS = {"what": "What was deferred", "why": "Why not now", "when": "When to return"}
 
 
@@ -54,6 +59,12 @@ def next_number(project: Path) -> str:
         if (match := NUMBER.match(path.name))
     ]
     return f"{max(numbers, default=0) + 1:03d}"
+
+
+def active_brainstorms(project: Path) -> list[str]:
+    inbox = project / "loc" / "inbox"
+    return sorted(path.relative_to(project).as_posix() for path in inbox.glob("*.md")
+                  if BRAINSTORM.match(path.name))
 
 
 def slugify(text: str) -> str:
@@ -78,6 +89,8 @@ def main() -> int:
                         "(Recommended by), e.g. 'loc-orchestrate', 'architect (Triage)'")
     parser.add_argument("--user", action="store_true",
                         help="mark a deferred, review or stuck file as waiting for the user (U)")
+    parser.add_argument("--separate", metavar="WORDS",
+                        help="the user's own words asking for another brainstorm while one is active")
     for option, heading in SECTIONS.items():
         parser.add_argument(f"--{option}", help=f"text of the '{heading}' section")
     args = parser.parse_args()
@@ -94,6 +107,16 @@ def main() -> int:
             parser.error("--type needs --by: who created the file, or who recommends for a question")
         if args.user and args.type == "plan":
             parser.error("--user: a plan never waits for the user")
+        words = " ".join((args.separate or "").split())
+        if args.separate is not None and (args.type != "brainstorm" or not words):
+            parser.error("--separate: only for a brainstorm, with the user's words asking for it")
+        if args.type == "brainstorm" and not words and (active := active_brainstorms(project)):
+            print(json.dumps({"path": active[-1], "active": active, "created": False, "error": "active brainstorm",
+                              "message": "Continue it: a new topic is a `### ` heading under its `## Notes`; an "
+                                         "approved one goes back to open (inbox_owner.py --user). Only when the user "
+                                         "asked for a separate one: --separate \"<their words>\"."}))
+            return 1
+        source = f'{args.source}; separate, the user: "{words}"' if words else args.source
         slug = slugify(args.slug or args.title)
         if not slug:
             parser.error(f"{'--slug' if args.slug else '--title'} has no usable characters for the file name; "
@@ -106,7 +129,7 @@ def main() -> int:
             return 1
         text = (TEMPLATES / f"{args.type}.md").read_text(encoding="utf-8")
         for key, value in (("{NNN}", number), ("{TITLE}", args.title),
-                           ("{DATE}", now), ("{SOURCE}", args.source),
+                           ("{DATE}", now), ("{SOURCE}", source),
                            ("{BY}", (args.by or "").strip())):
             text = text.replace(key, value)
         for option, heading in SECTIONS.items():
