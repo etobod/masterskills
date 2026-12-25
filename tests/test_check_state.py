@@ -11,6 +11,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 # Scratch projects stay inside the repository (nothing is written outside it), in an ignored directory.
 SCRATCH = ROOT / "tmp" / "scratch" / "tests"
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import check_state  # noqa: E402
 
 
 def state(gates: dict) -> dict:
@@ -188,6 +191,55 @@ class CheckStateTest(unittest.TestCase):
         gates = {"review": {"rounds": 1, "passed": True}, "qa": {"rounds": 1, "passed": False, "left": left}}
         code, out = self.run_check(self.finished("done", gates), closed_open, (left,))
         self.assertIn("always closes to done", "\n".join(out["problems"]))
+
+    def findings_check(self, phase: str, items, review: dict = None, qa: dict = None) -> str:
+        """The problems check_state.py reports for a run whose findings file holds `items`."""
+        rel = "loc/state/007/findings.json"
+        data = self.finished(phase, {"review": {"rounds": 1, "passed": True, "findings": rel, **(review or {})},
+                                     "qa": {"rounds": 1, "passed": True, **(qa or {})}})
+        if phase == "qa":
+            del data["gates"]["qa"]
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=SCRATCH) as tmp:
+            path = Path(tmp) / rel
+            path.parent.mkdir(parents=True)
+            path.write_text(items if isinstance(items, str) else json.dumps(items), encoding="utf-8")
+            problems = []
+            check_state.check_findings(data, Path(tmp), problems)
+        return "\n".join(problems)
+
+    def test_a_finding_keeps_its_outcome_until_the_plan_is_done(self):  # 033 B-70, AC-70, AC-71
+        def item(status: str, **more) -> dict:
+            return {"id": "F1", "where": "app.py:3", "what": "wrong greeting", "status": status, **more}
+
+        self.assertEqual(self.findings_check("journal", []), "")
+        self.assertEqual(self.findings_check("qa", [item("open")]), "")
+        for phase in ("journal", "done"):
+            self.assertIn("F1: still open", self.findings_check(phase, [item("open")]))
+        self.assertEqual(self.findings_check("journal", [item("tested", test="test_app.py::test_hi")]), "")
+        self.assertIn("tested needs 'test'", self.findings_check("journal", [item("tested")]))
+        for status in ("untested", "false"):
+            self.assertIn(f"{status} needs 'note'", self.findings_check("journal", [item(status)]))
+            self.assertEqual(self.findings_check("journal", [item(status, note="why")]), "")
+        self.assertIn("no gate names the file", self.findings_check("journal", [item("left")]))
+        self.assertEqual(self.findings_check("journal", [item("left")], qa={"left": "loc/inbox/008-U-x.md"}), "")
+
+    def test_a_malformed_findings_file_is_refused(self):  # 033 B-70
+        good = {"id": "F1", "where": "app.py:3", "what": "x", "status": "open"}
+        self.assertIn("F1 is there twice", self.findings_check("qa", [good, good]))
+        self.assertIn("each a text", self.findings_check("qa", [{"id": "F1"}]))
+        self.assertIn("status 'fixed'", self.findings_check("qa", [{**good, "status": "fixed"}]))
+        self.assertIn("expected a list", self.findings_check("qa", {}))
+        self.assertIn("cannot be read", self.findings_check("qa", "{"))
+        self.assertIn("this plan's number",
+                      self.findings_check("qa", [], review={"findings": "loc/state/008/findings.json"}))
+
+    def test_a_review_without_a_findings_file_is_refused_only_in_the_new_flow(self):  # 033 B-70
+        for phase in ("qa", "journal"):
+            self.assertIn("name the findings file", self.findings_check(phase, [], review={"findings": None}))
+        for old in ({"rounds": 2}, {"rounds": 0}):  # an older run, and a run with nothing to review
+            self.assertEqual(self.findings_check("journal", [], review={"findings": None, **old}), "")
+        self.assertEqual(self.findings_check("done", [], review={"findings": None}), "")
 
     def test_qa_phase_is_valid(self):
         code, out = self.run_check({**state({"qa": {"rounds": 1, "passed": False, "stuck": None}}), "phase": "qa"})

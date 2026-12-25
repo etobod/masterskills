@@ -44,7 +44,7 @@ A failed gate ends in `stuck`, not in a stop. Before stopping, `next_action` say
 
 ## 5. At the end
 
-1. **The review** (`review`, `phase: review`) and **2. `loc-qa`** (`qa`, `phase: qa`), once, after the review: `references/qa.md`. Every plan has both. `loc-qa`'s fixes are the last code changes.
+1. **The review** (`review`, `phase: review`) and **2. `loc-qa`** (`qa`, `phase: qa`), once, after the review: `references/qa.md`. Every plan has both. The review finds, `loc-qa` tests and fixes: its fixes are the last code changes.
 3. **Close the plan**, always: first close what it resolved (`references/stuck.md`); then `**Status:**` → `done <date>`, moved to `loc/inbox/done/` with `mv`. Under `## Resolution`: `done <date>`, one line per milestone (`M1 ✅`, or `M2 ⚠️ → loc/inbox/NNN-U-user-…`), deviations, every criterion `not met` (`Unmet: AC-03 — <why>`) and the U file of what is left. Update `plan` in the state file, set `phase: journal`.
 4. **Patterns.** Add to `loc/PATTERNS.md` what failed during the plan and worked another way (rule 10), no limit on entries.
 5. **Journal**, in a clean context: `Agent(subagent_type: "masterskills:journal", prompt: "Plan: <plan path in loc/inbox/done/>\nState: loc/state/<NNN>.json\nPlugin: ${CLAUDE_PLUGIN_ROOT}")`. It writes the plan's diary entry, nothing else.

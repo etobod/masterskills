@@ -15,7 +15,7 @@
       ],
       "gates": {                                 # "M1/search", "review", "qa"; "M1/proof", "M1/design" from older runs
         "M1/search": {"rounds": 3, "passed": false, "stuck": "plan", "log": "loc/state/018/search-M1.md"},
-        "review": {"rounds": 6, "passed": false, "left": "loc/inbox/019-U-user-plan-018-csv.md"},
+        "review": {"rounds": 1, "passed": true, "findings": "loc/state/018/findings.json"},
         "qa": {"rounds": 1, "passed": true}
       },
       "deviations": [{"milestone": "M1", "rule": 1-4, "note": "...",
@@ -27,7 +27,12 @@
 
 The current flow: no checks inside a milestone; the plan's end is the
 review (gate `review`), then `loc-qa` (gate `qa`), as
-skills/loc-orchestrate/references/qa.md says. Both follow the golden rule:
+skills/loc-orchestrate/references/qa.md says. The review runs once, fixes
+nothing and names its findings file in `findings`, a list of {"id", "where",
+"what", "status"}; loc-qa gives each its outcome (`tested` with `test`,
+`untested` or `false` with `note`, `left`), and `journal` and `done` refuse one
+still `open`. A run of 2.38 or older fixed within the review and has no
+findings file. loc-qa follows the golden rule, as that older review did:
 at most 6 rounds (3 alone, 3 with the architect); what is left goes to the
 file `leftover.py` wrote (a `U` file, or a stuck file in a course), named in
 the gate's `left`. They have no `stuck` or `triage`. A failed round 6 of the
@@ -88,6 +93,8 @@ PLAN = re.compile(r"^loc/inbox/(done/)?(\d{3,})-plan-[^/]+\.md$")
 GATE = re.compile(r"^(M\d+)/(proof|search|design)$|^(review|qa)$")
 SEARCH_LOG = re.compile(r"^loc/state/\d{3,}/search-M\d+\.md$")
 LEFT = re.compile(r"^loc/inbox/(done/)?(\d{3,})-(U-user|U-stuck|stuck)-[^/]+\.md$")
+FINDINGS = re.compile(r"^loc/state/(\d{3,})/findings\.json$")
+OUTCOMES = {"open": None, "tested": "test", "untested": "note", "false": "note", "left": None}
 STUCK = re.compile(r"^loc/inbox/(done/)?(\d{3,})-(U-)?stuck-[^/]+\.md$")
 NOTES = "Review notes"
 NOTE = re.compile(r"^- (non-blocking|suggestion|unrealistic|enough|let go) \((M\d+ (?:code-review|design)|review|qa|final-review|planning|architect)\): (.+)$")
@@ -231,6 +238,56 @@ def check_golden(name: str, gate: dict, project: Path, problems: list) -> None:
     elif not any(any((project / "loc" / folder).glob(f"{match.group(2)}-*.md"))
                  for folder in ("inbox", "inbox/done")):
         problems.append(f"gates.{name}.left: {left} does not exist")
+
+
+def check_findings(data: dict, project: Path, problems: list) -> None:
+    """The review's findings file: well formed, and nothing `open` once loc-qa is over."""
+    gates = data["gates"]
+    review, phase = gates.get("review"), data.get("phase")
+    if not isinstance(review, dict):
+        return
+    where = "gates.review.findings"
+    rel = review.get("findings")
+    if rel is None:
+        # An older run fixed within the review: more than one round, or it is over.
+        if review.get("rounds") == 1 and phase in ("qa", "journal"):
+            problems.append(f"{where}: name the findings file, loc/state/<NNN>/findings.json, "
+                            "`[]` when nothing is to fix (references/qa.md)")
+        return
+    match = FINDINGS.match(str(rel))
+    plan = PLAN.match(str(data.get("plan")))
+    if not match or (plan and match.group(1) != plan.group(2)):
+        problems.append(f"{where}: expected loc/state/<this plan's number>/findings.json")
+        return
+    try:
+        items = json.loads((project / rel).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as error:
+        problems.append(f"{where}: {rel} cannot be read: {error}")
+        return
+    if not isinstance(items, list):
+        problems.append(f"{rel}: expected a list")
+        return
+    seen = set()
+    for index, item in enumerate(items, 1):
+        if not (isinstance(item, dict) and all(isinstance(item.get(k), str) and item[k].strip()
+                                               for k in ("id", "where", "what", "status"))):
+            problems.append(f'{rel} [{index}]: expected "id", "where", "what" and "status", each a text')
+            continue
+        name, status = item["id"], item["status"]
+        if name in seen:
+            problems.append(f"{rel}: {name} is there twice")
+        seen.add(name)
+        if status not in OUTCOMES:
+            problems.append(f"{rel} {name}: status {status!r}, expected one of {sorted(OUTCOMES)}")
+            continue
+        key = OUTCOMES[status]
+        if key and not (isinstance(item.get(key), str) and item[key].strip()):
+            problems.append(f"{rel} {name}: {status} needs {key!r}")
+        if phase in ("journal", "done"):
+            if status == "open":
+                problems.append(f"{rel} {name}: still open; loc-qa gives every finding its outcome (references/qa.md)")
+            elif status == "left" and not any(isinstance(g, dict) and g.get("left") for g in gates.values()):
+                problems.append(f"{rel} {name}: left, but no gate names the file leftover.py wrote in 'left'")
 
 
 def check_verdicts(name: str, verdicts, problems: list) -> None:
@@ -414,6 +471,8 @@ def check(path: Path, data) -> list:
     # loc/state/NNN.json -> the project root is two levels up.
     project = path.resolve().parent.parent.parent
     check_gates(data, ids, project, problems)
+    if golden(data):
+        check_findings(data, project, problems)
     check_end(data, project, problems)
     check_notes(data, project, problems)
     check_deviations(data, ids, problems)

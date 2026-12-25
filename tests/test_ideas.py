@@ -167,7 +167,8 @@ class LadderTest(unittest.TestCase):
 
     def test_code_review_flags_code_that_already_exists(self):
         self.assertNotIn('Skill(skill: "code-review"', read("skills/loc-orchestrate/SKILL.md"))  # once per plan
-        for rel in ("skills/loc-review/SKILL.md", "skills/loc-orchestrate/references/gates.md"):
+        for rel in ("skills/loc-review/references/review.md", "skills/loc-orchestrate/references/qa.md",
+                    "skills/loc-qa/references/findings.md"):
             text = read(rel)
             calls = re.findall(r'Skill\(skill: "code-review", args: "[^"]*"\)', text)
             self.assertTrue(calls, rel)
@@ -178,7 +179,6 @@ class LadderTest(unittest.TestCase):
             # A reviewer that ran the whole suite itself left its shell running after its report.
             for call in calls:
                 self.assertIn("do not run the test suite, it runs elsewhere", call, rel)
-                self.assertIn("at most one short test, in the foreground, waiting for its result", call, rel)
         self.assertIn("You run nothing, no tests", read("opencode/agents/code-review.md"))  # it has no Bash
 
 
@@ -250,14 +250,14 @@ class LeanReviewTest(unittest.TestCase):
         return (ROOT / rel).read_text(encoding="utf-8")
 
     def test_reviewers_run_once_per_round(self):
-        review = self.read("skills/loc-review/SKILL.md").split("## 2. Review, in parallel", 1)[1].split("\n## ", 1)[0]
+        review = self.read("skills/loc-review/references/review.md").split("## 2. Review, in parallel", 1)[1].split("\n## ", 1)[0]
         for text in (review,):
             self.assertIn("once per round", text)
             self.assertIn("never a relaunch", text)
 
     def test_an_empty_agent_answer_is_a_lost_report(self):
         gate = self.read("skills/loc-planning/references/plan.md").split("## 6. Gate", 1)[1].split("\n## ", 1)[0]
-        review = self.read("skills/loc-review/SKILL.md").split("## 2. Review, in parallel", 1)[1].split("\n## ", 1)[0]
+        review = self.read("skills/loc-review/references/review.md").split("## 2. Review, in parallel", 1)[1].split("\n## ", 1)[0]
         for text in (gate, review):
             self.assertIn("lost agent report is asked for again (core rule 6a)", text)
         rule = read("rules/core.md").split("6a. ", 1)[1].split("\n7. ", 1)[0]
@@ -283,7 +283,7 @@ class LeanReviewTest(unittest.TestCase):
         ask = ("a test that cannot fail on wrong code: it compares with values copied "
                "from the source instead of taken from it, matches part of a value where the whole is meant, compares "
                "numbers as text, or re-implements a helper the code exports")
-        self.assertIn(ask, self.read("skills/loc-review/SKILL.md"))
+        self.assertIn(ask, self.read("skills/loc-review/references/review.md"))
         duck = self.read("agents/rubber-duck.md")
         for part in ("- **Tests.**", "it fails on wrong code", "not a copy of it",
                      "every criterion's behaviour has one", "when `loc/TEST-PLAN.md` exists, a gate layer of its (a) (run by `loc-qa`) runs it",
@@ -312,7 +312,7 @@ class LeanReviewTest(unittest.TestCase):
         for part in ("a wrong result", "data lost or distorted", "a crash or a hang", "a failing test",
                      "a broken `## Invariants` entry", "Nothing else is blocking.",
                      "the `judge` gets the Blocking and Non-blocking findings not `rejected`",
-                     "## Later rounds", "the rubber-duck's and code-review's alike",
+                     "the rubber-duck's and code-review's alike",
                      "**A challenged decision.**"):
             self.assertIn(part, gates)
         final = gates.split("## The judge", 1)[1]
@@ -450,10 +450,12 @@ class ProjectFrameTest(unittest.TestCase):
 
     def test_frame_reference_asks_three_ways(self):
         text = read("skills/loc-init/references/frame.md")
-        for part in ("AskUserQuestion", "**Repair now**", "**Correct in my words**", "**No, stop**", "Test command",
-                     "next_number.py --type brainstorm", "**Invariants**", "**Limits**", "**User language**",
-                     "`- none`", 'args: "for <skill>"', "Migrate loc/ from format"):
+        for part in ("AskUserQuestion", "**Repair now**", "**Correct in my words**", "**No, stop**",
+                     "next_number.py --type brainstorm", 'args: "for <skill>"', "Migrate loc/ from format"):
             self.assertIn(part, text)
+        draft = read("skills/loc-init/references/draft.md")
+        for part in ("**Test command**", "**Invariants**", "**Limits**", "**User language**", "`- none`"):
+            self.assertIn(part, draft)
 
     def test_repair_question_comes_before_anything_else(self):
         # One blocking question before any work; "no" stops with nothing changed (brainstorm 022 B-15).
@@ -519,7 +521,7 @@ class ReviewJudgeTest(unittest.TestCase):
     """024 B-48: a standalone review is judged before its file is written; planning takes those verdicts."""
 
     def test_the_review_file_carries_the_judges_verdicts(self):
-        review = read("skills/loc-review/SKILL.md")
+        review = read("skills/loc-review/references/review.md")
         merge = review.split("## 3. Merge", 1)[1].split("## 4.", 1)[0]
         self.assertIn("Then the `judge` agent, at once", merge)
         self.assertIn("`Judge: fix — <reason>` or `Judge: enough — <reason> [<PRD point>]`", merge)

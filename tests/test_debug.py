@@ -6,11 +6,27 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "loc-debug" / "SKILL.md"
+STEPS = ROOT / "skills" / "loc-debug" / "references" / "debug.md"
 
 
 class DebugSkillTest(unittest.TestCase):
     def text(self) -> str:
         return SKILL.read_text(encoding="utf-8")
+
+    def steps(self) -> str:
+        return STEPS.read_text(encoding="utf-8")
+
+    def test_the_debugger_agent_does_the_work(self):
+        # 033 B-66: the search stays out of the main session; only a question comes back to it.
+        skill = self.text()
+        self.assertIn('Agent(subagent_type: "masterskills:debugger"', skill)
+        self.assertIn("skills/loc-debug/references/debug.md", skill)
+        self.assertIn("resume the same agent with `SendMessage`", skill)
+        self.assertNotIn("git bisect", skill)
+        self.assertIn("`Status: waiting: <one question>`", self.steps())
+        agent = (ROOT / "agents" / "debugger.md").read_text(encoding="utf-8")
+        self.assertIn("**Never ask the user.**", agent)
+        self.assertNotIn("AskUserQuestion", agent + self.steps())
 
     def test_front_matter(self):
         front = re.match(r"^---\n(.*?)\n---\n", self.text(), re.S).group(1)
@@ -19,14 +35,14 @@ class DebugSkillTest(unittest.TestCase):
         self.assertRegex(front, r"(?m)^argument-hint: ")
 
     def test_steps_come_in_order(self):
-        headings = re.findall(r"(?m)^## (\d)\. (.+)$", self.text())
+        headings = re.findall(r"(?m)^## (\d)\. (.+)$", self.steps())
         names = [name.lower() for _, name in headings]
         order = ["reproduce", "failing test", "hypotheses", "cause", "record"]
         positions = [next(i for i, n in enumerate(names) if word in n) for word in order]
         self.assertEqual(positions, sorted(positions), names)
 
     def test_rules(self):
-        text = self.text()
+        text = self.steps()
         self.assertIn("never fix on a guess", text.lower())
         for part in ("golden rule", "`architect` agent in Triage mode", "leftover.py --source \"loc-debug: ", "round 6", "loc/tmp/", "loc/PATTERNS.md",
                      "loc-journal", "CLAUDE.md", "loc/TEST-PLAN.md", "e.g."):
@@ -34,7 +50,7 @@ class DebugSkillTest(unittest.TestCase):
 
     def test_a_fixed_bugs_test_enters_the_e2e_plan_and_an_unfixed_ones_leaves_the_tree(self):
         # 024 B-45, B-46, B-60 (029 #4).
-        text = self.text()
+        text = self.steps()
         fix = text.split("## 4. Fix the cause", 1)[1]
         self.assertIn("an `e2e: <the bug>` row in section (f) of `loc/TEST-PLAN.md`", fix)
         self.assertIn("the failing test's full text", text.split("## 3. Hypotheses", 1)[1].split("## 4.", 1)[0])

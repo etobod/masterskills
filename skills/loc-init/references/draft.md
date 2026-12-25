@@ -1,0 +1,42 @@
+# Drafting the project frame, and writing it after the yes
+
+Nothing in `loc/PRD.md`, `CLAUDE.md` or the code changes before the user accepts. The whole proposal goes into `loc/tmp/frame-drafts.md`, one section per heading below that has something in it, each new text in full and ready to paste.
+
+## The missing parts
+
+Draft every missing part at once, in English, from what already exists, in this order:
+
+1. what the user said: `Known`, a description given to `loc-init`;
+2. open and done brainstorms in `loc/inbox/` (`## Topic`, `## Decisions`, `## Notes`), plans and `loc/MEMORY.md`;
+3. the code: `README`, the package manifest, the entry points, the tests.
+
+- **Goal**: what the project is for and for whom, two to four sentences.
+- **Core idea**: two to five points, each a priority with its reason (`**Data first.** …`), not a description of the code.
+- **Scenarios**: three to seven numbered uses: who, what they do, what they expect to see.
+- **Test command**: from the project files (`package.json` `scripts.test`, `pyproject.toml`, `Makefile`, an existing `tests/` folder). No tests at all: propose the language's built-in runner (`python -m unittest`, `node --test`); the first plan's QA step sets the suite up.
+- **Invariants**: correctness rules the code already keeps and a review must check, one per line, each with where it shows (a test's assertion, a validation, the README): `- A saved entry is never lost on a failed write (tests/test_store.py).`
+- **Limits**: what is not allowed: stated by the user, the README or the code (no network calls, sensitive data, a licence).
+- **User language**: `User language` of the prompt, else the language the user writes in.
+
+Never invent a fact the sources do not give. An `Invariants` or `Limits` section with no source is drafted as `- none`, which counts as filled; another part with no source is drafted as a question in the text (`Who uses it: <you tell me>`), not a guess.
+
+With a user interface (HTML, UI framework, canvas) and an empty `## Frontend` in `CLAUDE.md`: draft it too (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/design.md`, "Filled by `loc-init`").
+
+## The review
+
+Only when the missing list has P8-01, or `loc/` is older than format 8 and `loc/state/prd-review.md` has no `PRD review: done` line. Read `loc/PRD.md`, `CLAUDE.md` and the code they describe. List under **Goes away**, **Changes** (old and new wording) and **Stays** (with the reason) every line that:
+
+- tells a decision's history (`replaces D-03`, `extends`, `partly`, `→ replaced by`): the decision is rewritten in full under its own number; `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/prd_lint.py` finds most of them, and states between plans, in both files;
+- holds only between plans (`until plan 4`, `for now`, `not yet`): it goes, or says the target;
+- names a mechanism, file, step or name the code no longer has (check each with grep): it goes or is rewritten.
+
+## After the yes
+
+`Accepted:` names the drafts file; the user may have corrected it, so read it again. Write exactly what it holds.
+
+1. The review: copy every old line that goes away or changes into `loc/state/prd-review.md` (nothing in `loc/` is in git), and each line that stays though `prd_lint.py` lists it as `Kept: <the line> — <reason>`.
+2. `loc/PRD.md`: replace a section's template comment or placeholder, keep the heading; a missing heading goes in from `${CLAUDE_PLUGIN_ROOT}/templates/loc/PRD.md`, before `## Directions`.
+3. `CLAUDE.md`, last and in one write of the whole file: the same, headings from `${CLAUDE_PLUGIN_ROOT}/templates/CLAUDE.md`; the test command as a line in `## Commands` (``- Tests: `<command>` ``).
+4. `Translate:` files: their prose into English, keeping headings, fields, file names, `file:line`, code and quotes of the user as they are (in `MEMORY.md` only the text above the index; never `question` files or `loc/inbox/done/`).
+5. After a review: run the project's tests (`Commands`: some pin PRD sentences) and fix what fails because of the new wording; then add the line `PRD review: done <date>` to `loc/state/prd-review.md`, also when nothing had to change.
+6. An old format: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/migrate.py`; its `failed` goes into the report. Then `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`, and delete the drafts file once it prints `ok: true`.

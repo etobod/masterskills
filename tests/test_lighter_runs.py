@@ -81,8 +81,8 @@ class RunTest(unittest.TestCase):
 
     def test_the_qa_step_fixes_small_findings_and_counts_added_criteria(self):  # AC-09, AC-22, AC-27, AC-29
         qa = read("skills/loc-orchestrate/references/qa.md")
-        for part in ("An `enough` Non-blocking finding of a few lines, in a file this run changed, is fixed in the same round too, with no review note.",
-                     "the `design-critic` agent in `full` mode", "After a failed round 6", "There is no round 7."):
+        for part in ("An `enough` Non-blocking finding of a few lines, in a file this run changed, joins the list too",
+                     "the `design-critic` agent in `full` mode", "There is no round 7."):
             self.assertIn(part, qa)
         self.assertNotIn("`retry`", qa)
         self.assertIn("every criterion `added in run` (the user may reject one: it becomes a `deferred` file)",

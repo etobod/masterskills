@@ -82,9 +82,9 @@ class DecisionSkillsTest(unittest.TestCase):
         stuck = read("skills/loc-orchestrate/references/stuck.md")
         self.assertNotIn("## Triage", stuck)
         self.assertIn("`leftover.py` makes that choice", stuck)
-        qa = read("skills/loc-orchestrate/references/qa.md")
-        self.assertIn("From round 4 on, before fixing, call the `architect` agent in Triage mode", qa)
-        self.assertIn("for each point it says how to fix it", qa)
+        qa = read("skills/loc-qa/SKILL.md")
+        self.assertIn("from round 4, before fixing, the `architect` agent in Triage mode", qa)
+        self.assertIn("it says how to fix each", qa)
 
     def test_every_inbox_file_names_its_author(self):
         found = 0
@@ -211,7 +211,7 @@ class PlanGateTriageTest(unittest.TestCase):
             self.assertIn(marker, gate)
 
     def test_review_file_waits_for_the_director(self):
-        standalone = read("skills/loc-review/SKILL.md").split("## 4.")[1].split("## 5.")[0]
+        standalone = read("skills/loc-review/references/review.md").split("## 4.")[1].split("## 5.")[0]
         self.assertNotIn("the user decides", standalone)
         for marker in ("`judge`", "no `U`", "escalat"):
             self.assertIn(marker, standalone)

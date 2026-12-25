@@ -14,11 +14,11 @@ Sets up the project structure. A script does all the work; you run it and report
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/migrate.py --project "<dir>"
 ```
 
-It brings an existing `loc/` to the current format and prints JSON. `from` equal to `to` (or null): nothing changed, go on. Otherwise it renamed the files and translated every heading, field and marker; you translate into English the prose of each file in `translate`, keeping headings, fields, file names, `file:line`, code and quotes of the user as they are (in `MEMORY.md` only the text above the index; never `question` files or `loc/inbox/done/`). Report the migration (`from` → `to`, renamed and translated files) first.
+It brings an existing `loc/` to the current format and prints JSON. `from` equal to `to` (or null): nothing changed, go on. Otherwise it renamed the files and translated every heading, field and marker; the prose of each file in `translate` is still to be put into English. Report the migration (`from` → `to`, renamed and translated files) first.
 
 `harvest` true (finished plans, no recorded decisions): call the `architect` agent in Harvest mode with `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/harvest.md`, `loc/PRD.md` and `CLAUDE.md`, and turn its report into one `question` file (`sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type question --slug "decisions" --title "Decision: record the project's decisions" --source "loc-init" --by "architect (Harvest)"`) with the candidates and reversed choices, ending with `After the answer: write the approved lines to loc/PRD.md ## Decisions.` Nothing enters the PRD before the user approves.
 
-`failed` lists the format items still unmet (`references/format.md`): `loc/` stays at the old format until they are; the frame items are drafted and asked as `references/frame.md` says, P8-01 reviewed (`references/format.md`), then the migration runs again.
+`failed` lists the format items still unmet (`references/format.md`): `loc/` stays at the old format until they are; the frame items and the review (P8-01) are drafted by the `framer` agent and asked in one question, as `references/frame.md` says; after the yes that agent writes them, translates the `translate` files and runs the migration again. Read neither the code nor the old files for this yourself. `failed` empty but files to translate: the same way, the translation alone. Called with `for <skill>`: draft and ask nothing, hand `failed` and `translate` back to `frame.md` §3.
 
 `deferred` lists old plans that fail the plan check on their own text: now `deferred` items for `loc-planning`. `regroup` true: the `pm` agent orders the whole queue; run the `plan_queue.py --set` command it returns. Report each deferred plan with its reason, and the new order.
 
@@ -38,7 +38,7 @@ Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`
 - `for <skill>`: another skill asked for the setup; after the report, go back to that skill, with no project brainstorm;
 - any other text → a **description** of the project: in a new project, step 1 below; else, after the report, `references/frame.md`, "From a description".
 
-`stage: brainstorm` (no `loc/PRD.md`): "A new project". Otherwise run each script once (a brainstorm adds the read-only `--check`). Never create, rename or move a file yourself: the scripts decide and overwrite nothing. Exceptions: translating and the decisions `question` after a migration, and filling sections from a brainstorm or a description.
+`stage: brainstorm` (no `loc/PRD.md`): "A new project". Otherwise run each script once (a brainstorm adds the read-only `--check`). Never create, rename or move a file yourself: the scripts decide and overwrite nothing. Exceptions: the decisions `question` after a migration, and filling sections from a brainstorm or a description.
 
 ## A new project
 

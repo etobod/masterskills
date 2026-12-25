@@ -35,14 +35,15 @@ class WalkthroughTest(unittest.TestCase):
 
     def test_a_fresh_agent_writes_the_stories_and_the_duck_checks_them(self):
         # AC-38
-        step = self.skill.split("## 2a. Walkthroughs", 1)[1].split("\n## ", 1)[0]
+        review = read("skills/loc-review/references/review.md")
+        step = review.split("## 2a. Walkthroughs", 1)[1].split("\n## ", 1)[0]
         self.assertIn("`researcher` agent, `Mode: walkthroughs`", step)
         self.assertIn("never the session history", step)
         self.assertIn("`loc/review/<date>-<input or product>-walkthroughs.md`, never over an earlier one", step)
         self.assertIn("that stories file, `Mode: walkthroughs`", step)
         self.assertIn("`rubber-duck` agent", step)
         self.assertIn("source `[walkthrough]`", step)
-        self.assertIn("`[walkthrough]`)", self.skill.split("## 3. Merge", 1)[1])
+        self.assertIn("`[walkthrough]`)", review.split("## 3. Merge", 1)[1])
         agent = read("agents/researcher.md").split("## Walkthrough mode", 1)[1]
         for phrase in ("`Mode: walkthroughs`", "5–8 numbered stories", "each entry point", "the smallest and the largest case",
                        "a failure or stuck path", "the user saying no", "`Scenarios`", "never judge",

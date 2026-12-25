@@ -64,7 +64,7 @@ To update later: `/plugin marketplace update masterskills`, then run `/masterski
   </picture>
 </p>
 
-**The golden rule** is the same in the plan check, the review and the tests:
+**The golden rule** is the same wherever something is fixed in rounds: the plan check, the tests after the review, a bug:
 
 <p align="center">
   <picture>
@@ -122,14 +122,16 @@ Answer in the chat, in any words. An answer that changes something becomes a `de
 
 ## Why masterskills
 
-- **One check, at the end.** Milestones are only built, with no test, proof or review between them. At the end of the plan the review comes first; once its fixes are in, `loc-qa` writes the e2e tests of the acceptance criteria and runs the whole e2e set once.
+- **One check, at the end.** Milestones are only built, with no test, proof or review between them. At the end of the plan the critics review the whole change once and fix nothing. Then `loc-qa` writes the e2e tests of the acceptance criteria before it sees what they found, fixes the code on tests that fail, and runs the whole e2e set once.
+- **A finding is proved by a test.** Each finding to fix ends as a test that failed on it and now passes, as false, or as one no test can reach: those are fixed too and get one more look of the code review. The list is a file, so a run cut in between loses none, and a plan cannot close while one is open.
 - **No lost reports.** Every agent ends its report with `End of report.`, and the reviewers start it with the number of findings. A cut, empty or short report is asked for again, up to three times, so a slow model's half answer never passes as "nothing found".
 - **Decisions without interruptions.** The `architect` settles what you need not decide. What only you can decide becomes a question file with a recommended option, and the work goes on with that option meanwhile.
-- **Loops that end.** One golden rule for every gate: 3 rounds of fixing alone, 3 more with the `architect`, then the work closes and what is left waits for you in one file. There is no round 7. The `judge` weighs every finding and test failure, so the project gets the fixes it needs and review does not turn into polishing. A real defect no criterion covers becomes a new criterion, never a pass. Each finding is first checked against the code: one the code contradicts is dropped with a reason.
+- **Loops that end.** One golden rule for every loop: 3 rounds of fixing alone, 3 more with the `architect`, then the work closes and what is left waits for you in one file. There is no round 7. The `judge` weighs every finding and test failure, so the project gets the fixes it needs and review does not turn into polishing. A real defect no criterion covers becomes a new criterion, never a pass. Each finding is first checked against the code: one the code contradicts is dropped with a reason.
 - **One file for you.** What a plan leaves for a person (errors, things only you can judge by looking, questions) is one `U` file in the inbox. Nothing left: no file.
 - **Less code.** Before writing code, the team checks whether it needs to exist: already in the project, the standard library, the platform or an installed dependency. Validation, error handling, security and accessibility are never cut.
 - **Search when there is no pass/fail.** A milestone can improve a number toward a target instead (a prompt's pass rate, a run time): a fresh agent tries one idea at a time, only a better score is kept, and the search stops at the target, at its budget or when ideas run out. Missing the target is an accepted result, not a failure.
-- **Bugs fixed at the cause.** `loc-debug` reproduces a bug with a command, pins it with a failing test and tests hypotheses before changing any code.
+- **Bugs fixed at the cause.** The `debugger` agent of `loc-debug` reproduces a bug with a command, pins it with a failing test and tests hypotheses before changing any code.
+- **Your session stays small.** Planning, building, debugging, a review and the reading of an existing project run in agents; your session keeps the questions and the results.
 - **Memory that survives `/clear`.** Ideas, decisions, plans, open questions and lessons live in `loc/` inside your project, and every session starts with what is open.
 - **Small by contract.** About 650 words of rules are always loaded; each skill loads only when it is used. Word budgets are enforced by the test suite, not promised.
 - **Answers with a picture.** Ask "how does saving an entry work?" and get a simple diagram drawn from the code: plain words in the boxes, `?` on what was inferred, the `file:line` of every box kept in the file. Drawn only when you ask.
@@ -141,19 +143,22 @@ Agents are spawned with a clean context and narrow tools, so each one judges onl
 | | Role | Agent | What it does | Limits |
 |---|---|---|---|---|
 | 🗺️ | **Planner** | `planner` | Makes the plan: reads the code, drafts what changes in `loc/PRD.md` and `CLAUDE.md`, makes the divergent variants, writes acceptance criteria and milestones, runs the plan gate, then writes both files | never asks you; returns its questions, and the main session resumes the same agent after your answers |
-| 🎼 | **Orchestrator** | `orchestrator` | Runs one plan to its end: builds every milestone, runs the review and its fixes, starts `qa` and `journal`, commits, resumes from the state file | never asks you; leaves its questions in the state file for one round, then the same agent goes on |
+| 🎼 | **Orchestrator** | `orchestrator` | Runs one plan to its end: builds every milestone, runs the review once, starts `qa` and `journal`, commits, resumes from the state file | never asks you; leaves its questions in the state file for one round, then the same agent goes on |
 | 🏛️ | **Architect** | `architect` | Decides what you need not: settles a choice a skill would ask you, challenges recorded decisions, helps in rounds 4–6 of a gate, proposes decisions from finished plans | read-only |
 | ⚖️ | **Judge** | `judge` | Weighs the findings of every review and the failures of every test run against the project's goal: `fix` (with a new criterion when it breaks none), `enough`, `question` or `challenges D-NN`, each with a reason | read-only, adds no findings |
 | 📋 | **PM** | `pm` | Orders open plans and deferred, stuck and review work into one queue, so a plan is not first only because it is new | read-only |
 | 🦆 | **Rubber duck** | `rubber-duck` | Independent critic of a plan, and once of its finished change: are all requirements covered, can every check really fail | read-only |
-| 🧪 | **QA** | `qa` | Writes the e2e tests of what the plan changed, fixes the test or the code by the golden rule, runs the whole e2e set once, compares the tests with the plan's starting copy (a weakened test is caught), sets up a suite where there is none, keeps the parts map (one test file per part, one end-to-end test per working PRD scenario), says whether each criterion is met; says when the suite has grown enough for a whole-suite review | fixes nothing in the whole e2e run |
+| 🧪 | **QA** | `qa` | Writes the e2e tests of what the plan changed, compares them with what the review found, fixes the test or the code by the golden rule, runs the whole e2e set once, compares the tests with the plan's starting copy (a weakened test is caught), sets up a suite where there is none, keeps the parts map (one test file per part, one end-to-end test per working PRD scenario), says whether each criterion is met; says when the suite has grown enough for a whole-suite review | fixes nothing in the whole e2e run |
+| 🐞 | **Debugger** | `debugger` | Finds and fixes one bug you report: reproduction, failing test, hypotheses, cause | changes nothing before the cause is shown; without a reproduction it returns one question |
+| 🧾 | **Reviewer** | `reviewer` | Runs a review you ask for: starts the critics, checks each finding against the code, merges them, has the `judge` weigh them, writes the review file | changes no code |
+| 🖼️ | **Framer** | `framer` | Reads an existing project for `loc-init`: drafts the missing parts of `loc/PRD.md` and `CLAUDE.md`, finds what is out of date in them, translates old files | writes nothing in them before your yes |
 | 📓 | **Journal** | `journal` | Writes the plan's entry in `loc/MEMORY.md`: what was done, why, what did not work out | one entry, at most 3 sentences |
 | ✏️ | **Diagrammer** | `diagrammer` | Reads the code from start to end and draws how it works, in plain words | only when you ask |
 | 🎯 | **Searcher** | `searcher` | One try of a search milestone: one change with its hypothesis, read from the log of earlier tries | changes only the files the plan allows, never the metric |
 | 🎨 | **Designer** | `designer` | Builds a screen that looks good: plans the tokens, challenges the plan against the generated look, builds from the tokens | changes only the files it is given and the tokens, never takes screenshots |
 | 👁️ | **Design critic** | `design-critic` | Looks at the screenshots in the review at the end of the plan, against the direction, the references and a checklist; judges the variants of a divergent choice before the plan | read-only |
 | 🔎 | **Researcher** | `researcher` | Maps what exists before a change: files, call sites, tests, commands, with `file:line`; writes the stories of a walkthrough review | documents, never judges |
-| 🔍 | **Code reviewer** | `code-review` | Reviews the whole plan's diff before the tests, then only the fixes, or a range you name; lock, minified and generated files are left out | read-only |
+| 🔍 | **Code reviewer** | `code-review` | Reviews the whole plan's diff once, then only the fixes no test can check, or a range you name; lock, minified and generated files are left out | read-only |
 
 In Claude Code the code reviewer is its built-in `code-review` skill; the OpenCode build ships it as an agent.
 
@@ -161,15 +166,15 @@ In Claude Code the code reviewer is its built-in `code-review` skill; the OpenCo
 
 | Skill | Use it to |
 |---|---|
-| `loc-init` | start a new project with a brainstorm and set up `loc/`, `CLAUDE.md` and `loc/PRD.md` from it; bring an existing project up to date |
+| `loc-init` | start a new project with a brainstorm and set up `loc/`, `CLAUDE.md` and `loc/PRD.md` from it; bring an existing project up to date: an agent reads it and drafts, you answer one question |
 | `loc-brainstorm` | keep the notes and decisions of a design conversation in one file (a second one only when you ask for it), contradictions and wild ideas included; they are cleared up in one round when you say to go with it; "grill me" to be questioned about an idea |
 | `loc-planning` | turn a brainstorm, a review, a sentence or what you just talked over into plans with acceptance criteria and milestones, and bring `loc/PRD.md` and `CLAUDE.md` up to date with them; you are asked only about what a brainstorm left open and about anything you never agreed to |
-| `loc-orchestrate` | execute a plan in the `orchestrator` agent: the milestones with no checks between them, the review and its fixes, `loc-qa`, the journal entry, one commit; your session asks its questions and resumes the same agent |
+| `loc-orchestrate` | execute a plan in the `orchestrator` agent: the milestones with no checks between them, one review, `loc-qa` with the tests and the fixes, the journal entry, one commit; your session asks its questions and resumes the same agent |
 | `loc-qa` | write and run the e2e tests of a plan or a change, fix what they find and get a verdict, at any time |
-| `loc-review` | review everything (recommended), a diff at the level you choose, the whole product or test suite, or walkthroughs: numbered stories of what the product does in realistic situations, checked for whether they hang together; reports only, with the judge's verdict on each finding |
+| `loc-review` | review everything (recommended), a diff at the level you choose, the whole product or test suite, or walkthroughs: numbered stories of what the product does in realistic situations, checked for whether they hang together; an agent does the work and reports only, with the judge's verdict on each finding |
 | `loc-journal` | record what was done after work outside a plan |
 | `loc-diagram` | see how something works, drawn from the code, only when you ask |
-| `loc-debug` | fix a reported bug: reproduce it, pin it with a failing test, find the cause before changing code; the test stays in the e2e set |
+| `loc-debug` | fix a reported bug in an agent of its own: reproduce it, pin it with a failing test, find the cause before changing code; the test stays in the e2e set |
 | `loc-eval` | fetch an evaluation from an address or a path you give, into an empty directory, and start it as its `EVAL.md` says; only when you type it |
 | `loc-director` | run an agreed course ("until plan 087 is done", "until 21:00") without you |
 
@@ -193,7 +198,7 @@ Both cover the road from an idea through a plan and test-driven development to r
 |---|---|
 | **Context** | ~650 words of rules always loaded; a skill loads only when used. Budgets are checked by the test suite: a skill core ≤ 800 words, an agent ≤ 600 |
 | **Interruptions** | The `architect` decides what you need not; your questions wait in files with a recommended option while work continues; `loc-director` runs a course overnight |
-| **Review loops** | At most six rounds per gate, three alone and three with the `architect`, then the work closes and the rest waits in one file; the `judge` stops fixes the project does not need |
+| **Review loops** | One review per plan, its findings fixed on tests; at most six rounds, three alone and three with the `architect`, then the work closes and the rest waits in one file; the `judge` stops fixes the project does not need |
 | **Tests you can trust** | Every plan has acceptance criteria you accepted; QA tests each with expected values from the criterion, never from the code, and compares the final tests with the plan's starting copy |
 | **Across sessions** | Plans, decisions, questions and lessons in `loc/`; the open inbox and the installed plugin version are injected at every session start, resumed session, `/clear` and compaction, so a skill text an old session kept is replaced by the installed one |
 | **Project knowledge** | Project facts live in your `CLAUDE.md` and `loc/PRD.md`, never in the skills, so the skills stay the same in every project |
@@ -243,7 +248,7 @@ A deny from a guard wins over an allow. A managed setting that allows only manag
 
 ## OpenCode
 
-`opencode/build.py` translates the plugin for [OpenCode](https://opencode.ai) at install time: skills, a command per skill, agents with permissions, and the hooks as an OpenCode plugin (OpenCode has no Stop event, so the director's course is kept going when the main session goes idle). The agent gate runs on OpenCode's `task` too; OpenCode cannot resume an agent, so after your answers a fresh `planner` or `orchestrator` goes on from the note or the state file. On Windows, clone the repository and run `opencode-install.bat`: it always installs `origin/main`, built in a worktree under `tmp/`, whatever branch the clone has checked out; elsewhere run `python opencode/build.py --install`. Restart OpenCode afterwards. The install sets `experimental.subagent_depth` to 3 in `opencode.json`, because the plugin's agents start other agents and OpenCode forbids that by default; a value of your own stays. To work in one directory without the plugin, create an empty file `.masterskills-off` in it: rules, hooks, skills and agents are off at once, and on again when you delete the file.
+`opencode/build.py` translates the plugin for [OpenCode](https://opencode.ai) at install time: skills, a command per skill, agents with permissions, and the hooks as an OpenCode plugin (OpenCode has no Stop event, so the director's course is kept going when the main session goes idle). The agent gate runs on OpenCode's `task` too; OpenCode cannot resume an agent, so after your answers a fresh agent goes on from its note, state file or drafts. On Windows, clone the repository and run `opencode-install.bat`: it always installs `origin/main`, built in a worktree under `tmp/`, whatever branch the clone has checked out; elsewhere run `python opencode/build.py --install`. Restart OpenCode afterwards. The install sets `experimental.subagent_depth` to 3 in `opencode.json`, because the plugin's agents start other agents and OpenCode forbids that by default; a value of your own stays. To work in one directory without the plugin, create an empty file `.masterskills-off` in it: rules, hooks, skills and agents are off at once, and on again when you delete the file.
 
 **Slow models: raise the request timeout.** OpenCode cuts a single model request after 5 minutes by default. A reasoning model can think longer than that inside a review agent; the agent then returns an empty answer, and the gate counts it as a lost report and asks again. Give the provider you use a longer timeout in `~/.config/opencode/opencode.json` (milliseconds; `false` turns it off), then restart OpenCode:
 

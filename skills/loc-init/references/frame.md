@@ -6,34 +6,31 @@ No goal, no work. Every plan and review is weighed against the **frame**: `loc/P
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py
 ```
 
-`ok: true` without `rework`: go on, read no further. Otherwise `missing` lists what is wrong, and `rework` the open plans written for an older format (`**Status:** needs rework (format 6)`), which no run takes until `loc-planning` reworks them. Do this in the main session, before anything else the skill does (no input read, no note, no state file, no course table, no agent): an agent cannot ask the user, and work on a broken frame is worthless.
+`ok: true` without `rework`: go on, read no further. Otherwise `missing` lists what is wrong, and `rework` the open plans written for an older format (`**Status:** needs rework (format 6)`), which no run takes until `loc-planning` reworks them. Do this in the main session, before anything else the skill does (no input read, no note, no state file, no course table, no agent but the `framer`): an agent cannot ask the user, and work on a broken frame is worthless.
 
 ## 1. Draft
 
-Draft every missing part at once, in English, from what already exists, in this order:
+**An existing project** (any code, or files in `loc/inbox/`): the `framer` agent reads and drafts, so its reading stays out of this session. **A new project**, with nothing to read but this conversation: draft yourself, by the rules of `references/draft.md`.
 
-1. the user's words in this conversation and the description given to `loc-init`;
-2. open and done brainstorms in `loc/inbox/` (`## Topic`, `## Decisions`, `## Notes`), plans and `loc/MEMORY.md`;
-3. the code: `README`, the package manifest, the entry points, the tests.
+```
+Agent(subagent_type: "masterskills:framer", prompt: "Missing: <the `missing` list of frame.py, or the `failed` list of migrate.py>
+Known: <what the user said the project is for, in their own words, or the brainstorm's path; or none>
+User language: <the language the user writes in>
+Procedure: ${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/draft.md")
+```
 
-- **Goal**: what the project is for and for whom, two to four sentences.
-- **Core idea**: two to five points, each a priority with its reason (`**Data first.** …`), not a description of the code.
-- **Scenarios**: three to seven numbered uses: who, what they do, what they expect to see.
-- **Test command**: from the project files (`package.json` `scripts.test`, `pyproject.toml`, `Makefile`, an existing `tests/` folder). No tests at all: propose the language's built-in runner (`python -m unittest`, `node --test`); the first plan's QA step sets the suite up.
-- **Invariants**: correctness rules the code already keeps and a review must check, one per line, each with where it shows (a test's assertion, a validation, the README): `- A saved entry is never lost on a failed write (tests/test_store.py).`
-- **Limits**: what is not allowed: stated by the user, the README or the code (no network calls, sensitive data, a licence).
-- **User language**: the language the user writes in this conversation.
-
-Never invent a fact the sources do not give. An `Invariants` or `Limits` section with no source is drafted as `- none`, which counts as filled; another part with no source is drafted as a question in the text (`Who uses it: <you tell me>`), not a guess.
+It changes nothing in `loc/PRD.md`, `CLAUDE.md` or the code: it writes its proposal to `loc/tmp/frame-drafts.md` and names it. Read that file; it is what you show. A lost report (empty, no `End of report.`) is asked for again from the same agent, up to 3 times (core rule 6a).
 
 ## 2. Ask
 
 Show the repair as numbered steps, each exactly what will change, with the drafted text in full:
 
 ```
-1. Migrate loc/ from format 7 to 8 (loc-init: reviews loc/PRD.md and CLAUDE.md, format.md).
+1. Migrate loc/ from format 7 to 8.
 2. loc/PRD.md ## Goal: "<draft>"
 3. CLAUDE.md ## Invariants (new section): "<draft>"
+4. Review of loc/PRD.md and CLAUDE.md (format.md, P8-01): goes away: …; changes: …; stays, with the reason: …
+5. Translate into English: <n> files.
 ```
 
 Then the plans to rework, by number, each with its command (`012: /masterskills:loc-planning 012`); after a migration, those its report lists under `rework`. `ok: true` with only `rework`: show them in one line and go on; a skill about to run one of them stops there.
@@ -41,16 +38,16 @@ Then the plans to rework, by number, each with its command (`012: /masterskills:
 Then one blocking `AskUserQuestion`, in the user's language, its options naming the steps:
 
 - **Repair now** (recommended): every step as shown, then the command the user asked for.
-- **Correct in my words**: the user writes what is wrong; redraft and ask again, the same three options.
+- **Correct in my words**: the user writes what is wrong; change `loc/tmp/frame-drafts.md` and ask again, the same three options.
 - **No, stop**: stop at once. Write nothing, start no agent and no course; tell the user the work cannot start without the frame and list `missing`.
 
 This first fill of an empty part is the window question; a part that is already filled changes only as core rule 9 says.
 
 ## 3. Repair
 
-1. An old format or missing structure first: `Skill(skill: "masterskills:loc-init", args: "for <skill>")`; it migrates `loc/`, adds missing files and `CLAUDE.md` headings, and comes back. A migration whose `failed` lists only items the drafts fill stays at the old format for now.
-2. Write each draft, `CLAUDE.md` last and in one write: replace the section's template comment or placeholder, keep the heading; a missing `loc/PRD.md` heading goes in from `${CLAUDE_PLUGIN_ROOT}/templates/loc/PRD.md`, before `## Directions`, a missing `CLAUDE.md` one from `${CLAUDE_PLUGIN_ROOT}/templates/CLAUDE.md`. The test command goes as a line in `CLAUDE.md` `## Commands` (`- Tests: \`<command>\``).
-3. Still an old format: run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/migrate.py` again; it now reaches the current format, or its `failed` names what is left (`references/format.md`).
+1. An old format or missing structure first: `Skill(skill: "masterskills:loc-init", args: "for <skill>")`; it migrates `loc/`, adds missing files and `CLAUDE.md` headings, and comes back with its `translate` list. A migration whose `failed` lists only items the drafts fill stays at the old format for now.
+2. The drafts are accepted: resume the same framer with `SendMessage`: `Accepted: loc/tmp/frame-drafts.md`, `Translate: <the migration's list, or none>`. Only a `SendMessage` that fails (the agent is gone) starts one fresh framer with the same prompt as §1 and these two lines. It writes the files, translates, and runs the migration again. In a new project write them yourself (`references/draft.md`, "After the yes").
+3. Still an old format: its report names what is left (`references/format.md`); tell the user.
 4. Run `frame.py` again: it must print `ok: true`. Then go back to the step that asked for the frame and carry on with the user's command.
 
 ## From a description (`loc-init` with free text)
