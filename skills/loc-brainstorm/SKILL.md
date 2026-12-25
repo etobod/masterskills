@@ -6,7 +6,9 @@ argument-hint: "[topic]"
 
 # loc-brainstorm
 
-Keeps the notes of a design conversation in **one** file, `loc/inbox/NNN-U-brainstorm-<topic>.md`, so the conversation survives `/clear`, compaction and the next session, and so `loc-planning` can turn it into a plan.
+Keeps the notes of a design conversation in **one** file, `loc/inbox/NNN-U-brainstorm-<topic>.md`: it survives `/clear` and compaction, and `loc-planning` makes a plan from it.
+
+**DO NOT GUESS ANYTHING.** What the code does today is read before you say it, never taken from the name of a step, function or file. The user's "ok" to your proposal is not a check: they trust that you made it.
 
 Brainstorming only records. **Do not write code, do not write a plan**, even when the idea looks finished. The user moves on with `loc-planning`.
 
@@ -34,9 +36,9 @@ Every reply in which something new was said updates the file **before** you answ
 - **`## User's section`**: the user's (its comment says how). Write there only when the user names it ("in my section"); "add this to the brainstorm" goes to your part. You may read and ask about what they wrote there; never change it unasked.
 - **`## Topic`**: what it is about, one paragraph, kept current.
 - **`## Notes`**: what the user said and what you found (code facts with `file:line`). Append, no limit; substance, not a transcript.
-- **`## Decisions`**: each decision the user made, `B-01`, `B-02`… in order, one line each with the reason; numbers never reused. A changed one is struck through (`~~B-02 …~~ → replaced by B-04`) and the new one gets the next number.
+- **`## Decisions`**: each decision the user made, `B-01`, `B-02`… in order, one line each with the reason; numbers never reused. Each ends with where you read the code fact it rests on, `` (code: `src/app.py:184-190`) ``, or `(code: none)` when it rests on none. Read first, then propose; more than two files: the `researcher` agent. A changed one is struck through (`~~B-02 …~~ → replaced by B-04`) and the new one gets the next number.
 - **`## Acceptance criteria`**: for each decision that changes something, `- AC-NN (B-NN): <a check seen as met or not>` (`AC-03 (B-02): an empty list says "nothing to export", no error`), numbered in order, never reused; a struck decision strikes its criteria. The plan copies them; QA tests them.
-- **`## Open`**: what is undecided, each with your recommendation; removed once decided. What the code already does is a note with its `file:line`, never an open item.
+- **`## Open`**: what is undecided, each with your recommendation; removed once decided. What the code already does is a note, never an open item.
 
 Record only what the user decided as a decision. Your suggestion stays in `## Open` until they agree.
 
@@ -66,5 +68,7 @@ A new brainstorm is `**Status:** open` and carries `U`: it waits for the user. W
 ```sh
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/inbox_owner.py --number <NNN> --director
 ```
+
+It refuses a decision without its `(code: …)`: read the code and add it; a premise that proves wrong goes back to the user as your error.
 
 A new decision after approval sets it back to `open` (`--user`).

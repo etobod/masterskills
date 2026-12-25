@@ -131,7 +131,7 @@ Answer in the chat, in any words. An answer that changes something becomes a `de
 - **Search when there is no pass/fail.** A milestone can improve a number toward a target instead (a prompt's pass rate, a run time): a fresh agent tries one idea at a time, only a better score is kept, and the search stops at the target, at its budget or when ideas run out. Missing the target is an accepted result, not a failure.
 - **Bugs fixed at the cause.** `loc-debug` reproduces a bug with a command, pins it with a failing test and tests hypotheses before changing any code.
 - **Memory that survives `/clear`.** Ideas, decisions, plans, open questions and lessons live in `loc/` inside your project, and every session starts with what is open.
-- **Small by contract.** About 600 words of rules are always loaded; each skill loads only when it is used. Word budgets are enforced by the test suite, not promised.
+- **Small by contract.** About 650 words of rules are always loaded; each skill loads only when it is used. Word budgets are enforced by the test suite, not promised.
 - **Answers with a picture.** Ask "how does saving an entry work?" and get a simple diagram drawn from the code: plain words in the boxes, `?` on what was inferred, the `file:line` of every box kept in the file. Drawn only when you ask.
 
 ## The team
@@ -191,7 +191,7 @@ Both cover the road from an idea through a plan and test-driven development to r
 
 | | masterskills |
 |---|---|
-| **Context** | ~600 words of rules always loaded; a skill loads only when used. Budgets are checked by the test suite: a skill core ≤ 800 words, an agent ≤ 600 |
+| **Context** | ~650 words of rules always loaded; a skill loads only when used. Budgets are checked by the test suite: a skill core ≤ 800 words, an agent ≤ 600 |
 | **Interruptions** | The `architect` decides what you need not; your questions wait in files with a recommended option while work continues; `loc-director` runs a course overnight |
 | **Review loops** | At most six rounds per gate, three alone and three with the `architect`, then the work closes and the rest waits in one file; the `judge` stops fixes the project does not need |
 | **Tests you can trust** | Every plan has acceptance criteria you accepted; QA tests each with expected values from the criterion, never from the code, and compares the final tests with the plan's starting copy |
@@ -234,6 +234,7 @@ Hooks apply wherever the plugin is enabled:
 - **Writes stay in the project.** `Write`, `Edit` and `NotebookEdit` outside the project directory are denied. For `Bash` and `PowerShell`, redirections, `tee` and the common PowerShell write cmdlets are checked.
 - **One CI check after a push.** In a project with `.github/workflows/`, every GitHub Actions run of the pushed commit is checked once; a failed or timed-out one becomes a `stuck` inbox file. A run still going is asked about again at the next session start, until all have finished, for at most a day.
 - **Agents start only after their checks.** `agent_gate` denies the start of the `planner` or the `orchestrator` while the project's frame is missing, `loc/` is in an old format or a `PRD:` question the work depends on is open, and the `planner` until its input is a file you accepted: a brainstorm that is approved, or one made from your words where every decision quotes them. A `SendMessage` that resumes the planner is checked the same way. Each plan gets a new agent with a clean context: a message that hands a new plan to an agent of an earlier one is denied; within its plan the same agent goes on, fixes included.
+- **No guessing.** Every decision of a brainstorm ends with the place in the code it rests on, ``(code: `src/app.py:184-190`)``, or `(code: none)`. Without it, or when the file or the lines do not exist, the brainstorm cannot be handed over as approved and the `planner` is denied. The planner then reads those lines and reports a wrong premise as the model's error, not yours.
 - **Your guidelines change only on your word.** Changes to `loc/PRD.md` and `CLAUDE.md` are drafted in copies, each with the decision it follows from. `frame_draft.py` refuses a change without one, a removal or a rewrite that rests only on the model's assumption, and a change of the goal, core idea, scenarios or priorities that rests on an assumption or a review finding. The `architect` checks how the entries are written, the `judge` whether you accepted them; both files are then written in one step, after the plan has passed its gate. You get at most five lines about it, and the plan keeps the old wording.
 - **A new project starts with its brainstorm.** `skill_gate` refuses every skill of the plugin but `loc-init` and `loc-brainstorm` until the project is set up, and says which directory it checked; `loc-eval` needs no project, and in its directory only it runs.
 - **No AI attribution in commits.** A `git commit` carrying a `Co-authored-by` line for Claude, "Generated with Claude Code", a session link or the Anthropic no-reply address is denied.

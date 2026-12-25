@@ -35,7 +35,7 @@ BRAINSTORM = """# 014 — Export
 **Status:** approved 2026-12-01
 
 ## Decisions
-- B-01: export to CSV
+- B-01: export to CSV (code: none)
 
 ## Acceptance criteria
 - AC-01 (B-01): the export writes one line per entry
@@ -129,7 +129,7 @@ class AgentGateTest(unittest.TestCase):
     def test_a_hidden_brainstorm_holds_the_users_words(self):  # B-61
         project = self.project()
         path = project / "loc" / "inbox" / "014-brainstorm-x.md"
-        decision_line = "- B-01: export to CSV"
+        decision_line = "- B-01: export to CSV (code: none)"
         for text, phrases in (
             (HIDDEN, ("B-01", "The user:")),
             (HIDDEN.replace(decision_line, "- B-01 (assumption): export to CSV"), ("user's words",)),
@@ -140,8 +140,24 @@ class AgentGateTest(unittest.TestCase):
                 path.write_text(text, encoding="utf-8")
                 self.assert_denied(run_hook(project, planner("014")), *phrases)
         path.write_text(HIDDEN.replace(decision_line, decision_line + '. The user: "add a CSV export"\n'
-                                       "- B-02 (assumption): the separator is a comma"), encoding="utf-8")
+                                       "- B-02 (assumption): the separator is a comma (code: none)"), encoding="utf-8")
         self.assertNotEqual(decision(run_hook(project, planner("014"))), "deny")
+
+    def test_a_decision_names_where_its_code_fact_was_read(self):  # 033 B-65
+        project = self.project()
+        (project / "app.py").write_text("a = 1\nb = 2\n", encoding="utf-8")
+        path = project / "loc" / "inbox" / "014-brainstorm-x.md"
+        for fact, phrase in (("", "B-01 has no"), ("(code: the export step)", "no file:line"),
+                             ("(code: `gone.py:1`)", "no such file"), ("(code: `app.py:2-3`)", "no such lines"),
+                             ("(code: `app.py:1`, `app.py:9`)", "app.py:9")):
+            with self.subTest(fact=fact):
+                path.write_text(BRAINSTORM.replace("(code: none)", fact), encoding="utf-8")
+                self.assert_denied(run_hook(project, planner("014")), phrase)
+        for fact in ("(code: `app.py:1-2`)", "(code: `app.py:1`, `app.py:2`)", "because\n  it is short (code: `app.py:2`)",
+                     "→ plan 009", "→ moved to loc/PRD.md Goal", "(code: none)\n- ~~B-02: old~~ → replaced by B-01"):
+            with self.subTest(fact=fact):
+                path.write_text(BRAINSTORM.replace("(code: none)", fact), encoding="utf-8")
+                self.assertNotEqual(decision(run_hook(project, planner("014"))), "deny")
 
     def test_denies_while_the_frame_is_missing(self):
         project = self.project(frame=False)

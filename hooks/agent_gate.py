@@ -16,7 +16,9 @@ untouched. Denies when:
   - (planner) the input is a question without an answer, or a plan not marked `needs rework`;
   - (planner) the input brainstorm is still `**Status:** open`: a plan stands on what the user approved;
   - (planner) the input is a hidden brainstorm that does not hold the user's words: a decision with neither a
-    quote nor `(assumption)`, or no acceptance criteria.
+    quote nor `(assumption)`, or no acceptance criteria;
+  - (planner) a decision of the input brainstorm does not say where the code fact it rests on was read
+    (`(code: `file:line`)`, or `(code: none)`), or names a place that does not exist.
 
 A new plan needs a new agent with a clean context: a `SendMessage` is also denied when it carries a start
 prompt (a `Procedure:` line with the procedure of the planner or the orchestrator) or names a plan whose
@@ -39,7 +41,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import frame  # noqa: E402
 from check_plan import source_numbers  # noqa: E402
-from frame_draft import ANY_NUMBER, answered, hidden_problems, inbox_file, kind_of  # noqa: E402
+from frame_draft import ANY_NUMBER, FACT_HELP, answered, fact_problems, hidden_problems, inbox_file, kind_of  # noqa: E402
 from inbox_summary import is_hidden, open_prd_questions  # noqa: E402
 from migrate import FORMAT, read_format  # noqa: E402
 
@@ -108,6 +110,9 @@ def input_problem(project: Path, key):
     problems = hidden_problems(text) if is_hidden(path) else []
     if problems:
         return f"{path.name}: {'; '.join(problems)}. Complete it (skills/loc-planning/SKILL.md §1), then start the planner."
+    facts = fact_problems(project, text)
+    if facts:
+        return f"{path.name}: {'; '.join(facts)}. {FACT_HELP} Then start the planner."
     return None
 
 

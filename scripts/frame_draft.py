@@ -383,6 +383,51 @@ def hidden_problems(text: str) -> list:
     return problems
 
 
+CODE_FACT = re.compile(r"\(code:\s*((?:`[^`]*`|[^()`])+)\)")
+PLACE = re.compile(r"^(?P<path>.+?):(?P<first>\d+)(?:-(?P<last>\d+))?$")
+SETTLED = re.compile(r"→ (?:plan \d{3,}|moved to )")  # nothing left to plan
+
+
+def place_problem(project: Path, place: str):
+    """Why a `file:line` cannot have been read in the project as it is now, or None."""
+    match = PLACE.match(place)
+    if not match:
+        return f"`{place}` is no file:line"
+    path = project / match["path"]
+    if not path.is_file():
+        return f"`{place}`: no such file"
+    first, last = int(match["first"]), int(match["last"] or match["first"])
+    if not 1 <= first <= last <= len(path.read_bytes().splitlines()):
+        return f"`{place}`: the file has no such lines"
+    return None
+
+
+def fact_problems(project: Path, text: str) -> list:
+    """The decisions of a brainstorm still to be planned that do not say where the code fact they rest on was
+    read: each ends with `(code: `src/app.py:12`)`, or `(code: none)` when it rests on no code."""
+    blocks = []
+    for line in check_plan.sections_of(COMMENT.sub("", text)).get("Decisions", []):
+        if match := B_DECISION.match(line):
+            blocks.append([match, line])
+        elif blocks and line[:1].isspace():  # a wrapped decision
+            blocks[-1][1] += "\n" + line
+    problems = []
+    for match, block in blocks:
+        if match.group("struck") or SETTLED.search(block) or re.match(r"^\W*<", match.group("rest")):
+            continue
+        facts = CODE_FACT.findall(block)
+        if not facts:
+            problems.append(f"{match.group('id')} has no `(code: …)`")
+        for place in (p.strip(" `\n") for fact in facts for p in fact.split(",")):
+            if place != "none" and (problem := place_problem(project, place)):
+                problems.append(f"{match.group('id')}: {problem}")
+    return problems
+
+
+FACT_HELP = ("End each decision with the place you read the code fact it rests on, (code: `src/app.py:12-20`), or with "
+             "(code: none) when it says nothing about how the code works today. Read the code first; never guess.")
+
+
 def answered(text: str) -> bool:
     body = "\n".join(check_plan.sections_of(text).get("Resolution", []))
     return bool(re.sub(r"^\s*<[^\n]*>\s*$", "", COMMENT.sub("", body), flags=re.M).strip())

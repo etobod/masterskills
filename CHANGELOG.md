@@ -2,6 +2,14 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.38.1 — 2026-12-25
+
+- **DO NOT GUESS ANYTHING.** The first sentence of the core rules and of a project's `CLAUDE.md` (`loc-init` adds it to an existing one, under its title), repeated in `loc-brainstorm` and `loc-planning`. A brainstorm had proposed a decision from the names of steps, the user approved it, and only planning read the code and found it wrong.
+- **Every decision says where its code fact was read.** It ends with ``(code: `src/app.py:184-190`)``, or `(code: none)` when it rests on no code. `inbox_owner.py --director` refuses to hand over an approved brainstorm without it, and `agent_gate` refuses the planner; both check that the file and the lines exist, not that they say what the decision claims: the planner reads them for that. A brainstorm written before this version needs the marks before it is planned; decisions already planned or moved into the project do not.
+- A premise the code proves wrong is reported as the model's error. The notes of a state file say what was seen, never a guess at who did it or why.
+- **`loc-init` writes `CLAUDE.md` once.** The question that sets a project up also shows drafts of the test command, `Invariants`, `Limits` and `User language`, and every section, `## Frontend` included, is filled in one write. A tool that keeps the file in its system prompt (OpenCode) read the whole conversation again after each change.
+- Budgets: rules 680 words, `loc-brainstorm` 1000, `loc-init` 950, `loc-planning` `plan.md` 3300.
+
 ## 2.38.0 — 2026-12-25
 
 - **`loc/PRD.md` and `CLAUDE.md` change without a wall of text.** `loc-planning` used to show the full wording of every entry and ask for a click before the plan. Now the planner drafts the changes in copies of both files (`scripts/frame_draft.py`), names the accepted decision each one follows from, and its agents weigh the plan by the copies. After the plan's gate the `architect` checks how the entries are written, the `judge` whether you accepted them, and both files are written in one step or not at all. The report says what changed in at most five lines; the plan keeps the old wording.

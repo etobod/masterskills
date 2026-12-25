@@ -11,11 +11,13 @@ Only the sections listed in the script's `empty` field:
 
 A section not in `empty` already has the user's content: never change it, even when the brainstorm says something else. List each such difference in the report instead.
 
+**`CLAUDE.md` is written once, last**: fill every section, `## Frontend` included, in one write of the whole file. Some tools keep it in their system prompt and read the whole conversation again after each change.
+
 Replace the section's template comment or placeholder with the content; keep the heading. Everything is written in English.
 
 ## Where the content comes from
 
-- **Sources:** the decisions under `## Decisions` (`B-xx`) and the facts under `## Notes`. A struck-through decision does not count. When two decisions disagree, the higher number wins.
+- **Sources:** the decisions under `## Decisions` (`B-xx`) and the facts under `## Notes`, the drafts the user accepted at `Set up` included. A struck-through decision does not count. When two decisions disagree, the higher number wins.
 - **Not a source:** `## Open`, your own ideas, other projects.
 - **Every point** ends with its source, e.g. `(B-03)`, or `(Notes)`.
 - **A section the brainstorm says nothing about** stays empty. Do not fill it with a guess.
