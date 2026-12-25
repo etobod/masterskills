@@ -1,7 +1,6 @@
 """Tests for hooks/agent_gate.py: the PreToolUse gate on starting the planner and orchestrator agents."""
 
 import json
-from datetime import date, datetime
 import os
 import shutil
 import subprocess
@@ -28,6 +27,20 @@ QUESTION = ("# 021 — PRD: does the export stay in scope?\n\n"
             "**Source:** loc/inbox/014-brainstorm-export.md\n"
             "**Created by:** loc-planning\n\n"
             "## Question\nThe input adds a CSV export; loc/PRD.md does not mention exports.\n")
+
+
+BRAINSTORM = """# 014 — Export
+
+**Type:** brainstorm
+**Status:** approved 2026-12-01
+
+## Decisions
+- B-01: export to CSV
+
+## Acceptance criteria
+- AC-01 (B-01): the export writes one line per entry
+"""
+HIDDEN = BRAINSTORM.replace("2026-12-01\n", "2026-12-01\n**Hidden:** made by loc-planning\n")
 
 
 def run_hook(project: Path, data: dict) -> dict:
@@ -62,7 +75,7 @@ def orchestrator() -> dict:
 
 
 class AgentGateTest(unittest.TestCase):
-    def project(self, frame: bool = True, version: int = None, records: tuple = ("014",)) -> Path:
+    def project(self, frame: bool = True, version: int = None, inputs: tuple = ("014",)) -> Path:
         SCRATCH.mkdir(parents=True, exist_ok=True)
         project = Path(tempfile.mkdtemp(dir=SCRATCH))
         self.addCleanup(shutil.rmtree, project, True)
@@ -72,10 +85,8 @@ class AgentGateTest(unittest.TestCase):
         if frame:
             (project / "loc" / "PRD.md").write_text(PRD, encoding="utf-8")
             (project / "CLAUDE.md").write_text(CLAUDE, encoding="utf-8")
-        for key in records:
-            (project / "loc" / "state" / f"plan-{key}.md").write_text(
-                f"# Plan note {key}\n\nPRD check: done {date.today().isoformat()}\n"
-                + ("" if key.isdigit() else "Criteria: accepted 2026-01-01\n"), encoding="utf-8")
+        for key in inputs:
+            (project / "loc" / "inbox" / f"{key}-brainstorm-x.md").write_text(BRAINSTORM, encoding="utf-8")
         return project
 
     def assert_denied(self, out: dict, *phrases: str) -> None:
@@ -85,38 +96,38 @@ class AgentGateTest(unittest.TestCase):
         for phrase in phrases:
             self.assertIn(phrase, text)
 
-    def test_allows_a_planner_after_the_check(self):
-        project = self.project()
-        self.assertNotEqual(decision(run_hook(project, planner("014"))), "deny")
-
-    def test_denies_a_planner_without_the_check(self):
-        no_record = self.project(records=())
-        self.assert_denied(run_hook(no_record, planner("014")), "PRD check", "loc-planning")
-        with_record = self.project(records=("014",))
-        no_input = agent_start("masterskills:planner", "Plan the CSV export from loc/inbox/014.\n")
-        self.assert_denied(run_hook(with_record, no_input), "PRD check", "loc-planning")
-
-    def test_denies_a_check_from_an_earlier_day(self):
-        # A kept note's old record must not let a later run skip the PRD check (review of PR #44).
-        project = self.project(records=())
-        note = project / "loc" / "state" / "plan-014.md"
-        note.write_text("# Plan note 014\n\nPRD check: done 2026-01-01\n", encoding="utf-8")
-        self.assert_denied(run_hook(project, planner("014")), "PRD check")
-
-    def test_a_heading_or_text_input_needs_accepted_criteria(self):
-        # B-29: the user accepts the acceptance criteria of a PRD fragment or plain text before the plan.
-        project = self.project(records=())
-        note = project / "loc" / "state" / "plan-csv-export.md"
-        record = f"# Plan note csv-export\n\nPRD check: done {date.today().isoformat()}\n"
-        note.write_text(record, encoding="utf-8")
-        self.assert_denied(run_hook(project, planner("csv-export")), "Criteria: accepted")
-        note.write_text(record + "Criteria: accepted 2026-12-01\n", encoding="utf-8")
-        self.assertNotEqual(decision(run_hook(project, planner("csv-export"))), "deny")
-        # `fix N` derives them from the finding (B-30): its Task is an enough line.
-        note.write_text(record + "Task: enough (final-review): `app.py:3` — empty name\n", encoding="utf-8")
-        self.assertNotEqual(decision(run_hook(project, planner("csv-export"))), "deny")
-        # An inbox input needs no such line: its criteria come from the file.
+    def test_allows_a_planner_on_an_approved_brainstorm(self):
         self.assertNotEqual(decision(run_hook(self.project(), planner("014"))), "deny")
+
+    def test_every_input_is_an_inbox_number(self):  # B-60
+        project = self.project()
+        self.assert_denied(run_hook(project, planner("csv-export")), "csv-export", "hidden brainstorm")
+        no_input = agent_start("masterskills:planner", "Plan the CSV export from loc/inbox/014.\n")
+        self.assert_denied(run_hook(project, no_input), "Input:", "hidden brainstorm")
+        self.assert_denied(run_hook(project, planner("099")), "099")
+
+    def test_an_open_brainstorm_is_no_input_yet(self):  # B-58
+        project = self.project()
+        path = project / "loc" / "inbox" / "014-brainstorm-x.md"
+        path.write_text(BRAINSTORM.replace("approved 2026-12-01", "open"), encoding="utf-8")
+        self.assert_denied(run_hook(project, planner("014")), "still open")
+
+    def test_a_hidden_brainstorm_holds_the_users_words(self):  # B-61
+        project = self.project()
+        path = project / "loc" / "inbox" / "014-brainstorm-x.md"
+        decision_line = "- B-01: export to CSV"
+        for text, phrases in (
+            (HIDDEN, ("B-01", "The user:")),
+            (HIDDEN.replace(decision_line, "- B-01 (assumption): export to CSV"), ("user's words",)),
+            (HIDDEN.replace(decision_line, decision_line + '. The user: "add a CSV export"')
+             .replace("- AC-01 (B-01): the export writes one line per entry", "- AC-01 (B-01): <a check>"), ("AC-01",)),
+        ):
+            with self.subTest(phrases=phrases):
+                path.write_text(text, encoding="utf-8")
+                self.assert_denied(run_hook(project, planner("014")), *phrases)
+        path.write_text(HIDDEN.replace(decision_line, decision_line + '. The user: "add a CSV export"\n'
+                                       "- B-02 (assumption): the separator is a comma"), encoding="utf-8")
+        self.assertNotEqual(decision(run_hook(project, planner("014"))), "deny")
 
     def test_denies_while_the_frame_is_missing(self):
         project = self.project(frame=False)
@@ -129,17 +140,13 @@ class AgentGateTest(unittest.TestCase):
         self.assert_denied(run_hook(project, orchestrator()), "/masterskills:loc-init")
 
     def test_open_prd_question(self):
-        project = self.project(records=("014", "020"))
+        project = self.project(inputs=("014", "020"))
         inbox = project / "loc" / "inbox"
         (inbox / QUESTION_NAME).write_text(QUESTION, encoding="utf-8")
         self.assert_denied(run_hook(project, planner("014")), QUESTION_NAME)
         self.assert_denied(run_hook(project, orchestrator()), QUESTION_NAME)
         self.assertNotEqual(decision(run_hook(project, planner("020"))), "deny")
         (inbox / QUESTION_NAME).rename(inbox / "done" / QUESTION_NAME)
-        # The answer came after the day's record: the PRD check is done again before the planner starts.
-        self.assert_denied(run_hook(project, planner("014")), QUESTION_NAME, "PRD check again")
-        (project / "loc" / "state" / "plan-014.md").write_text(
-            f"# Plan note 014\n\nPRD check: done {datetime.now():%Y-%m-%d %H:%M:%S}\n", encoding="utf-8")
         self.assertNotEqual(decision(run_hook(project, planner("014"))), "deny")
         self.assertNotEqual(decision(run_hook(project, orchestrator())), "deny")
         self.assertNotEqual(decision(run_hook(project, planner("020"))), "deny")
@@ -161,49 +168,8 @@ class AgentGateTest(unittest.TestCase):
         self.assert_denied(run_hook(project, start("017-plan-2-easy-colours.md")), QUESTION_NAME)
         self.assertNotEqual(decision(run_hook(project, start("016-plan-1-easy-export.md"))), "deny")
 
-    def test_a_slug_key_matches_only_questions_without_an_inbox_input(self):
-        # A slug key (a PRD heading, plain text) never matches part of another input's file name;
-        # a question whose Source names no inbox file may be about it (final review of plan 016).
-        project = self.project(records=("export",))
-        inbox = project / "loc" / "inbox"
-        (inbox / QUESTION_NAME).write_text(QUESTION, encoding="utf-8")
-        self.assertNotEqual(decision(run_hook(project, planner("export"))), "deny")
-        # Another heading's question, and one raised after a plan's gate, are not about this input.
-        (inbox / "022-question-prd-import.md").write_text(
-            QUESTION.replace("021", "022").replace("loc/inbox/014-brainstorm-export.md", "loc/PRD.md ## Import key import"),
-            encoding="utf-8")
-        (inbox / "023-question-prd-plan.md").write_text(
-            QUESTION.replace("021", "023").replace("loc/inbox/014-brainstorm-export.md", "loc/inbox/030-plan-1-hard-x.md"),
-            encoding="utf-8")
-        self.assertNotEqual(decision(run_hook(project, planner("export"))), "deny")
-        # A Source with neither an inbox file nor a key token may be about this input: it counts.
-        (inbox / "025-question-prd-old.md").write_text(
-            QUESTION.replace("021", "025").replace("loc/inbox/014-brainstorm-export.md", "loc/PRD.md ## CSV export"),
-            encoding="utf-8")
-        self.assert_denied(run_hook(project, planner("export")), "025-question-prd-old.md")
-        (inbox / "025-question-prd-old.md").unlink()
-        (inbox / "024-question-prd-csv.md").write_text(
-            QUESTION.replace("021", "024").replace("loc/inbox/014-brainstorm-export.md", "loc/PRD.md ## Export key export"),
-            encoding="utf-8")
-        self.assert_denied(run_hook(project, planner("export")), "024-question-prd-csv.md")
-
-    def test_a_slug_key_is_compared_with_the_key_token_only(self):
-        # A word of the heading is no key, and prose with "key" inside a heading is no key token (review of PR #44).
-        project = self.project(records=("export", "import"))
-        inbox = project / "loc" / "inbox"
-        (inbox / "022-question-prd-import.md").write_text(
-            QUESTION.replace("021", "022").replace("loc/inbox/014-brainstorm-export.md", "loc/PRD.md ## Export settings, then key import"),
-            encoding="utf-8")
-        self.assertNotEqual(decision(run_hook(project, planner("export"))), "deny")
-        self.assert_denied(run_hook(project, planner("import")), "022-question-prd-import.md")
-        (inbox / "022-question-prd-import.md").unlink()
-        (inbox / "026-question-prd-keys.md").write_text(
-            QUESTION.replace("021", "026").replace("loc/inbox/014-brainstorm-export.md", "loc/PRD.md ## Primary key handling for exports"),
-            encoding="utf-8")
-        self.assert_denied(run_hook(project, planner("export")), "026-question-prd-keys.md")
-
     def test_ignores_other_agents_and_tools(self):
-        project = self.project(frame=False, records=())
+        project = self.project(frame=False, inputs=())
         for data in (
             agent_start("researcher", "Input: 014\nFind the CSV library.\n"),
             # A project's own agents of the same names are not the plugin's (final review of plan 016).
@@ -218,55 +184,12 @@ class AgentGateTest(unittest.TestCase):
     def resume(self, message: str) -> dict:
         return {"tool_name": "SendMessage", "tool_input": {"to": "planner-1", "message": message}}
 
-    def answered(self, project: Path, name: str, source: str, seconds: float) -> Path:
-        path = project / "loc" / "inbox" / "done" / name
-        path.write_text(f"# x\n\n**Type:** question\n**Source:** {source}\n\n## Resolution\nB\n", encoding="utf-8")
-        os.utime(path, (seconds, seconds))
-        return path
-
-    def test_an_answer_after_the_prd_check_stops_start_and_resume(self):  # 031 AC-02
-        project = self.project()
-        note = project / "loc" / "state" / "plan-014.md"
-        note.write_text(f"# Plan note 014\n\nPRD check: done {date.today().isoformat()} 10:00:00\n", encoding="utf-8")
-        at_ten = datetime.fromisoformat(f"{date.today().isoformat()}T10:00:00").timestamp()
-        self.answered(project, "030-question-cache.md", "loc/inbox/014-brainstorm-export.md", at_ten - 60)
-        message = "Input: 014\nAnswered: loc/inbox/done/030-question-cache.md\ncontinue from the note"
-        self.assertNotEqual(decision(run_hook(project, self.resume(message))), "deny")
-        self.answered(project, "031-question-export.md", "loc/inbox/014-brainstorm-export.md", at_ten + 60)
-        for data in (self.resume(message), planner("014")):
-            with self.subTest(tool=data["tool_name"]):
-                self.assert_denied(run_hook(project, data), "031-question-export.md", "PRD check again")
-        # A question of another input answered later does not bear on this one.
-        project2 = self.project()
-        (project2 / "loc" / "state" / "plan-014.md").write_text(note.read_text(encoding="utf-8"), encoding="utf-8")
-        self.answered(project2, "032-question-other.md", "loc/inbox/020-brainstorm-other.md", at_ten + 60)
-        self.assertNotEqual(decision(run_hook(project2, self.resume(message))), "deny")
-        # A question the note names counts whatever its Source; a rewritten record lets the resume through.
-        note2 = project2 / "loc" / "state" / "plan-014.md"
-        note2.write_text(note2.read_text(encoding="utf-8") + "Questions: 032-question-other.md\n", encoding="utf-8")
-        self.assert_denied(run_hook(project2, self.resume(message)), "032-question-other.md")
-        note2.write_text(f"# Plan note 014\n\nPRD check: done {date.today().isoformat()} 10:05:00\n"
-                         "Questions: 032-question-other.md\n", encoding="utf-8")
-        self.assertNotEqual(decision(run_hook(project2, self.resume(message))), "deny")
-
-    def test_an_answer_to_another_matter_keeps_a_heading_record(self):  # review 032 #5
-        project = self.project()
-        today = date.today().isoformat()
-        (project / "loc" / "state" / "plan-csv-export.md").write_text(
-            f"# Planning note csv-export\n\nPRD check: done {today} 10:00:00\nCriteria: accepted {today}\n", encoding="utf-8")
-        at_ten = datetime.fromisoformat(f"{today}T10:00:00").timestamp()
-        message = "Input: csv-export\ncontinue from the note"
-        self.answered(project, "040-question-decisions.md", "loc-init", at_ten + 60)
-        self.assertNotEqual(decision(run_hook(project, self.resume(message))), "deny")
-        self.answered(project, "041-question-export.md", "loc/PRD.md ## Directions, key csv-export", at_ten + 60)
-        self.assert_denied(run_hook(project, self.resume(message)), "041-question-export.md")
-
     def test_a_resume_names_its_input(self):  # 031 AC-02
-        project = self.project(records=())
+        project = self.project(inputs=())
         # A message to another agent that only uses the words is no planner resume.
         self.assertNotEqual(decision(run_hook(project, self.resume("continue from the note"))), "deny")
         self.assertNotEqual(decision(run_hook(project, self.resume("Input: 014\nCheck the diff."))), "deny")
-        self.assert_denied(run_hook(project, self.resume("Input: 014\ncontinue from the note")), "PRD check")
+        self.assert_denied(run_hook(project, self.resume("Input: 014\ncontinue from the note")), "no file 014")
         self.assertNotEqual(decision(run_hook(project, self.resume("Thanks, all done."))), "deny")
 
     def test_a_new_plan_never_goes_to_an_agent_of_an_earlier_one(self):

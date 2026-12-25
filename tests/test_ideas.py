@@ -36,28 +36,44 @@ class BudgetTest(unittest.TestCase):
         self.assertEqual(measure().measure(ROOT)["over"], [])
 
 
-class PrdBeforePlanTest(unittest.TestCase):
-    def test_planning_asks_for_prd_points_before_the_plan(self):
+class FrameDraftFlowTest(unittest.TestCase):
+    """033 B-56..B-62: both files change in copies, on what the user accepted, once the plan passed."""
+
+    def test_the_agents_weigh_by_the_copies(self):
         # Agents rejected work for a goal still waiting in an unanswered PRD question while planning went on.
+        plan = read("skills/loc-planning/references/plan.md")
+        step = plan.split("5. **What the team will read.**", 1)[1].split("\n6. ", 1)[0]
+        for part in ("`loc/state/draft-<key>/PRD.draft.md` and `CLAUDE.draft.md`", "not by the project's own files",
+                     "no plan until it is answered"):
+            self.assertIn(part, step)
+        self.assertLess(plan.index("5. **What the team will read.**"), plan.index("## 5. Write the plan"))
+        self.assertLess(plan.index("## 6. Gate"), plan.index("only after a passed gate: `references/prd.md` §4"))
+
+    def test_the_user_is_asked_only_about_what_they_never_accepted(self):  # AC-57
+        ask = read("skills/loc-planning/references/prd.md").split("## 3. A question to the user", 1)[1].split("\n## ", 1)[0]
+        for part in ("Only when the plan would do something the user never accepted", "one matter per file",
+                     "at most three plain sentences", "Never the wording of an entry",
+                     "After the answer: /masterskills:loc-planning <key>", "**No** to a part: plan the rest",
+                     "`→ no plan (<date>): refused by the user`"):
+            self.assertIn(part, ask)
+
+    def test_every_run_has_an_input_the_user_accepted(self):  # AC-59, AC-62
+        text = read("skills/loc-planning/SKILL.md").split("## 1. Input", 1)[1].split("\n## 2.", 1)[0]
+        inputs, hidden = text.split("### The hidden brainstorm", 1)
+        for kind in ("`review`", "`deferred`", "`stuck`", "`question`"):
+            self.assertIn(kind, inputs)
+        self.assertIn("When it is about the active brainstorm, that file is the input", inputs)
+        for part in ("--type brainstorm --hidden", "ask nothing", "--new-matter", "(assumption)", "## Acceptance criteria"):
+            self.assertIn(part, hidden)
+        self.assertIn("One with a `**Hidden:**` line", read("skills/loc-brainstorm/SKILL.md"))
+
+    def test_a_question_keeps_the_run_of_its_input(self):
+        # A run from an answered question must find the note and divergent log of the first run (017 #1),
+        # and the director must not ask again: it looped, one question per pass.
         skill = read("skills/loc-planning/SKILL.md")
-        step = skill.split("5. **What the team will read, before the plan.**", 1)[1].split("\n## ", 1)[0]
-        # The check runs in the main session, before the planner agent that writes the plan (B-05).
-        self.assertLess(skill.index("What the team will read, before the plan"),
-                        skill.index('Agent(subagent_type: "masterskills:planner"'))
-        self.assertIn("## 5. Write the plan", read("skills/loc-planning/references/plan.md"))
-        self.assertIn("no plan until they answer", step)
-        prd = read("skills/loc-planning/references/prd.md")
-        self.assertIn("**Before the plan** (SKILL.md §2 step 5)", prd)
-        self.assertIn("`Invariants`, `Limits` and `## Frontend` of `CLAUDE.md`", prd)
-        self.assertIn("before the plan, no plan is written", prd)
-        self.assertIn("A part refused: plan the rest", prd)
-        # An unanswered question must not lose the input: it names it and how planning resumes.
-        self.assertIn('--source "<input file, or the plan after its gate; a PRD heading or the task text (one line, without double quotes, dollar signs, backticks or backslashes), then key <key>>"', prd)
-        self.assertIn("then /masterskills:loc-planning <input NNN>", prd)
-        self.assertIn("An answered `PRD:` or `Pick:` question whose `**Source:**` is not a plan is planned from that input", skill)
-        # A second run on the same input must not ask again: the director looped, one question per pass.
-        self.assertIn("An open `PRD:` question with this input as `**Source:**` already asks it: unanswered, point to it", step)
-        self.assertIn("answered under `## Resolution`, apply the answer (`references/prd.md`), then plan", step)
+        self.assertIn("An answered `PRD:` or `Pick:` question whose `**Source:**` names another inbox file is planned from that file.", skill)
+        self.assertIn("3. **An open `PRD:` or `Pick:` question about this input** (its `**Source:**`): go to §4 with it.", skill)
+        self.assertIn('--source "<input file>"', read("skills/loc-planning/references/prd.md"))
         self.assertIn("it and the plans from its input wait on that `U` file until answered",
                       read("skills/loc-director/SKILL.md"))
 
@@ -95,7 +111,7 @@ class DivergentFlowTest(unittest.TestCase):
             self.assertIn(phrase, step)
         self.assertIn("There is no divergent milestone", text)
         # Step 5 must not turn an undecided look into a bare PRD question, bypassing the variants (rubber-duck).
-        self.assertIn("an undecided name, text, look or concept is left to step 6", skill.split("5. **What the team will read", 1)[1].split("\n", 1)[0])
+        self.assertIn("an undecided name, text, look or concept is left to step 6", text.split("5. **What the team will read", 1)[1].split("\n", 1)[0])
         self.assertIn("An answered `PRD:` or `Pick:` question", skill)
 
     def test_orchestrate_no_longer_runs_divergent_milestones(self):
@@ -121,14 +137,13 @@ class DivergentFlowTest(unittest.TestCase):
         for gone in ("--by interim", "--built", "deferred"):
             self.assertNotIn(gone, text)
         answer = text.split("## The user's answer", 1)[1]
-        for phrase in ("**A variant**: the plan builds it", "`loc/PRD.md` `## Decisions`",
+        for phrase in ("**A variant**: the plan builds it", "goes into the drafts (`prd.md`)",
                        "**None of them** (`--name none`): new variants once",
                        "title starting `Pick:`",
-                       "`After the answer: /masterskills:loc-planning <input NNN> (a heading or text: this question's NNN)`, which records the pick",
+                       "`After the answer: /masterskills:loc-planning <key>`, which records the pick",
                        "No plan is written."):
             self.assertIn(phrase, answer)
-        # A heading or text input has no inbox number: the question names its own, and keeps the key (017 #1).
-        self.assertIn('--source "<input file; a PRD heading or the task text (one line, without double quotes, dollar signs, backticks or backslashes), then key <key>>"', answer)
+        self.assertIn('--source "<input file>"', answer)
 
     def test_the_director_waits_on_a_pick_question(self):
         self.assertIn("stopped on a `PRD:` or `Pick:` question wrote no plan", read("skills/loc-director/SKILL.md"))
@@ -447,7 +462,7 @@ class ProjectFrameTest(unittest.TestCase):
         self.assertIn("before anything else the skill does", frame)
         self.assertIn("Write nothing, start no agent and no course", frame)
         planning = read("skills/loc-planning/SKILL.md")
-        self.assertIn("The answer \"no\" stops: no note, no planner.", planning)
+        self.assertIn("The answer \"no\" stops: no planner.", planning)
         orchestrate = read("skills/loc-orchestrate/SKILL.md")
         start = orchestrate.index("## 1. Start")
         self.assertLess(orchestrate.index("scripts/frame.py", start), orchestrate.index("1. `$ARGUMENTS`", start))
@@ -518,20 +533,12 @@ class ReviewJudgeTest(unittest.TestCase):
 
 
 class OneQuestionRoundTest(unittest.TestCase):
-    """024 B-30 and 029 #2: planning asks once before the plan, and a refusal can end it."""
+    """024 B-30: calling loc-planning accepts a brainstorm; only what it leaves open is asked, once."""
 
-    def test_the_prd_points_and_criteria_are_asked_in_one_call(self):
+    def test_only_open_points_are_asked_in_one_call(self):
         before = read("skills/loc-planning/SKILL.md").split("## 2. Before the planner", 1)[1].split("## 3.", 1)[0]
-        self.assertIn("steps 5 and 6 ask together", before)
-        self.assertIn("in one `AskUserQuestion` call, never round after round", before)
-        self.assertIn("`Do not plan this`", before)
-
-    def test_a_refused_input_gets_no_plan_and_a_refused_part_is_out_of_scope(self):
-        prd = read("skills/loc-planning/references/prd.md")
-        self.assertIn("The whole input refused: no plan", prd)
-        self.assertIn("`→ no plan (<date>): refused by the user`", prd)
-        self.assertIn("A part refused: plan the rest, the point under `## Out of scope`", prd)
-        self.assertNotIn("plan against them", prd)
+        self.assertIn("calling this skill on it accepts its decisions", before)
+        self.assertIn("Only what it leaves open or contradicts is asked, all in one `AskUserQuestion` call", before)
 
 
 class StuckLadderTest(unittest.TestCase):

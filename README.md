@@ -48,7 +48,8 @@ To update later: `/plugin marketplace update masterskills`, then run `/masterski
 ```text
 /masterskills:loc-init                     new project: a brainstorm first, then loc/ and CLAUDE.md from it
 /masterskills:loc-brainstorm               turn a conversation into numbered decisions
-/masterskills:loc-planning 001             check PRD.md, then the planner agent makes a plan from brainstorm 001
+/masterskills:loc-planning 001             the planner agent makes a plan from brainstorm 001 and keeps PRD.md current
+/masterskills:loc-planning                 or straight from what you just talked over, no file needed
 /masterskills:loc-orchestrate 002          build plan 002, review it, test it, commit
 /masterskills:loc-director until 21:00     or let the team run a course on its own
 /masterskills:loc-debug <what fails>       fix a bug outside a plan, cause first
@@ -139,7 +140,7 @@ Agents are spawned with a clean context and narrow tools, so each one judges onl
 
 | | Role | Agent | What it does | Limits |
 |---|---|---|---|---|
-| 🗺️ | **Planner** | `planner` | Makes the plan after the main session's PRD check: reads the code, makes the divergent variants, writes acceptance criteria and milestones, runs the plan gate | never asks you; returns its questions, and the main session resumes the same agent after your answers |
+| 🗺️ | **Planner** | `planner` | Makes the plan: reads the code, drafts what changes in `loc/PRD.md` and `CLAUDE.md`, makes the divergent variants, writes acceptance criteria and milestones, runs the plan gate, then writes both files | never asks you; returns its questions, and the main session resumes the same agent after your answers |
 | 🎼 | **Orchestrator** | `orchestrator` | Runs one plan to its end: builds every milestone, runs the review and its fixes, starts `qa` and `journal`, commits, resumes from the state file | never asks you; leaves its questions in the state file for one round, then the same agent goes on |
 | 🏛️ | **Architect** | `architect` | Decides what you need not: settles a choice a skill would ask you, challenges recorded decisions, helps in rounds 4–6 of a gate, proposes decisions from finished plans | read-only |
 | ⚖️ | **Judge** | `judge` | Weighs the findings of every review and the failures of every test run against the project's goal: `fix` (with a new criterion when it breaks none), `enough`, `question` or `challenges D-NN`, each with a reason | read-only, adds no findings |
@@ -162,7 +163,7 @@ In Claude Code the code reviewer is its built-in `code-review` skill; the OpenCo
 |---|---|
 | `loc-init` | start a new project with a brainstorm and set up `loc/`, `CLAUDE.md` and `loc/PRD.md` from it; bring an existing project up to date |
 | `loc-brainstorm` | keep the notes and decisions of a design conversation in one file (a second one only when you ask for it), contradictions and wild ideas included; they are cleared up in one round when you say to go with it; "grill me" to be questioned about an idea |
-| `loc-planning` | turn a brainstorm, a review or a task into plans with acceptance criteria and milestones; first one round of questions (contradictions, what differs from `loc/PRD.md` and `CLAUDE.md`, criteria to accept), then the `planner` agent writes the plan; your session asks its questions and resumes the same agent |
+| `loc-planning` | turn a brainstorm, a review, a sentence or what you just talked over into plans with acceptance criteria and milestones, and bring `loc/PRD.md` and `CLAUDE.md` up to date with them; you are asked only about what a brainstorm left open and about anything you never agreed to |
 | `loc-orchestrate` | execute a plan in the `orchestrator` agent: the milestones with no checks between them, the review and its fixes, `loc-qa`, the journal entry, one commit; your session asks its questions and resumes the same agent |
 | `loc-qa` | write and run the e2e tests of a plan or a change, fix what they find and get a verdict, at any time |
 | `loc-review` | review everything (recommended), a diff at the level you choose, the whole product or test suite, or walkthroughs: numbered stories of what the product does in realistic situations, checked for whether they hang together; reports only, with the judge's verdict on each finding |
@@ -232,7 +233,8 @@ Hooks apply wherever the plugin is enabled:
 - **The skills' own commands run without a prompt.** A `Bash` command that is exactly one of the plugin's scripts, `date +<format>`, a move of one file from `loc/inbox/` to `loc/inbox/done/`, the deletion of the planner's note, or the CI status check is allowed, and so are reads inside the plugin's own directory. Anything with `;`, `&&`, a pipe, a redirection or a `$` goes through the normal permission rules.
 - **Writes stay in the project.** `Write`, `Edit` and `NotebookEdit` outside the project directory are denied. For `Bash` and `PowerShell`, redirections, `tee` and the common PowerShell write cmdlets are checked.
 - **One CI check after a push.** In a project with `.github/workflows/`, every GitHub Actions run of the pushed commit is checked once; a failed or timed-out one becomes a `stuck` inbox file. A run still going is asked about again at the next session start, until all have finished, for at most a day.
-- **Agents start only after their checks.** `agent_gate` denies the start of the `planner` or the `orchestrator` while the project's frame is missing, `loc/` is in an old format or a `PRD:` question the work depends on is open, and the `planner` until `loc-planning` has recorded its PRD check that day. A `SendMessage` that resumes the planner is checked the same way, and is denied while a question answered after the PRD check waits for that check to be done again. Each plan gets a new agent with a clean context: a message that hands a new plan to an agent of an earlier one is denied; within its plan the same agent goes on, fixes included.
+- **Agents start only after their checks.** `agent_gate` denies the start of the `planner` or the `orchestrator` while the project's frame is missing, `loc/` is in an old format or a `PRD:` question the work depends on is open, and the `planner` until its input is a file you accepted: a brainstorm that is approved, or one made from your words where every decision quotes them. A `SendMessage` that resumes the planner is checked the same way.
+- **Your guidelines change only on your word.** Changes to `loc/PRD.md` and `CLAUDE.md` are drafted in copies, each with the decision it follows from. `frame_draft.py` refuses a change without one, and a removal or a new goal that rests only on the model's assumption or on a review finding. The `architect` checks how the entries are written, the `judge` whether you accepted them; both files are then written in one step, after the plan has passed its gate. You get at most five lines about it, and the plan keeps the old wording. Each plan gets a new agent with a clean context: a message that hands a new plan to an agent of an earlier one is denied; within its plan the same agent goes on, fixes included.
 - **A new project starts with its brainstorm.** `skill_gate` refuses every skill of the plugin but `loc-init` and `loc-brainstorm` until the project is set up, and says which directory it checked; `loc-eval` needs no project, and in its directory only it runs.
 - **No AI attribution in commits.** A `git commit` carrying a `Co-authored-by` line for Claude, "Generated with Claude Code", a session link or the Anthropic no-reply address is denied.
 

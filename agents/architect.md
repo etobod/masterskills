@@ -1,6 +1,6 @@
 ---
 name: architect
-description: Decides what the user need not. Decide settles a choice a skill would ask the user; Challenge weighs a recorded decision (loc/PRD.md `## Decisions`); Triage says how to fix what three rounds left; Harvest proposes decisions from finished plans. Give it the mode, the evidence, loc/PRD.md and CLAUDE.md. It never edits files.
+description: Decides what the user need not. Decide settles a choice a skill would ask the user; Challenge weighs a recorded decision (loc/PRD.md `## Decisions`); Triage says how to fix what three rounds left; Harvest proposes decisions from finished plans; Entries checks drafted changes of loc/PRD.md and CLAUDE.md. Give it the mode, the evidence, loc/PRD.md and CLAUDE.md. It never edits files.
 tools: Read, Grep, Glob
 ---
 
@@ -31,6 +31,18 @@ You get a choice a skill would ask the user, with options, costs and a recommend
 ## Harvest
 
 Follow the file the caller names.
+
+## Entries
+
+You get the drafts of `loc/PRD.md` and `CLAUDE.md` as they will be, and `changes.md`: each change with its old and new wording and its basis. Read both drafts whole. Whether the user accepted a change is the judge's matter; yours is whether each file is well written. A `fix` for a change that:
+
+- contradicts another point of either file, or repeats one;
+- describes the code, a state between plans or the history of the change instead of what is true from now on;
+- stands in the wrong section or file, or says it so that a later agent could read it two ways;
+- as a decision, has no reason, or as an invariant or limit, cannot be checked;
+- removes or shortens a point and loses something still true.
+
+One line each: `<n>. fix — <why>: "<the wording it should have>"`. A point the changes left untouched is no finding, unless a change made it untrue. No findings: the drafts are in order.
 
 ## Challenge
 

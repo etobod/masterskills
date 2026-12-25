@@ -1,37 +1,45 @@
-# Keeping `loc/PRD.md` current
+# Keeping `loc/PRD.md` and `CLAUDE.md` current
 
-`loc/PRD.md` holds only what is current: the target, as if every plan were done. `## Goal`, `## Core idea` and `## Scenarios` are the project's guidelines: they never move into a plan, and the `judge` agent weighs review findings against them. `## Directions` are ideas waiting for a plan. What stops being current moves into the plan that made it stale. A state between plans ("until plan 3", "for now") goes into the plan's `## Out of scope` or the brainstorm, never into the PRD.
+`loc/PRD.md` holds only what is current: the target, as if every plan were done. `## Goal`, `## Core idea` and `## Scenarios` are the project's guidelines: they never move into a plan, and the `judge` agent weighs review findings against them. `## Directions` are ideas waiting for a plan. A state between plans ("until plan 3", "for now") goes into the plan's `## Out of scope` or the brainstorm, never into the PRD.
 
-Take the date with `date "+%Y-%m-%d"`. `loc/` is not in git: nothing removed from the PRD may be lost, so copy it into the plan **before** removing it; before a plan exists, the `PRD:` question holds it.
+The `planner` changes both files in **copies**, `loc/state/draft-<key>/PRD.draft.md` and `CLAUDE.draft.md`. The real files stay as they are until the plan has passed its gate; then a script writes both at once. Every agent of the planning run gets the copies in place of the real files.
 
-## A `Directions` fragment becomes a plan
+## 1. Draft (`plan.md` §2 step 5)
 
-1. Copy the fragment, heading and text unchanged, into the plan under a `## PRD fragment` section placed before `## Resolution`, with a first line `Moved from loc/PRD.md <date>.`
-2. Remove the fragment from the PRD.
+`sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame_draft.py start --key <key>` makes the copies, or goes on with those of a cut run. Compare the input with them and edit them so that they say what is true once the plan is done:
 
-**Old markers.** A fragment still marked `→ moved to loc/inbox/NNN-plan-….md` moves the same way into the plan the marker names (in `loc/inbox/` or `loc/inbox/done/`), else the plan you are writing.
+- **What goes away.** List everything the input abolishes (a mechanism, a file, a step, a name) and grep both files for each. Every hit is removed or rewritten.
+- **What changes or is added**: a goal, scenario, lasting decision, invariant, limit or visual direction the input settles or relies on. A point is a goal or a priority with its reason, never a description of the code or a repeat of `Invariants`.
+- **A lasting choice** later plans must follow (a format, a threshold) is a line of `## Decisions`, `- D-NN: <decision>. Reason: <why>. (<date>)`, numbered after the last `D-`; plans cite it (`D-03`) instead of restating it. A changed one keeps its number and is rewritten in full, as if it had always said so: never `replaces`, `extends` or a reference to the old wording (`scripts/prd_lint.py` finds such history). A choice nobody accepted stays in the plan's `## Risks and decisions`.
+- **A `Directions` fragment** the input takes is removed.
+- Nothing else: no status, no summary, no milestone list; `## Course` belongs to `course.py`.
 
-**Old header.** A header explaining `→ moved to` markers is replaced by that of `${CLAUDE_PLUGIN_ROOT}/templates/loc/PRD.md`, keeping any line pointing to the decisions.
+## 2. The basis of each change
 
-**Other sections** (e.g. a list of features to cut): a point the code already does moves, word for word, into the `## PRD fragment` of the plan that did it, when you can name it. A section left empty is removed.
+`sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame_draft.py check --key <key>` writes `changes.md` beside the copies: each change with its old and new wording and an empty `Basis:` line. Fill the line and run it again until `ok`; it runs after every later edit of a copy too. A basis is what the user accepted:
 
-## `Goal`, `Core idea` and `Scenarios`
+- `B-02`: a decision of the input brainstorm; `003 #2`: a finding of the input `review`, `deferred` or `stuck`; `017`: an answered `question` about this input.
+- An assumption, a finding or a file the user has not accepted never removes anything they decided and never touches `Goal`, `Core idea`, `Scenarios` or `Priorities`: the script refuses it.
 
-**Before the plan** (SKILL.md §2 step 5), compare the input with these three sections, `## Decisions` and the `Invariants`, `Limits` and `## Frontend` of `CLAUDE.md`; after the gate, once more for what only the plan added:
+Never stretch a basis to cover a change. No basis: drop the change, or, when the plan cannot do without it, ask (§3).
 
-- **What goes away.** List everything the input abolishes (a mechanism, a file, a step, a name) and grep `loc/PRD.md` and `CLAUDE.md` for each. Every hit is removed or rewritten, or kept with a reason in the question.
-- **The plan changes them**: it adds a goal, drops one, or makes a point untrue (a plan that sends data to a server, against "data never leave the machine").
-- **They are thin**: a point the input shows missing, e.g. a decided goal the judge would reject as out of scope.
+## 3. A question to the user
 
-First create a `question` file (`next_number.py --type question --source "<input file, or the plan after its gate; a PRD heading or the task text (one line, without double quotes, dollar signs, backticks or backslashes), then key <key>>" --by loc-planning`, title `PRD: …`). It opens with three short lists, one line per point: **Goes away**, **Changes**, **Is added**, each with the file (`PRD`, `CLAUDE.md`). Below them the full proposed wording, the old wording of every point that changes or goes, proposed `D-NN` lines, and the line `After the answer: write loc/PRD.md and CLAUDE.md (the old wording stays here), then /masterskills:loc-planning <input NNN> (a heading or text: this question's NNN), whose plan copies the old wording into its ## PRD fragment` (after the gate: `copy the old wording into the ## PRD fragment of plan <NNN>`). `loc-orchestrate` does not start while it is open: the judge must not weigh findings against stale guidelines. Then **ask the user with `AskUserQuestion`** (after the gate the `planner` never asks: it names the file in its report and the main session asks), showing the three lists: do they say what you want from the project, and do the technical points still hold. A point is a goal or a priority with its reason, never a description of the code or a repeat of `Invariants`.
+Only when the plan would do something the user never accepted, e.g. a function, a scenario or a decision disappears that the input does not mention. Ask **as soon as you see it**, not after the plan: a `question` file (`sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type question --slug "prd-<topic>" --title "PRD: <topic>" --source "<input file>" --by loc-planning`), one matter per file, at most three plain sentences: what happens and how big it is, how it came out, what happens on "no". Never the wording of an entry. For example: "To add X, module Y has to go, about 3/4 of the code. This came out only while reading the code. If you say no, X will not be built." Two options, the recommended first. Its last line: `After the answer: /masterskills:loc-planning <key>`. Return `Status: waiting: questions` at once.
 
-- **Yes**: write the PRD and `CLAUDE.md`, run the tests (some pin PRD sentences), close the `question` (rule 8) and plan; the plan's `## PRD fragment` gets the old wording of each removed or rewritten point.
-- **Changes**: apply them to the `question` and ask again.
-- **No**: leave the files as they are and close the `question` with that answer. The whole input refused: no plan; close the input with `→ no plan (<date>): refused by the user`. A part refused: plan the rest, the point under `## Out of scope`. Never propose it again unasked.
-- **No answer in this session**: the `question` stays open; before the plan, no plan is written; whoever handles the answer later follows its last line, then plans.
+- **Yes**: the question's number is the basis.
+- **No** to a part: plan the rest, the part under `## Out of scope`. Never propose it again unasked.
+- **No** to the whole: no plan; `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame_draft.py discard --key <key>`, the input closed with `→ no plan (<date>): refused by the user`.
 
-## `Decisions`
+## 4. Review and write (`plan.md` §7)
 
-A lasting choice later plans must follow (a format, a threshold) is a line `- D-NN: <decision>. Reason: <why>. (<date>)`, numbered after the last `D-`. Plans cite it (`D-03`) instead of restating it. One the input settles is asked before the plan, with the points above. Any other proposed decision goes into one question file, never only into the report (`sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type question --slug "decisions" --title "Decision: <topic>" --source "<plan path>" --by loc-planning`): each ready `D-NN` line with its practical effect, ending with the line `After the answer: write the approved lines to loc/PRD.md ## Decisions.` A changed decision keeps its number and is rewritten in full, as if it had always said so: never `replaces`, `extends`, `partly` or a reference to the old wording. The old line goes verbatim into the plan's `## PRD fragment`. `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/prd_lint.py` finds history left in the PRD.
+After the plan has passed its gate, with at least one change:
 
-Nothing else in the PRD changes: no status, no summary, no milestone list.
+1. The `architect` agent, `Mode: entries`: the paths of both copies and of `changes.md`, the input. Its `fix` lines are applied to the copies. None left: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame_draft.py reviewed --key <key> --by architect`.
+2. The `judge` agent, `Mode: entries`: the same paths, the input, the plan. `not allowed`: the change is dropped, or reworded to say only what its basis says; `missing`: it is added with its basis. None left: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame_draft.py reviewed --key <key> --by judge`.
+
+Any edit of a copy makes both reviews start again: one round of the golden rule. Rounds 1–3 alone, rounds 4–6 with the `architect` in Triage mode; what is left after round 6 becomes a question to the user (§3).
+
+Then `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame_draft.py apply --key <key> --plan <plan NNN> [<NNN>]`: it writes both files or neither, puts the old wording into the first plan's `## PRD fragment` and prints `summary`, the lines for the report. `ok: false`: do what `problems` says and run it again. Without any change run it all the same: it clears the copies. A plan that failed its gate: `discard`.
+
+Then run the project's tests that read either file, if any: some pin their sentences.

@@ -44,7 +44,7 @@ Then one blocking `AskUserQuestion`, in the user's language, its options naming 
 - **Correct in my words**: the user writes what is wrong; redraft and ask again, the same three options.
 - **No, stop**: stop at once. Write nothing, start no agent and no course; tell the user the work cannot start without the frame and list `missing`.
 
-This first fill of an empty part is the window question; core rule 9's `PRD:` `question` file is only for changing a part that is already filled.
+This first fill of an empty part is the window question; a part that is already filled changes only as core rule 9 says.
 
 ## 3. Repair
 

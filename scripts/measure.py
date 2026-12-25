@@ -44,12 +44,12 @@ OVERRIDES = {
     "skills/loc-orchestrate/references/search.md": 900,
     "skills/loc-orchestrate/references/run.md": 1600,
     "skills/loc-planning/references/divergent.md": 850,
-    "skills/loc-planning/references/prd.md": 900,
-    "agents/architect.md": 720,
+    "skills/loc-planning/references/prd.md": 950,
+    "agents/architect.md": 900,
     "agents/design-critic.md": 800,
     "agents/designer.md": 650,
     "agents/rubber-duck.md": 860,
-    "agents/judge.md": 850,
+    "agents/judge.md": 1100,
 }
 
 PATTERNS = [

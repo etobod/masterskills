@@ -558,8 +558,8 @@ class DecisionQuestionTest(unittest.TestCase):
     def test_new_decision_without_a_question_fails(self):
         code, problems = self.run_plan("- D-05 (proposed): the rule lives in sources.json.")
         self.assertEqual(code, 1)
-        self.assertIn("D-05", problems)
-        self.assertIn("question", problems)
+        self.assertIn("D-05 not in loc/PRD.md", problems)
+        self.assertIn("scripts/frame_draft.py", problems)
 
     def test_new_decision_with_a_question_passes(self):
         code, problems = self.run_plan("- D-05 (proposed) → loc/inbox/018-question-decisions.md, interim: yes.")

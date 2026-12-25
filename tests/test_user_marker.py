@@ -93,6 +93,37 @@ class OneBrainstormTest(unittest.TestCase):
         self.assertEqual({k: "still the active brainstorm" in v for k, v in lines.items()},
                          {"004": True, "005": False, "006": False})
 
+    def test_a_hidden_one_stands_beside_the_active_one(self):  # 033 AC-59, AC-60
+        cwd = project(self)
+        active = cwd / "loc" / "inbox" / "004-U-brainstorm-look.md"
+        active.write_text("# 004\n", encoding="utf-8")
+        out = json.loads(create(cwd, "brainstorm", "--hidden").stdout)
+        self.assertEqual(out["path"], "loc/inbox/005-brainstorm-x.md")
+        text = (cwd / out["path"]).read_text(encoding="utf-8")
+        self.assertRegex(text, r"\*\*Status:\*\* approved \d{4}-\d\d-\d\d")
+        self.assertIn("**Hidden:**", text)
+        self.assertEqual(active.read_text(encoding="utf-8"), "# 004\n")
+
+    def test_a_cut_run_goes_on_with_its_hidden_one(self):
+        cwd = project(self)
+        first = json.loads(create(cwd, "brainstorm", "--hidden").stdout)["path"]
+        again = create(cwd, "brainstorm", "--hidden")
+        self.assertEqual(again.returncode, 1)
+        self.assertEqual(json.loads(again.stdout)["path"], first)
+        self.assertEqual(create(cwd, "brainstorm", "--hidden", "--new-matter").returncode, 0)
+        self.assertEqual(len(self.files(cwd)), 2)
+
+    def test_a_hidden_one_is_never_the_active_one(self):
+        cwd = project(self)
+        hidden = json.loads(create(cwd, "brainstorm", "--hidden").stdout)["path"]
+        env = {**os.environ, "CLAUDE_PROJECT_DIR": str(cwd)}
+        out = subprocess.run([sys.executable, "-B", str(ROOT / "hooks" / "session_start.py")], input="{}",
+                             capture_output=True, text=True, encoding="utf-8", cwd=cwd, env=env)
+        text = json.loads(out.stdout)["hookSpecificOutput"]["additionalContext"]
+        line = next(line for line in text.splitlines() if line.startswith(f"- `{hidden}`"))
+        self.assertNotIn("still the active brainstorm", line)
+        self.assertEqual(create(cwd, "brainstorm").returncode, 0)
+
 
 class OwnerTest(unittest.TestCase):
     def test_rename_by_number(self):

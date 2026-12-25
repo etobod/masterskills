@@ -25,9 +25,9 @@ The log is `loc/state/divergent/<key>-<slug>.md`; every step writes to it throug
 
 ## The user's answer
 
-- **A variant**: the plan builds it. Its `## Risks and decisions` names the pick, its move and the log; the milestone that builds it has the working parts among its criteria. A pick later plans must follow (the project's name, its visual direction) also goes into `loc/PRD.md` `## Decisions` or the `## Frontend` of `CLAUDE.md` now: the pick is the user's consent.
+- **A variant**: the plan builds it. Its `## Risks and decisions` names the pick, its move and the log; the milestone that builds it has the working parts among its criteria. A pick later plans must follow (the project's name, its visual direction) also goes into the drafts (`prd.md`), under `## Decisions` or `## Frontend`, with the `Pick:` question's number as its basis.
 - **None of them** (`--name none`): new variants once (`--start` again), the rejected ones added to the Default; a second `None of them` becomes a question what they want instead.
-- **Until the answer**: a `question` file (`next_number.py --type question --source "<input file; a PRD heading or the task text (one line, without double quotes, dollar signs, backticks or backslashes), then key <key>>" --by loc-planning`, title starting `Pick:`) with the variants, their previews and the recommended one first, ending with the line `After the answer: /masterskills:loc-planning <input NNN> (a heading or text: this question's NNN)`, which records the pick (step 5). No plan is written.
+- **Until the answer**: a `question` file (`next_number.py --type question --source "<input file>" --by loc-planning`, title starting `Pick:`) with the variants, their previews and the recommended one first, ending with the line `After the answer: /masterskills:loc-planning <key>`, which records the pick (step 5). No plan is written.
 
 ## Rules
 
