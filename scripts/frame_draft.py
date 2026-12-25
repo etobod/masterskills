@@ -77,7 +77,9 @@ def styled(text: str, like: Path) -> bytes:
 
 
 def write_all(contents: dict) -> None:
-    """Every file or none: new contents are prepared beside the files, and a failed swap puts the old ones back."""
+    """Every file or none: new contents are prepared beside the files, and a failed swap puts the old ones back.
+    A link stays a link: the file it points to is written."""
+    contents = {path.resolve(): content for path, content in contents.items()}
     old = {path: path.read_bytes() if path.is_file() else None for path in contents}
     temporary = {path: path.with_name(path.name + ".new") for path in contents}
     swapped = []
@@ -237,6 +239,13 @@ def plain(point: str) -> str:
     return " ".join(ITEM.sub("", point.strip()).split())
 
 
+def exact(point: str) -> str:
+    """The point as it is compared: line breaks and spaces count only where a code block shows them."""
+    if not any(FENCE.match(line) for line in point.split("\n")):
+        return plain(point)
+    return ITEM.sub("", "\n".join(line.rstrip() for line in point.strip("\n").split("\n")))
+
+
 def related(old: str, new: str) -> float:
     """How surely the new point is the old one rewritten: the same `D-NN`, else how alike they are."""
     a, b = DECISION_ID.match(plain(old)), DECISION_ID.match(plain(new))
@@ -245,26 +254,34 @@ def related(old: str, new: str) -> float:
     return difflib.SequenceMatcher(None, plain(old), plain(new), autojunk=False).ratio()
 
 
+def has_order(name: str, section: str, found: list) -> bool:
+    """Whether the order of the section's points says something: a guideline or a numbered list."""
+    return is_guarded({"file": name, "section": section}) or any(re.match(r"\d", point) for point in found)
+
+
 def changes_of(name: str, before: str, draft: str) -> list:
     old, new = points(before), points(draft)
     found = []
     for section in dict.fromkeys([*old, *new]):
-        gone, come = list(old.get(section, [])), list(new.get(section, []))
-        for point in list(gone):
-            match = next((p for p in come if plain(p) == plain(point)), None)
+        gone, come = old.get(section, []), new.get(section, [])
+        paired = {}  # position in the old section -> position in the new one
+        for i, point in enumerate(gone):
+            match = next((j for j, p in enumerate(come) if j not in paired.values() and exact(p) == exact(point)), None)
             if match is not None:
-                gone.remove(point)
-                come.remove(match)
-        pairs = sorted(((related(a, b), i, j) for i, a in enumerate(gone) for j, b in enumerate(come)), reverse=True)
-        used_old, used_new, paired = set(), set(), {}
+                paired[i] = match
+        unchanged = set(paired)
+        pairs = sorted(((related(a, b), i, j) for i, a in enumerate(gone) if i not in unchanged
+                        for j, b in enumerate(come) if j not in paired.values()), reverse=True)
         for ratio, i, j in pairs:
-            if ratio >= 0.5 and i not in used_old and j not in used_new:
-                used_old.add(i)
-                used_new.add(j)
+            if ratio >= 0.5 and i not in paired and j not in paired.values():
                 paired[i] = j
-        entries = [("changed", gone[i], come[paired[i]]) if i in paired else ("removed", point, "")
-                   for i, point in enumerate(gone)]
-        entries += [("added", "", point) for j, point in enumerate(come) if j not in used_new]
+        entries = [("changed", point, come[paired[i]]) if i in paired else ("removed", point, "")
+                   for i, point in enumerate(gone) if i not in unchanged]
+        entries += [("added", "", point) for j, point in enumerate(come) if j not in paired.values()]
+        order = [paired[i] for i in sorted(paired)]
+        if order != sorted(order) and has_order(name, section, gone):
+            entries.append(("changed", "\n".join(gone[i] for i in sorted(paired)),
+                            "\n".join(come[j] for j in sorted(order))))
         if not entries and (section in old) != (section in new):  # a section with nothing in it
             kind = "added" if section in new else "removed"
             heading = section.split(" / ")[-1]
@@ -316,9 +333,9 @@ def parse(text: str) -> list:
 def is_same_entry(entry: dict, earlier: dict) -> bool:
     if any(entry[field] != earlier[field] for field in ("file", "section", "kind")):
         return False
-    if plain(entry["old"]) != plain(earlier["old"]):
+    if exact(entry["old"]) != exact(earlier["old"]):
         return False
-    return plain(entry["new"]) == plain(earlier["new"]) or related(entry["new"], earlier["new"]) >= 0.5
+    return exact(entry["new"]) == exact(earlier["new"]) or related(entry["new"], earlier["new"]) >= 0.5
 
 
 def current_entries(folder: Path) -> list:
@@ -326,7 +343,7 @@ def current_entries(folder: Path) -> list:
                for entry in changes_of(name, read(folder / f"{stem}.before.md"), read(folder / f"{stem}.draft.md"))]
     earlier = parse(read(folder / CHANGES))
     for entry in entries:
-        match = next((e for e in earlier if is_same_entry(entry, e) and plain(e["new"]) == plain(entry["new"])),
+        match = next((e for e in earlier if is_same_entry(entry, e) and exact(e["new"]) == exact(entry["new"])),
                      None) or next((e for e in earlier if is_same_entry(entry, e)), None)
         entry["basis"] = match["basis"] if match else "?"
         if match:
@@ -385,24 +402,42 @@ def is_about(project: Path, path: Path, key: str) -> bool:
     return False
 
 
+def origins(project: Path, path) -> list:
+    """The files behind an input that carries on earlier work: a `stuck` or a plan -> its Source, and so on."""
+    found, waiting = [], [path]
+    while waiting:
+        path = waiting.pop(0)
+        if not path or path in found:
+            continue
+        found.append(path)
+        if kind_of(path) in ("stuck", "plan"):
+            source = SOURCE.search(read(path))
+            waiting += [inbox_file(project, number) for number in ANY_NUMBER.findall(source.group(1) if source else "")]
+    return found[1:]
+
+
 def weigh(project: Path, key: str, basis: str) -> tuple:
     """(strength, problem): `user` for the user's own word, `assumption`, `finding`, or None with the problem."""
     tokens = BASIS.findall(DATE.sub("", basis.split(" — ")[0]))
     if not tokens:
         return None, "no basis: name the decision (B-NN) or the answered question (its number) it follows from"
     source = inbox_file(project, key)
+    behind = origins(project, source)
+    brainstorms = [path for path in [source, *behind] if path and kind_of(path) == "brainstorm"]
     strengths = []
     for decision, number, index in tokens:
         if decision:
-            if not source or kind_of(source) != "brainstorm":
-                return None, f"{decision}: the input {key} is no brainstorm"
-            text = read(source)
+            if not brainstorms:
+                return None, f"{decision}: the input {key} is no brainstorm and comes from none"
+            holders = [path for path in brainstorms if decision in decisions(read(path))]
+            if not holders:
+                return None, f"{decision} is not a current decision of {', '.join(path.name for path in brainstorms)}"
+            if len(holders) > 1:
+                return None, f"{decision} is in {' and '.join(path.name for path in holders)}: ask the user which one holds"
+            text = read(holders[0])
             if not re.search(r"(?m)^\*\*Status:\*\* (approved|closed)", text):
-                return None, f"{decision}: {source.name} is not approved"
-            known = decisions(text)
-            if decision not in known:
-                return None, f"{decision} is not a current decision of {source.name}"
-            strengths.append("assumption" if known[decision] else "user")
+                return None, f"{decision}: {holders[0].name} is not approved"
+            strengths.append("assumption" if decisions(text)[decision] else "user")
             continue
         path = inbox_file(project, number)
         if not path:
@@ -410,7 +445,8 @@ def weigh(project: Path, key: str, basis: str) -> tuple:
         if kind_of(path) == "question":
             if not answered(read(path)):
                 return None, f"{path.name} is not answered yet"
-            if number != key and not is_about(project, path, key):
+            about = [key, *(origin.name.split("-", 1)[0] for origin in behind)]
+            if number != key and not any(is_about(project, path, one) for one in about):
                 return None, f"{path.name} is not about the input {key}"
             strengths.append("user")
         elif number != key:
@@ -442,8 +478,8 @@ def problems_of(project: Path, key: str, folder: Path, entries: list) -> list:
         elif strength != "user" and is_guarded(entry):
             found.append(f"{where}: {entry['basis']} is not the user's word, and this section changes only on it: "
                          "drop the change, or ask the user (a `PRD:` question)")
-        elif strength == "assumption" and entry["kind"] == "removed":
-            found.append(f"{where}: an assumption removes nothing: keep the point, or ask the user (a `PRD:` question)")
+        elif strength == "assumption" and entry["kind"] != "added":
+            found.append(f"{where}: an assumption only adds, it removes or rewrites nothing: keep the point, or ask the user (a `PRD:` question)")
     kept = prd_lint.kept(project)
     for name, stem in FILES.items():
         known = {hit["text"] for hit in prd_lint.hits(read(folder / f"{stem}.before.md"), kept)}

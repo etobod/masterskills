@@ -44,7 +44,7 @@ OVERRIDES = {
     "skills/loc-orchestrate/references/search.md": 900,
     "skills/loc-orchestrate/references/run.md": 1600,
     "skills/loc-planning/references/divergent.md": 850,
-    "skills/loc-planning/references/prd.md": 950,
+    "skills/loc-planning/references/prd.md": 1000,
     "agents/architect.md": 900,
     "agents/design-critic.md": 800,
     "agents/designer.md": 650,

@@ -18,8 +18,8 @@ The `planner` changes both files in **copies**, `loc/state/draft-<key>/PRD.draft
 
 `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame_draft.py check --key <key>` writes `changes.md` beside the copies: each change with its old and new wording and an empty `Basis:` line. Fill the line and run it again until `ok`; it runs after every later edit of a copy too. A basis is what the user accepted:
 
-- `B-02`: a decision of the input brainstorm; `003 #2`: a finding of the input `review`, `deferred` or `stuck`; `017`: an answered `question` about this input.
-- An assumption, a finding or a file the user has not accepted never removes anything they decided and never touches `Goal`, `Core idea`, `Scenarios` or `Priorities`: the script refuses it.
+- `B-02`: a decision of the input brainstorm, or of the one a `stuck` or reworked plan comes from; `003 #2`: a finding of the input `review`, `deferred` or `stuck`; `017`: an answered `question` about this input.
+- An assumption only adds; it never removes or rewrites a point. Neither it nor a finding touches `Goal`, `Core idea`, `Scenarios` or `Priorities`. The script refuses both. A finding settles a detail; it never removes what the user decided.
 
 Never stretch a basis to cover a change. No basis: drop the change, or, when the plan cannot do without it, ask (§3).
 
@@ -38,7 +38,9 @@ After the plan has passed its gate, with at least one change:
 1. The `architect` agent, `Mode: entries`: the paths of both copies and of `changes.md`, the input. Its `fix` lines are applied to the copies. None left: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame_draft.py reviewed --key <key> --by architect`.
 2. The `judge` agent, `Mode: entries`: the same paths, the input, the plan. `not allowed`: the change is dropped, or reworded to say only what its basis says; `missing`: it is added with its basis. None left: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame_draft.py reviewed --key <key> --by judge`.
 
-Any edit of a copy makes both reviews start again: one round of the golden rule. Rounds 1–3 alone, rounds 4–6 with the `architect` in Triage mode; what is left after round 6 becomes a question to the user (§3).
+When the plan builds what a dropped or reworded change said, the plan changes too: take that work out, or ask at once (§3). An edited plan passes its gate (`plan.md` §6) again before `apply`.
+
+Any edit of a copy makes both reviews start again: one round of the golden rule. Rounds 1–3 alone, rounds 4–6 with the `architect` in Triage mode; what is left after round 6 becomes a question to the user (§3). "No" to a part: that part leaves the plan too, and its gate runs again. "No" to the whole: as in §3, and the plan is closed with the same line and moved to `loc/inbox/done/`.
 
 Then `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame_draft.py apply --key <key> --plan <plan NNN> [<NNN>]`: it writes both files or neither, puts the old wording into the first plan's `## PRD fragment` and prints `summary`, the lines for the report. `ok: false`: do what `problems` says and run it again. Without any change run it all the same: it clears the copies. A plan that failed its gate: `discard`.
 

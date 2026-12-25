@@ -51,10 +51,9 @@ class FrameDraftFlowTest(unittest.TestCase):
 
     def test_the_user_is_asked_only_about_what_they_never_accepted(self):  # AC-57
         ask = read("skills/loc-planning/references/prd.md").split("## 3. A question to the user", 1)[1].split("\n## ", 1)[0]
-        for part in ("Only when the plan would do something the user never accepted", "one matter per file",
-                     "at most three plain sentences", "Never the wording of an entry",
-                     "After the answer: /masterskills:loc-planning <key>", "**No** to a part: plan the rest",
-                     "`→ no plan (<date>): refused by the user`"):
+        # The behaviour itself: scenarios/11-what-the-user-accepted.md.
+        for part in ("at most three plain sentences", "Never the wording of an entry",
+                     "After the answer: /masterskills:loc-planning <key>"):
             self.assertIn(part, ask)
 
     def test_every_run_has_an_input_the_user_accepted(self):  # AC-59, AC-62
@@ -63,7 +62,7 @@ class FrameDraftFlowTest(unittest.TestCase):
         for kind in ("`review`", "`deferred`", "`stuck`", "`question`"):
             self.assertIn(kind, inputs)
         self.assertIn("When it is about the active brainstorm, that file is the input", inputs)
-        for part in ("--type brainstorm --hidden", "ask nothing", "--new-matter", "(assumption)", "## Acceptance criteria"):
+        for part in ("--type brainstorm --hidden", "(assumption)", "## Acceptance criteria"):
             self.assertIn(part, hidden)
         self.assertIn("One with a `**Hidden:**` line", read("skills/loc-brainstorm/SKILL.md"))
 

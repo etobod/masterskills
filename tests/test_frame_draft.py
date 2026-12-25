@@ -1,5 +1,6 @@
 """Tests for scripts/frame_draft.py: planning changes loc/PRD.md and CLAUDE.md in copies, on a basis the user accepted."""
 
+import io
 import json
 import os
 import shutil
@@ -139,14 +140,25 @@ class FrameDraftTest(unittest.TestCase):
         return (self.project / name).read_bytes().decode("utf-8")
 
     def run_script(self, *args) -> dict:
+        """The script's own main() with its command line, in this process: a new one each time took seconds."""
+        out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+        with mock.patch.object(sys, "argv", ["frame_draft.py", args[0], "--key", self.key, *args[1:]]), \
+                mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": str(self.project)}), \
+                mock.patch.object(sys, "stdout", out), \
+                mock.patch.object(frame_draft.check_plan, "PROJECT", None):
+            code = frame_draft.main()
+            out.flush()
+        data = json.loads(out.buffer.getvalue().decode("utf-8"))
+        self.assertEqual(code, 0 if data["ok"] else 1)
+        return data
+
+    def test_the_command_line_works(self):
         result = subprocess.run(
-            [sys.executable, "-B", str(ROOT / "scripts" / "frame_draft.py"), args[0], "--key", self.key, *args[1:]],
+            [sys.executable, "-B", str(ROOT / "scripts" / "frame_draft.py"), "check", "--key", self.key],
             capture_output=True, text=True, encoding="utf-8",
             env={**os.environ, "CLAUDE_PROJECT_DIR": str(self.project)})
-        self.assertTrue(result.stdout, result.stderr)
-        data = json.loads(result.stdout)
-        self.assertEqual(result.returncode, 0 if data["ok"] else 1, result.stderr)
-        return data
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("no drafts for 014", json.loads(result.stdout)["problems"][0])
 
     @property
     def folder(self) -> str:
@@ -238,6 +250,23 @@ class FrameDraftTest(unittest.TestCase):
         self.assertEqual(self.text("loc/PRD.md"), PRD)
         self.assertFalse((self.project / self.folder).exists())
 
+    def test_a_linked_file_stays_a_link(self):
+        real = self.project / "AGENTS.md"
+        real.write_bytes(CLAUDE.encode("utf-8"))
+        link = self.project / "CLAUDE.md"
+        link.unlink()
+        try:
+            link.symlink_to(real)
+        except OSError:
+            self.skipTest("this system makes no symbolic links")
+        self.accepted("start")
+        self.edit("- no network", "- no network but the export", "CLAUDE")
+        self.basis("B-01")
+        self.reviewed()
+        self.accepted("apply", "--plan", "016")
+        self.assertTrue(link.is_symlink())
+        self.assertIn("- no network but the export", self.text("AGENTS.md"))
+
     def test_line_ends_and_bom_stay(self):
         self.write("CLAUDE.md", "\ufeff" + CLAUDE.replace("\n", "\r\n"))
         self.accepted("start")
@@ -273,8 +302,17 @@ class FrameDraftTest(unittest.TestCase):
         self.accepted("start")
         self.edit("- one greeting file\n", "", "CLAUDE")
         self.basis("B-02")
-        self.refused("an assumption removes nothing")
-        self.edit("## Invariants\n", "## Invariants\n- one greeting file\n", "CLAUDE")
+        self.refused("an assumption only adds")
+        self.write(f"{self.folder}/CLAUDE.draft.md", CLAUDE)
+        for stem, old, new in (  # a rewrite removes as well
+                ("CLAUDE", "- one greeting file", "- one greeting"),
+                ("PRD", "- D-01: greetings live in one file. Reason: easy to edit. (2026-01-01)",
+                 "- D-01: visits go to CSV. Reason: a sheet reads them. (2026-12-02)")):
+            with self.subTest(rewritten=old):
+                self.edit(old, new, stem)
+                self.basis("B-02")
+                self.refused("an assumption only adds")
+                self.edit(new, old, stem)
         self.edit("2. A visitor changes the language.", "2. A visitor changes the language and the separator.")
         self.basis("B-02")
         self.refused("not the user's word")
@@ -312,6 +350,27 @@ class FrameDraftTest(unittest.TestCase):
                    QUESTION.format(answer="Yes").replace("014-brainstorm-export", "090-brainstorm-other"))
         self.refused("not about the input")
 
+    def test_a_stuck_input_rests_on_the_brainstorm_behind_it(self):  # B-59
+        self.write("loc/inbox/018-stuck-export.md", "# 018 — Stuck\n\n**Type:** stuck\n**Status:** open\n"
+                   "**Source:** loc/inbox/016-plan-1-easy-export.md\n\n## Left after round 6\n- the header\n")
+        self.write("loc/inbox/done/017-question-prd.md", QUESTION.format(answer="Yes (2026-12-02)"))
+        self.key = "018"
+        self.accepted("start")
+        self.edit("Greet a visitor.\n", "Greet a visitor.\n\nExport the visits to CSV.\n")
+        for basis in ("B-01", "017"):
+            with self.subTest(basis=basis):
+                self.basis(basis)
+                self.accepted("check")
+        self.basis("B-02")
+        self.refused("not the user's word")
+        self.basis("B-07")
+        self.refused("not a current decision of 014-brainstorm-export.md")
+        self.key = "015"  # a review stands on itself
+        self.accepted("start")
+        self.edit("- no network", "- no network\n- a name is never empty", "CLAUDE")
+        self.basis("B-01")
+        self.refused("is no brainstorm")
+
     def test_course_belongs_to_its_script(self):
         self.write("loc/PRD.md", PRD + "\n## Course\n- [ ] plan 016\n")
         self.accepted("start")
@@ -339,8 +398,9 @@ class FrameDraftTest(unittest.TestCase):
                             "1. A visitor changes the language.\n2. A visitor is greeted.\n3. An owner exports the visits.")
                    .replace("### CSV export\nExport the visits.\n", ""))
         data = self.run_script("check")
-        self.assertEqual([line.split(": ", 1)[1].split(" [")[0] for line in data["changes"]], ["added", "changed", "removed"])
+        self.assertEqual([line.split(": ", 1)[1].split(" [")[0] for line in data["changes"]], ["added", "changed", "changed", "removed"])
         changes = self.text(f"{self.folder}/changes.md")
+        self.assertIn("> 1. A visitor changes the language.\n> 2. A visitor is greeted.", changes)  # their order
         self.assertIn("> - D-01: greetings live", changes)
         self.assertIn("> - D-01: visits go to CSV", changes)
         self.assertEqual(sorted(data["paths"]), ["CLAUDE", "PRD", "changes"])
@@ -353,6 +413,27 @@ class FrameDraftTest(unittest.TestCase):
         self.edit("- no network", "- no network\n- no cloud", "CLAUDE")
         data = self.refused("no basis")
         self.assertEqual([line.rsplit(" [", 1)[1] for line in data["changes"]], ["B-01]", "?]"])
+
+    def test_the_order_counts_where_it_says_something(self):
+        self.write("loc/PRD.md", PRD + "\n## Priorities\n- Speed first.\n- Looks second.\n")
+        self.write("CLAUDE.md", CLAUDE.replace("- no network\n", "- no network\n- no cloud\n"))
+        self.accepted("start")
+        self.edit("- no network\n- no cloud\n", "- no cloud\n- no network\n", "CLAUDE")
+        self.assertEqual(self.accepted("check")["changes"], [])
+        self.edit("- Speed first.\n- Looks second.", "- Looks second.\n- Speed first.")
+        data = self.refused("no basis")
+        self.assertEqual([line.split(" [")[0] for line in data["changes"]], ["1. loc/PRD.md ## Priorities: changed"])
+        self.basis("B-01")
+        self.accepted("check")
+
+    def test_spaces_count_inside_a_code_block_only(self):
+        self.write("CLAUDE.md", CLAUDE.replace("npm test\n", "if a:\n  b\n"))
+        self.accepted("start")
+        self.edit("- one greeting file", "-  one greeting  file", "CLAUDE")
+        self.assertEqual(self.accepted("check")["changes"], [])
+        self.edit("if a:\n  b\n", "if a:\nb\n", "CLAUDE")
+        data = self.refused("no basis")
+        self.assertEqual([line.split(" [")[0] for line in data["changes"]], ["1. CLAUDE.md ## Commands: changed"])
 
     def test_a_code_block_and_an_empty_section_count(self):
         self.accepted("start")

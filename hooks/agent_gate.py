@@ -13,6 +13,7 @@ untouched. Denies when:
     read, so the dependency is unknown); for the planner one whose `**Source:**` names its input's number;
   - (planner) the prompt's `Input:` line names no inbox number, or no file has it: every input is an inbox
     file, a text or a talk too (`loc-planning` makes a hidden brainstorm of it first);
+  - (planner) the input is a question without an answer, or a plan not marked `needs rework`;
   - (planner) the input brainstorm is still `**Status:** open`: a plan stands on what the user approved;
   - (planner) the input is a hidden brainstorm that does not hold the user's words: a decision with neither a
     quote nor `(assumption)`, or no acceptance criteria.
@@ -38,7 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import frame  # noqa: E402
 from check_plan import source_numbers  # noqa: E402
-from frame_draft import ANY_NUMBER, hidden_problems, inbox_file, kind_of  # noqa: E402
+from frame_draft import ANY_NUMBER, answered, hidden_problems, inbox_file, kind_of  # noqa: E402
 from inbox_summary import is_hidden, open_prd_questions  # noqa: E402
 from migrate import FORMAT, read_format  # noqa: E402
 
@@ -93,9 +94,14 @@ def input_problem(project: Path, key):
     path = inbox_file(project, key)
     if not path:
         return f"no file {key} in loc/inbox/ or loc/inbox/done/; start the planner with the number of the input."
+    text = path.read_text(encoding="utf-8", errors="replace")
+    if kind_of(path) == "question" and not answered(text):
+        return f"{path.name} has no answer yet: ask the user, record it (core rule 8), then start the planner."
+    if kind_of(path) == "plan" and not frame.REWORK.search(text):
+        return (f"{path.name} is a plan already: masterskills:loc-orchestrate builds it. Only one marked "
+                "`**Status:** needs rework` is planned again.")
     if kind_of(path) != "brainstorm":
         return None
-    text = path.read_text(encoding="utf-8", errors="replace")
     if re.search(r"(?m)^\*\*Status:\*\* open", text):
         return (f"{path.name} is still open: settle its open points and set it to approved first "
                 "(skills/loc-planning/SKILL.md §2), then start the planner.")

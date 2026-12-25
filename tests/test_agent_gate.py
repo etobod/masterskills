@@ -112,6 +112,20 @@ class AgentGateTest(unittest.TestCase):
         path.write_text(BRAINSTORM.replace("approved 2026-12-01", "open"), encoding="utf-8")
         self.assert_denied(run_hook(project, planner("014")), "still open")
 
+    def test_a_question_needs_its_answer_and_a_plan_its_rework(self):
+        project = self.project()
+        inbox = project / "loc" / "inbox"
+        question = "# 017 — x\n\n**Type:** question\n**Status:** open\n**Source:** conversation\n\n## Resolution\n"
+        (inbox / "017-U-question-x.md").write_text(question + "<empty until answered>\n", encoding="utf-8")
+        self.assert_denied(run_hook(project, planner("017")), "no answer yet")
+        (inbox / "017-U-question-x.md").write_text(question + "A (2026-12-02)\n", encoding="utf-8")
+        self.assertNotEqual(decision(run_hook(project, planner("017"))), "deny")
+        plan = "# 018 — Plan: x\n\n**Type:** plan\n**Status:** {}\n"
+        (inbox / "018-plan-1-easy-x.md").write_text(plan.format("open"), encoding="utf-8")
+        self.assert_denied(run_hook(project, planner("018")), "is a plan already")
+        (inbox / "018-plan-1-easy-x.md").write_text(plan.format("needs rework (format 6)"), encoding="utf-8")
+        self.assertNotEqual(decision(run_hook(project, planner("018"))), "deny")
+
     def test_a_hidden_brainstorm_holds_the_users_words(self):  # B-61
         project = self.project()
         path = project / "loc" / "inbox" / "014-brainstorm-x.md"
