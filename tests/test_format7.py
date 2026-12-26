@@ -395,7 +395,7 @@ class TextTest(unittest.TestCase):
             self.assertIn(phrase, parts)
         self.assertNotIn("Left to", parts)
         self.assertIn("**OVERLAP**", skill)
-        self.assertIn("OVERLAP does not block it", skill)
+        self.assertIn("step 7 never changes it", skill)
         self.assertIn("fixed by removing the check from the skill, never the test", skill)
         self.assertNotIn("One e2e test per PRD scenario", parts)
 

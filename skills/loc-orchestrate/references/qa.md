@@ -63,7 +63,8 @@ The list is the memory of the fixes: `loc-qa` gives each finding its outcome, an
 - validates them on the findings, before any fix;
 - runs them and fixes the code or the test, by the golden rule;
 - fixes and reviews what no test can reach;
-- runs the other tests the change can break, and fixes what the plan broke;
+- decides the verdict;
+- runs the other tests the change can break and fixes what the plan broke, which no longer changes the verdict;
 - sends what is left through `leftover.py`.
 
 Its prompt is that line alone: never tell it what the review found, or its tests are written for the bugs instead of the behaviour.

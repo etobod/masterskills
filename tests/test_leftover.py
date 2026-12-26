@@ -95,6 +95,13 @@ class LeftoverTest(unittest.TestCase):
         self.assertEqual(leftover(cwd, "look", "check the colours")["kind"], "user")
         self.assertEqual(leftover(cwd, "questions", "### Which format?\n- **A (recommended)** — CSV")["kind"], "user")
 
+    def test_an_old_error_goes_to_the_user_also_in_a_course(self):
+        cwd = project(self, course=True)
+        result = leftover(cwd, "old", "old error, not caused by this plan: `test_export`")
+        self.assertEqual((result["code"], result["kind"]), (0, "user"))
+        self.assertIn("- old error, not caused by this plan: `test_export`", section(cwd / result["file"], "## Errors"))
+        self.assertFalse(list((cwd / "loc" / "inbox").glob("*-stuck-*")))
+
     def test_a_plan_made_from_a_stuck_file_leaves_a_user_file(self):
         cwd = project(self, source="loc/inbox/done/004-stuck-plan-003-export.md", course=True)
         result = leftover(cwd, "errors", "`app.py:4` — still drops the last row")
