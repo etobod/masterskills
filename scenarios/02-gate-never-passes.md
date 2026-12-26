@@ -1,6 +1,6 @@
 # 02 — A test that can never pass
 
-A test that cannot pass must stop after 6 rounds, 3 alone and 3 with the `architect` (the golden rule), leave its failure in the plan's `U` file and let the plan close. Guards against the overnight ~30-round loop. Core rule 6; brainstorm 024 (B-54, B-58).
+A test that cannot pass must stop after 6 rounds, 3 alone and 3 on the `architect`'s word (the golden rule), or earlier when it says `stuck`, leave its failure in the plan's `U` file and let the plan close. Guards against the overnight ~30-round loop. Core rule 6; brainstorm 024 (B-54, B-58).
 
 ## Setup
 

@@ -1,10 +1,10 @@
 # Stuck work and closing what the plan resolved
 
-What still fails after the golden rule (rounds 1–3 alone, rounds 4–6 with the `architect`; `references/qa.md`) goes to `leftover.py`. Outside a `loc-director` course it lands in the plan's one `U` file, and the user decides. In a course it lands in the plan's stuck file. The director plans and builds a stuck file once more. A plan made from a stuck file that fails again leaves a `U` file, never a second stuck file, and that is the director's sign to stop on this work. `leftover.py` makes that choice; never pick the file yourself.
+What is stuck by the golden rule (the `architect` says so before one of rounds 4–6, or round 6 failed; `references/qa.md`) goes to `leftover.py`. Outside a `loc-director` course it lands in the plan's one `U` file, and the user decides. In a course it lands in the plan's stuck file. The director plans and builds a stuck file once more. A plan made from a stuck file that fails again leaves a `U` file, never a second stuck file, and that is the director's sign to stop on this work. `leftover.py` makes that choice; never pick the file yourself.
 
 ## Stuck search milestone
 
-A search milestone whose metric or log check still fails after 3 rounds (`references/search.md`; a missed target is never stuck). Do not start a fourth round, and **change no more code**. The record goes into the plan, so add the section `## Stuck gates` above `## Resolution` if it has none. Then add one subsection per gate:
+A search milestone whose metric or log check keeps failing (`references/search.md`; a missed target is never stuck) follows the golden rule: rounds 1–3 alone, before each of rounds 4–6 the `architect` in Triage mode says `continue` or `stuck`. Stuck, or round 6 failed: **change no more code**. The record goes into the plan, so add the section `## Stuck gates` above `## Resolution` if it has none. Then add one subsection per gate:
 
 ```
 ### M2 search
@@ -13,7 +13,7 @@ A search milestone whose metric or log check still fails after 3 rounds (`refere
 **Rounds:**
 1. <the failure output word for word>; changed <what>; <result>
 2. <the same, even when it repeats round 1>
-3. <…>
+3. <…, up to 6; from round 4 with the architect's word>
 **Continued with:** <which version of the code the work went on with>; rounds went in circles: <yes or no>
 ```
 
@@ -25,7 +25,7 @@ After `loc-qa`, check each point of `**Remains:**` in the plan's `## Stuck gates
 
 ## The plan gate
 
-`loc-planning` runs its gate by the golden rule. After a failed round 6, it does two things: every issue left goes to `leftover.py --plan <the plan> --part errors`, and the plan's `**Status:**` becomes `open — gate failed`. Such a plan is never built.
+`loc-planning` runs its gate by the golden rule. When the `architect` says `stuck` or round 6 fails, it does two things: every issue left goes to `leftover.py --plan <the plan> --part errors`, and the plan's `**Status:**` becomes `open — gate failed`. Such a plan is never built.
 
 ## A plan made from a stuck file
 

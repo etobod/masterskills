@@ -13,6 +13,9 @@ For `Bash` and `PowerShell` it is best effort: output redirections (`>`, `>>`,
 commands (`cp`, `mv`, a script, `python -c`), paths behind unknown variables
 and relative paths after a `cd` are not detected.
 
+A `Write` or `Edit` that changes a section of `CLAUDE.md` or `AGENTS.md` marked
+`READ-ONLY FOR AI` is denied too (scripts/read_only.py): it is the user's.
+
 Reads the hook input JSON from stdin. Prints a deny decision as JSON, or
 nothing when the call is allowed. Always exits 0.
 """
@@ -24,12 +27,18 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+import read_only  # noqa: E402
 from plugin_commands import drive_path  # noqa: E402
 
 REASON = (
     "masterskills: files are written only inside the project ({project}); "
     "refused: {path}. Put lessons in loc/PATTERNS.md, plans through loc-planning "
     "(loc/inbox/), and scratch files in the project's loc/tmp/."
+)
+READ_ONLY = (
+    "masterskills: {sections} in {path} is marked READ-ONLY FOR AI: it is the user's, no agent changes, "
+    "moves or removes it. Leave it as it is, word for word; the rest of the file may change."
 )
 DEVICES = {"/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty", "nul", "con", "$null"}
 OPERATORS = ";|&()\n"
@@ -207,6 +216,30 @@ def extra_dirs(project: Path) -> list:
     return dirs
 
 
+def deny(reason: str) -> None:
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": reason,
+    }}))
+
+
+def read_only_changes(tool: str, args: dict, target: Path) -> list:
+    """The user's read-only sections that this Write or Edit would change."""
+    if tool not in ("Write", "Edit") or target.name.lower() not in read_only.FILES:
+        return []
+    try:
+        old = target.read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
+    except (OSError, UnicodeDecodeError):
+        return []
+    if tool == "Write":
+        new = args.get("content")
+    else:
+        before, after = ((args.get(key) or "").replace("\r\n", "\n") for key in ("old_string", "new_string"))
+        new = old.replace(before, after, -1 if args.get("replace_all") else 1) if before else None
+    return read_only.changed(old, new) if isinstance(new, str) else []
+
+
 def main() -> int:
     try:
         data = json.load(sys.stdin)
@@ -226,11 +259,11 @@ def main() -> int:
     for path in paths:
         target = resolve(path, cwd)
         if not any(inside(target, root) for root in allowed):
-            print(json.dumps({"hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
-                "permissionDecisionReason": REASON.format(project=project.as_posix(), path=path),
-            }}))
+            deny(REASON.format(project=project.as_posix(), path=path))
+            break
+        sections = read_only_changes(tool, args, target)
+        if sections:
+            deny(READ_ONLY.format(sections=", ".join(sections), path=path))
             break
     return 0
 

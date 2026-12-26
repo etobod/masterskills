@@ -311,7 +311,7 @@ class LeanReviewTest(unittest.TestCase):
         gates = self.read("skills/loc-orchestrate/references/gates.md")
         for part in ("a wrong result", "data lost or distorted", "a crash or a hang", "a failing test",
                      "a broken `## Invariants` entry", "Nothing else is blocking.",
-                     "the `judge` gets the Blocking and Non-blocking findings not `rejected`",
+                     "the `judge` gets every finding, Suggestions, Unrealistic and `rejected` ones included",
                      "the rubber-duck's and code-review's alike",
                      "**A challenged decision.**"):
             self.assertIn(part, gates)
@@ -369,7 +369,7 @@ class PlanGateLoopTest(unittest.TestCase):
         self.assertNotIn("**Ruling:**", gate)
         self.assertNotIn("stuck plan gate", read("agents/architect.md"))
         plan_gate = read("skills/loc-planning/references/plan.md").split("## 6. Gate", 1)[1].split("\n## ", 1)[0]
-        for part in ("the golden rule", "Rounds 1–3 alone", "rounds 4–6 add the `architect`", "After a failed round 6",
+        for part in ("the golden rule", "Rounds 1–3 alone", "before each of rounds 4–6 the `architect`", "round 6 failed",
                      "scripts/leftover.py --plan <plan> --part errors", "`open — gate failed`", "never built"):
             self.assertIn(part, plan_gate)
         self.assertNotIn("third round", plan_gate)
@@ -558,7 +558,7 @@ class ReviewJudgeTest(unittest.TestCase):
 
     def test_planning_takes_the_verdicts_of_a_judged_review(self):
         plan = read("skills/loc-planning/references/plan.md")
-        self.assertIn("A `review` whose every Blocking and Non-blocking finding ends with `Judge:` brings its verdicts: take them, no second judge.", plan)
+        self.assertIn("A finding of a `review` that ends with `Judge:` brings its verdict: take it, no second judge.", plan)
 
 
 class OneQuestionRoundTest(unittest.TestCase):

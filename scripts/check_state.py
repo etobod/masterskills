@@ -156,6 +156,9 @@ def check_gates(data: dict, ids: list, project: Path, problems: list) -> None:
     if not isinstance(gates, dict):
         problems.append("gates: expected an object")
         return
+    milestones = data.get("milestones")
+    given_up = {m.get("id") for m in milestones if isinstance(m, dict) and m.get("status") == "stuck"
+                } if isinstance(milestones, list) else set()
     for name, gate in gates.items():
         match = GATE.match(name)
         if not match:
@@ -185,22 +188,28 @@ def check_gates(data: dict, ids: list, project: Path, problems: list) -> None:
         elif triage.count("retry") > 1:
             problems.append(f"gates.{name}.triage: retry is allowed once")
         retried = "retry" in triage
-        limit = MAX_ROUNDS * (2 if retried else 1)
+        search = match.group(2) == "search"
+        limit = GOLDEN if search else MAX_ROUNDS * (2 if retried else 1)
         if rounds > limit:
             problems.append(f"gates.{name}: {rounds} rounds, the limit is {limit}")
-        if (rounds == MAX_ROUNDS and passed is False) or (retried and rounds > MAX_ROUNDS):
+        if search:  # stuck by the architect's word before round 4, 5 or 6, or after round 6
+            ended = passed is False and rounds >= MAX_ROUNDS and (
+                stuck is not None or rounds >= GOLDEN or match.group(1) in given_up)
+        else:
+            ended = (rounds == MAX_ROUNDS and passed is False) or (retried and rounds > MAX_ROUNDS)
+        if ended:
             if stuck == "plan" and name != "qa":
                 heading = name.replace("/", " ")
                 if heading not in stuck_headings(project, data.get("plan")):
                     problems.append(f"gates.{name}.stuck: the plan's ## Stuck gates has no ### {heading} "
                                     "(references/stuck.md)")
             elif not (isinstance(stuck, str) and STUCK.match(stuck)):
-                problems.append(f"gates.{name}: {MAX_ROUNDS} failed rounds without a stuck record "
+                problems.append(f"gates.{name}: {rounds} rounds and given up, without a stuck record "
                                 "(\"plan\" for a milestone, a stuck file for qa)")
             elif not stuck_exists(project, stuck):
                 problems.append(f"gates.{name}.stuck: {stuck} does not exist")
         elif stuck is not None:
-            problems.append(f"gates.{name}.stuck: only a gate that failed {MAX_ROUNDS} rounds has one")
+            problems.append(f"gates.{name}.stuck: only a gate that failed at least {MAX_ROUNDS} rounds has one")
         if "verdicts" in gate:
             check_verdicts(name, gate["verdicts"], problems)
         if match.group(2) == "search":

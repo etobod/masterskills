@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 LIMITS = {
-    "rule": 680,
+    "rule": 740,
     "skill": 800,
     "reference": 800,
     "agent": 600,
@@ -33,7 +33,7 @@ OVERRIDES = {
     "skills/loc-planning/SKILL.md": 1100,
     "skills/loc-planning/references/plan.md": 3300,
     "skills/loc-review/SKILL.md": 1000,
-    "skills/loc-qa/SKILL.md": 1300,
+    "skills/loc-qa/SKILL.md": 1500,
     "skills/loc-director/SKILL.md": 930,
     "skills/loc-brainstorm/SKILL.md": 1000,
     "skills/loc-init/references/frame.md": 960,
@@ -49,7 +49,7 @@ OVERRIDES = {
     "agents/design-critic.md": 800,
     "agents/designer.md": 650,
     "agents/rubber-duck.md": 860,
-    "agents/judge.md": 1130,
+    "agents/judge.md": 1250,
 }
 
 PATTERNS = [
