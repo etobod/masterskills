@@ -29,11 +29,4 @@ The migration lists each existing test file as unmapped and changes no test: `lo
 
 ## The review (P8-01)
 
-Once per project, when the migration to format 8 names P8-01:
-
-1. Read `loc/PRD.md`, `CLAUDE.md` and the code they describe. List every line that:
-   - tells a decision's history (`replaces D-03`, `extends`, `partly`, `→ replaced by`): the decision is rewritten in full under its own number; `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/prd_lint.py` finds most of them, and states between plans, in both files;
-   - holds only between plans (`until plan 4`, `for now`, `not yet`): it goes, or says the target;
-   - names a mechanism, file, step or name the code no longer has (check each with grep): it goes or is rewritten.
-2. Ask the user once with `AskUserQuestion`, three short lists first, one line each: **Goes away**, **Changes**, **Stays** (with the reason); the full new wording below. A `Goal`, `Core idea` or `Scenarios` point changes only with this consent (core rule 9).
-3. On yes: copy every old line into `loc/state/prd-review.md` (nothing in `loc/` is in git), and each line that stays though `prd_lint.py` lists it as `Kept: <the line> — <reason>`; write both files, run the project's tests (`Commands`: some pin PRD sentences) and fix what fails because of the new wording. Then add the line `PRD review: done <date>` to that file and run the migration again. Nothing to change: write the line all the same.
+Once per project, when the migration to format 8 names P8-01. The `framer` agent finds the lines (`draft.md`, "The review"); they are asked in the one question of `frame.md` §2 as three short lists, one line each: **Goes away**, **Changes** (the full new wording below), **Stays** (with the reason). A `Goal`, `Core idea` or `Scenarios` point changes only with this consent (core rule 9). On yes the `framer` keeps the old lines in `loc/state/prd-review.md`, writes both files, adds `PRD review: done <date>` there and runs the migration again.

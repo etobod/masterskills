@@ -460,8 +460,8 @@ def project_missing(path) -> list:
 
 
 def is_new(project: Path) -> bool:
-    """No loc/ yet, or only what a new project starts with: its brainstorm in inbox/, a PRD.md."""
-    return not any(path.name not in ("inbox", "PRD.md") for path in (project / "loc").glob("*"))
+    """No loc/ yet, or only what a new project starts with: its brainstorm in inbox/, a PRD.md, scratch files."""
+    return not any(path.name not in ("inbox", "PRD.md", "tmp") for path in (project / "loc").glob("*"))
 
 
 def seed(project: Path) -> dict:

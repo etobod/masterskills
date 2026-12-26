@@ -1,12 +1,12 @@
 ---
 name: loc-init
-description: Use when the user wants to set up masterskills in a project (optionally filling CLAUDE.md and the PRD's goal from a brainstorm, e.g. "loc-init 001"), or to bring an existing project up to date with the current plugin version (missing loc/ files, CLAUDE.md sections, the loc/ ignore entry or .claude/settings.json keys). Safe to run again.
+description: Use when the user wants to set up masterskills in a project (optionally filling CLAUDE.md and the PRD's goal from a brainstorm, e.g. "loc-init 001"), or to bring an existing project up to date with the current plugin version (missing loc/ files, CLAUDE.md sections, the loc/ ignore entry or .claude/settings.json keys). Safe to rerun.
 argument-hint: "[project directory] [brainstorm number or file | project description]"
 ---
 
 # loc-init
 
-Sets up the project structure. A script does all the work; you run it and report. Given a brainstorm, you then fill the empty sections that describe the project from it.
+Sets up the project structure. A script does the work; you run it and report. Given a brainstorm, you then fill the empty sections from it.
 
 ## Migrate first
 
@@ -14,11 +14,11 @@ Sets up the project structure. A script does all the work; you run it and report
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/migrate.py --project "<dir>"
 ```
 
-It brings an existing `loc/` to the current format and prints JSON. `from` equal to `to` (or null): nothing changed, go on. Otherwise it renamed the files and translated every heading, field and marker; you translate into English the prose of each file in `translate`, keeping headings, fields, file names, `file:line`, code and quotes of the user as they are (in `MEMORY.md` only the text above the index; never `question` files or `loc/inbox/done/`). Report the migration (`from` → `to`, renamed and translated files) first.
+It brings an existing `loc/` to the current format and prints JSON. `from` equal to `to` (or null): nothing changed, go on. Otherwise it renamed the files and translated every heading, field and marker; the prose of each file in `translate` is still to be put into English. Report the migration (`from` → `to`, renamed and translated files) first.
 
 `harvest` true (finished plans, no recorded decisions): call the `architect` agent in Harvest mode with `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/harvest.md`, `loc/PRD.md` and `CLAUDE.md`, and turn its report into one `question` file (`sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type question --slug "decisions" --title "Decision: record the project's decisions" --source "loc-init" --by "architect (Harvest)"`) with the candidates and reversed choices, ending with `After the answer: write the approved lines to loc/PRD.md ## Decisions.` Nothing enters the PRD before the user approves.
 
-`failed` lists the format items still unmet (`references/format.md`): `loc/` stays at the old format until they are; the frame items are drafted and asked as `references/frame.md` says, P8-01 reviewed (`references/format.md`), then the migration runs again.
+`failed` lists the format items still unmet (`references/format.md`): `loc/` stays at the old format until they are; the frame items and the review (P8-01) are drafted by the `framer` agent and asked in one question, as `references/frame.md` says; after the yes that agent writes them, translates the `translate` files and runs the migration again. Read neither the code nor the old files for this yourself. `failed` empty but files to translate: the same way, the translation alone. Called with `for <skill>`: draft and ask nothing, hand `failed` and `translate` back to `frame.md` §3.
 
 `deferred` lists old plans that fail the plan check on their own text: now `deferred` items for `loc-planning`. `regroup` true: the `pm` agent orders the whole queue; run the `plan_queue.py --set` command it returns. Report each deferred plan with its reason, and the new order.
 
@@ -38,7 +38,7 @@ Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`
 - `for <skill>`: another skill asked for the setup; after the report, go back to that skill, with no project brainstorm;
 - any other text → a **description** of the project: in a new project, step 1 below; else, after the report, `references/frame.md`, "From a description".
 
-`stage: brainstorm` (no `loc/PRD.md`): "A new project". Otherwise run each script once (a brainstorm adds the read-only `--check`). Never create, rename or move a file yourself: the scripts decide and overwrite nothing. Exceptions: translating and the decisions `question` after a migration, and filling sections from a brainstorm or a description.
+`stage: brainstorm` (no `loc/PRD.md`): "A new project". Otherwise run each script once (a brainstorm adds the read-only `--check`). Never create, rename or move a file yourself: the scripts decide and overwrite nothing. Exceptions: the decisions `question` after a migration, and filling sections from a brainstorm or a description.
 
 ## A new project
 
@@ -46,7 +46,7 @@ The script made or found the project's brainstorm (`brainstorm`), nothing else. 
 
 1. Write into it all you were given (the description, this conversation, a named brainstorm) and what the code shows (`README`, manifest, entry points, tests). Fill each `## Project` line you have a source for; never invent one.
 2. Run the script again. `missing` not empty: refuse, naming each, and go on as `loc-brainstorm`; so on every call.
-3. None missing: draft what the brainstorm lacks of the test command, `Invariants`, `Limits` and `User language` (`references/frame.md` §1), show the drafts, then one blocking `AskUserQuestion`, "Is this everything? Should I set up the project?": `Set up` (recommended) or `Not yet`, which ends here.
+3. None missing: draft what the brainstorm lacks of the test command, `Invariants`, `Limits` and `User language` yourself (`references/draft.md`, "The missing parts"; no `framer` agent), show the drafts, then one blocking `AskUserQuestion`, "Is this everything? Should I set up the project?": `Set up` (recommended) or `Not yet`, which ends here.
 4. `Set up` accepts the drafts: write them under `## Notes`. Then the same command with `--setup`, then "From a brainstorm" with that brainstorm, then the report.
 
 ## From a brainstorm
@@ -64,7 +64,7 @@ The script prints JSON.
   - each `skipped` file with its reason: the user fixes it;
   - each `moved` skill or command: not the plugin's, now in `loc/tmp/`;
   - `format`: each item not `ok`, with its `problem` and `by` (`references/format.md`), or "format 8: every item met".
-  `.claude/settings.json` turns off auto memory (lessons go to `loc/PATTERNS.md`) and AI attribution in commits. Nothing `created` or `updated`: say nothing changed. With a user interface (HTML, UI framework, canvas), fill an empty `## Frontend` yourself, before this report and in the same write as the other `CLAUDE.md` sections (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/design.md`, "Filled by loc-init"). Then point out the next step:
+  `.claude/settings.json` turns off auto memory (lessons go to `loc/PATTERNS.md`) and AI attribution in commits. Nothing `created` or `updated`: say nothing changed. With a user interface (HTML, UI framework, canvas), fill an empty `## Frontend` yourself, unless the `framer` drafted it, before this report and in the same write as the other `CLAUDE.md` sections (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/design.md`, "Filled by loc-init"). Then point out the next step:
   - fill the empty `CLAUDE.md` sections (`Commands` first: skills run those commands and never guess them);
   - fill the empty parts of `loc/PRD.md` (`Goal`, `Core idea`, `Scenarios`, `Directions`); the judge weighs findings against the first three.
 - **`ok: false`.** Show `message`, in the user's language. With `no-git`, `AskUserQuestion`: `Run git init in <dir>` (recommended) or `No`; run `git init "<dir>"`, then the script again. No, or another error: stop.

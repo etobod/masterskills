@@ -410,8 +410,11 @@ class TextTest(unittest.TestCase):
         # Issue #61: no milestone runs a fast layer, so the frame no longer asks for one.
         frame = read(ROOT / "skills" / "loc-init" / "references" / "frame.md")
         self.assertNotIn("Fast tests", frame)
-        self.assertIn("- **Test command**:", frame)
-        self.assertIn("scripts/migrate.py` again", frame)
+        draft = read(ROOT / "skills" / "loc-init" / "references" / "draft.md")
+        self.assertNotIn("Fast tests", draft)
+        self.assertIn("- **Test command**:", draft)
+        self.assertIn("runs the migration again", frame)
+        self.assertIn("scripts/migrate.py`", draft)
 
 
 if __name__ == "__main__":

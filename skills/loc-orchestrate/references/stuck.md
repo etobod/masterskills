@@ -29,7 +29,7 @@ After `loc-qa`, check each point of `**Remains:**` in the plan's `## Stuck gates
 
 ## A plan made from a stuck file
 
-The stuck file is its input; no `deferred` file is made beside it. Once the new plan passes its gate, the stuck file closes as its input (`loc-planning`, "Close the input"). The plan that first left it gets `**Status:** closed — replaced by <new plan>` and moves to `loc/inbox/done/`, if it is still open. When the new plan fails again, by its gate, its review or `loc-qa`, `leftover.py` writes the `U` file.
+The stuck file is its input; no `deferred` file is made beside it. Once the new plan passes its gate, the stuck file closes as its input (`loc-planning`, "Close the input"). The plan that first left it gets `**Status:** closed — replaced by <new plan>` and moves to `loc/inbox/done/`, if it is still open. When the new plan fails again, by its gate or `loc-qa`, `leftover.py` writes the `U` file.
 
 ## An older run
 

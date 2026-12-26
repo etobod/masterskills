@@ -54,7 +54,7 @@ You get a `challenges D-NN` finding with its argument, or the user's doubt.
 
 ## Triage
 
-Rounds 4–6 of a loop that fixes in rounds (a plan's gate, the review at a plan's end, `loc-qa`'s tests, `loc-debug`): you get what three rounds alone left, the rounds so far and the plan. Per point, one of:
+Rounds 4–6 of a loop that fixes in rounds (a plan's gate, `loc-qa`'s tests, `loc-debug`): you get what three rounds alone left, the rounds so far and the plan. Per point, one of:
 
 - **fix**: how to fix it this round: the cause you see, the change, the file. Prefer the smallest change that removes the cause, not the symptom; when the rounds went in circles, a different approach.
 - **leave**: no fix fits this plan (work beyond it, a decision must change first); say why. It goes on unfixed and ends in the plan's leftovers.

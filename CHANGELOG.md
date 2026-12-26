@@ -2,6 +2,14 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.0 — 2026-12-26
+
+- **The review finds, the tests fix.** At the end of a plan the `rubber-duck`, the code review and, with a user interface, the `design-critic` look at the whole change once, not until they are satisfied. What the `judge` wants fixed goes into `loc/state/<NNN>/findings.json`. `loc-qa` writes the tests of the acceptance criteria before it reads that list, so a test checks the behaviour, not the bug; then each finding needs a test that fails because of it, and the code is fixed on that test. A finding no test can reach is fixed too, with one more code review of those fixes alone.
+- **No finding gets lost.** Each ends as `tested`, `untested`, `false` or `left`; `check_state.py` refuses the journal and a finished plan while one is `open`, so a run cut between the review and the fixes goes on from the list. Runs begun or finished in the older flow stay valid.
+- **`loc-debug` works in its own agent** (`debugger`). The search, its dead ends and the test runs no longer fill your session. When the bug cannot be reproduced, you get one question and the same agent goes on with the answer.
+- **`loc-init` reads an existing project in an agent** (`framer`): it drafts the missing parts of `loc/PRD.md` and `CLAUDE.md`, lists what is out of date and, after your yes, writes both files, translates old ones and migrates. Nothing is written in them before the yes. A new project starts no such agent.
+- **`loc-review` works in its own agent** (`reviewer`): your session settles what to review and gets one merged list, every finding checked against the code and weighed by the `judge`.
+
 ## 2.38.1 — 2026-12-25
 
 - **DO NOT GUESS ANYTHING.** The first sentence of the core rules and of a project's `CLAUDE.md` (`loc-init` adds it to an existing one, under its title), repeated in `loc-brainstorm` and `loc-planning`. A brainstorm had proposed a decision from the names of steps, the user approved it, and only planning read the code and found it wrong.

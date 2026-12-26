@@ -66,7 +66,7 @@ class OrchestratorAgentTest(unittest.TestCase):
         end = run.split("## 5. At the end", 1)[1].split("\n## ", 1)[0]
         self.assertLess(end.index("1. **The review**"), end.index("**2. `loc-qa`**"))
         self.assertLess(end.index("**2. `loc-qa`**"), end.index("3. **Close the plan**"))
-        self.assertIn("`loc-qa`'s fixes are the last code changes", end)
+        self.assertIn("its fixes are the last code changes", end)
         for gone in ("final-review", "red gate", "test-author", "M<n>/code-review"):
             self.assertNotIn(gone, run)
         stuck = read("skills/loc-orchestrate/references/stuck.md")
@@ -104,11 +104,11 @@ class OrchestratorAgentTest(unittest.TestCase):
         agent = read("agents/orchestrator.md")
         self.assertIn("A resume comes as a message to this same agent or as a fresh start from the state file", agent)
 
-    def test_only_the_orchestrator_and_the_planner_start_agents(self):
-        # The orchestrator or the planner and its workers; of the workers only `qa` starts the judge and the
+    def test_only_the_leading_agents_start_agents(self):
+        # The orchestrator, the planner, the debugger or the reviewer and its workers; of the workers only `qa` starts the judge and the
         # architect (024 B-35, B-42): three levels below the main session, the default depth limit.
         for path in sorted((ROOT / "agents").glob("*.md")):
-            if path.name not in ("orchestrator.md", "planner.md", "qa.md"):
+            if path.name not in ("orchestrator.md", "planner.md", "qa.md", "debugger.md", "reviewer.md"):
                 self.assertFalse(tools(path.read_text(encoding="utf-8")) & {"Agent", "Task"}, path.name)
 
     def test_nothing_the_agent_reads_asks_the_user(self):

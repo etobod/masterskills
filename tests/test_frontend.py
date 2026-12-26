@@ -69,7 +69,7 @@ class PlanningUiTest(unittest.TestCase):
 
 class DesignReviewTest(unittest.TestCase):
     def test_review_runs_the_design_review_alongside(self):
-        text = read("skills/loc-review/SKILL.md")
+        text = read("skills/loc-review/references/review.md")
         step2 = section(text, "## 2. Review, in parallel")
         self.assertIn("## Frontend", step2)
         self.assertIn("`design-critic` agent in `full` mode", step2)
@@ -88,11 +88,11 @@ class DesignFlowTest(unittest.TestCase):
         for part in ("`designer` agent", "`design-critic` agent in `full` mode",
                      "ui_check.py --detect", "--check", "--tokens <Tokens>", "in a plan run `leftover.py --part questions`", "declined <date>",
                      "loc/tmp/design/references", "general words", "never assets", "leftover.py --part look", "beside a reference",
-                     "within the review's rounds (the golden rule)"):
+                     "join the findings file"):
             self.assertIn(part, text)
 
     def test_skills_point_to_the_reference(self):
-        for rel in ("skills/loc-orchestrate/references/run.md", "skills/loc-planning/references/plan.md", "skills/loc-review/SKILL.md",
+        for rel in ("skills/loc-orchestrate/references/run.md", "skills/loc-planning/references/plan.md", "skills/loc-review/references/review.md",
                     "skills/loc-init/SKILL.md"):
             self.assertIn("references/design.md", read(rel), rel)
         orchestrate = read("skills/loc-orchestrate/references/run.md")

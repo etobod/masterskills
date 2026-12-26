@@ -76,8 +76,8 @@ def flow(theme):
     for i, (head, lines) in enumerate((
             ("Plan", ("Milestones, then", "a critic checks", "the plan.")),
             ("Build", ("All milestones,", "one after another.", "No checks yet.")),
-            ("Review", ("Critics look, the", "judge decides", "what is fixed.")),
-            ("Test", ("End-to-end tests", "of the change, then", "the whole set once.")),
+            ("Review", ("Critics look once,", "the judge decides", "what gets fixed.")),
+            ("Test", ("Tests, then fixes", "on what fails, the", "whole set once.")),
             ("Record", ("One entry in the", "project’s journal.")))):
         x = 20 + i * 173
         p.card(x, 264, 148, 108, i + 4, head, lines, "team")

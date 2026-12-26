@@ -48,17 +48,17 @@
 <circle cx="390" cy="289" r="11" fill="#0969da"/>
 <text x="390" y="293.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" letter-spacing="0" fill="#ffffff" text-anchor="middle">6</text>
 <text x="409" y="294" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="15.5" font-weight="700" letter-spacing="0" fill="#1f2328" text-anchor="start">Review</text>
-<text x="380" y="320" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" letter-spacing="0" fill="#59636e" text-anchor="start">Critics look, the</text>
-<text x="380" y="339" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" letter-spacing="0" fill="#59636e" text-anchor="start">judge decides</text>
-<text x="380" y="358" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" letter-spacing="0" fill="#59636e" text-anchor="start">what is fixed.</text>
+<text x="380" y="320" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" letter-spacing="0" fill="#59636e" text-anchor="start">Critics look once,</text>
+<text x="380" y="339" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" letter-spacing="0" fill="#59636e" text-anchor="start">the judge decides</text>
+<text x="380" y="358" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" letter-spacing="0" fill="#59636e" text-anchor="start">what gets fixed.</text>
 <path d="M342 316H364" fill="none" stroke="#8c959f" stroke-width="1.8" marker-end="url(#a)"/>
 <rect x="539" y="264" width="148" height="108" rx="10" fill="#ffffff" stroke="#d1d9e0"/>
 <circle cx="563" cy="289" r="11" fill="#0969da"/>
 <text x="563" y="293.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" letter-spacing="0" fill="#ffffff" text-anchor="middle">7</text>
 <text x="582" y="294" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="15.5" font-weight="700" letter-spacing="0" fill="#1f2328" text-anchor="start">Test</text>
-<text x="553" y="320" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" letter-spacing="0" fill="#59636e" text-anchor="start">End-to-end tests</text>
-<text x="553" y="339" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" letter-spacing="0" fill="#59636e" text-anchor="start">of the change, then</text>
-<text x="553" y="358" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" letter-spacing="0" fill="#59636e" text-anchor="start">the whole set once.</text>
+<text x="553" y="320" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" letter-spacing="0" fill="#59636e" text-anchor="start">Tests, then fixes</text>
+<text x="553" y="339" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" letter-spacing="0" fill="#59636e" text-anchor="start">on what fails, the</text>
+<text x="553" y="358" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="400" letter-spacing="0" fill="#59636e" text-anchor="start">whole set once.</text>
 <path d="M515 316H537" fill="none" stroke="#8c959f" stroke-width="1.8" marker-end="url(#a)"/>
 <rect x="712" y="264" width="148" height="108" rx="10" fill="#ffffff" stroke="#d1d9e0"/>
 <circle cx="736" cy="289" r="11" fill="#0969da"/>

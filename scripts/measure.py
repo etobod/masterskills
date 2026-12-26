@@ -32,8 +32,8 @@ LIMITS = {
 OVERRIDES = {
     "skills/loc-planning/SKILL.md": 1100,
     "skills/loc-planning/references/plan.md": 3300,
-    "skills/loc-review/SKILL.md": 1300,
-    "skills/loc-qa/SKILL.md": 1250,
+    "skills/loc-review/SKILL.md": 1000,
+    "skills/loc-qa/SKILL.md": 1300,
     "skills/loc-director/SKILL.md": 930,
     "skills/loc-brainstorm/SKILL.md": 1000,
     "skills/loc-init/references/frame.md": 960,
@@ -49,7 +49,7 @@ OVERRIDES = {
     "agents/design-critic.md": 800,
     "agents/designer.md": 650,
     "agents/rubber-duck.md": 860,
-    "agents/judge.md": 1100,
+    "agents/judge.md": 1130,
 }
 
 PATTERNS = [

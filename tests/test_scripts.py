@@ -222,6 +222,16 @@ class NewProjectTest(unittest.TestCase):
         self.assertEqual((report["from"], report["changed"]), (None, []))
         self.assertEqual(self.files(), ["loc", "loc/inbox", "loc/inbox/001-U-brainstorm-project.md", "loc/inbox/done"])
 
+    def test_scratch_files_do_not_make_a_new_project_an_old_one(self):
+        # A diagram or a draft in loc/tmp/ before the setup: still new, so nothing is migrated or created.
+        self.init()
+        (self.project / "loc" / "tmp").mkdir()
+        (self.project / "loc" / "tmp" / "notes.md").write_text("x", encoding="utf-8")
+        before = self.files()
+        report = json.loads(run("migrate.py", "--project", ".", cwd=self.project).stdout)
+        self.assertEqual((report["from"], report["changed"]), (None, []))
+        self.assertEqual(self.files(), before)
+
     def test_a_set_up_project_needs_no_setup_flag(self):
         (self.project / "loc").mkdir()
         (self.project / "loc" / "PRD.md").write_text("# PRD\n\n## Goal\n", encoding="utf-8")

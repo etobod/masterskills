@@ -12,7 +12,7 @@ The Claude Code plugin is the source; this script only translates it:
 - `agents/<name>.md`: `mode: subagent`, and `tools:` turned into `permission:`;
   `opencode/agents/` adds agents for what Claude Code has built in (`code-review`),
   and a `Skill(skill: "code-review", ...)` call becomes a call of that agent; an
-  agent with the `Agent` tool (the orchestrator, the planner and `qa`) gets `task`, and an
+  agent with the `Agent` tool (the orchestrator, the planner, the debugger, the reviewer and `qa`) gets `task`, and an
   `Agent(subagent_type: ...)` call becomes `task(subagent_type: ...)`; OpenCode
   cannot resume an agent with `SendMessage`, so that resume becomes its fallback,
   a fresh agent from the note or the state file;
@@ -148,7 +148,7 @@ TOOL_PERMISSIONS = {
     "Skill": ("skill",),
     "WebFetch": ("webfetch",),
     "WebSearch": ("websearch",),
-    # Only the orchestrator, the planner and `qa` (its judge and architect) start agents; every other agent has `task` denied.
+    # Only the orchestrator, the planner, the debugger, the reviewer and `qa` (its workers) start agents; every other agent has `task` denied.
     "Agent": ("task",),
 }
 
@@ -163,8 +163,9 @@ def agent(source: Path, out: Path) -> str:
     rules = "".join(f"  {key}: allow\n" for key in allowed)
     # "*" would also cover external_directory; keep the plugin's own files readable.
     base = out.resolve().as_posix()
-    # Only an agent that runs a skill reads the skills; the others have their rules in their own file.
-    skills = "allow" if "Skill" in tools else "deny"
+    # Only an agent that runs a skill, or is given a procedure file (they lie in skills/), reads the skills;
+    # the others have their rules in their own file.
+    skills = "allow" if "Skill" in tools or "**Procedure**" in body else "deny"
     rules += (f"  external_directory:\n    \"{base}/masterskills/**\": allow\n"
               f"    \"{base}/skills/**\": {skills}\n")
     head = (f"---\ndescription: {json.dumps(fields.get('description', ''), ensure_ascii=False)}\n"

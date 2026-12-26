@@ -133,13 +133,34 @@ class OpenCodeBuildTest(unittest.TestCase):
         self.assertNotIn("`code-review`, `loc-review`", body)  # code-review is an agent here, not a skill
         self.assertIn("`code-review` you run as the procedure calls it", body)
         for path in (out / "agents").glob("*.md"):
-            if path.name not in ("orchestrator.md", "planner.md", "qa.md"):
+            if path.name not in ("orchestrator.md", "planner.md", "qa.md", "debugger.md", "reviewer.md"):
                 self.assertNotIn("  task: allow", front(path.read_text(encoding="utf-8")).splitlines(), path.name)
         skill = (out / "skills" / "loc-orchestrate" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn('task(subagent_type: "orchestrator"', skill)
         self.assertNotIn("Agent(", skill)
         review = (out / "skills" / "loc-review" / "SKILL.md").read_text(encoding="utf-8")
-        self.assertIn('task(subagent_type: "code-review"', review)
+        self.assertIn('task(subagent_type: "reviewer"', review)
+        steps = (out / "skills" / "loc-review" / "references" / "review.md").read_text(encoding="utf-8")
+        self.assertIn('task(subagent_type: "code-review"', steps)
+        debug = (out / "skills" / "loc-debug" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn('task(subagent_type: "debugger"', debug)
+        self.assertIn("one fresh debugger with the same prompt as §1", debug)
+        frame = (out / "skills" / "loc-init" / "references" / "frame.md").read_text(encoding="utf-8")
+        self.assertIn('task(subagent_type: "framer"', frame)
+        self.assertIn("one fresh framer with the same prompt as §1", frame)
+
+    def test_an_agent_can_read_its_procedure(self):
+        # A procedure file lies in skills/: an agent denied that directory starts with nothing to follow.
+        out = self.built()
+        given = 0
+        for skill in (out / "skills").rglob("*.md"):
+            for name, path in re.findall(r'task\(subagent_type: "([\w-]+)", prompt: "[^"]*?Procedure: (\S+?\.md)"',
+                                         skill.read_text(encoding="utf-8")):
+                given += 1
+                self.assertTrue(Path(path).is_file(), path)
+                head = front((out / "agents" / f"{name}.md").read_text(encoding="utf-8"))
+                self.assertIn(f'"{out.resolve().as_posix()}/skills/**": allow', head, name)
+        self.assertEqual(given, 5)  # planner, orchestrator, debugger, framer, reviewer
 
     def test_resume_is_a_fresh_task(self):
         # OpenCode has no SendMessage: the answers go on in a fresh agent from the note or the state file.
@@ -185,7 +206,7 @@ class OpenCodeBuildTest(unittest.TestCase):
         for path in out.rglob("*.md"):
             self.assertNotIn('Skill(skill: "code-review"', path.read_text(encoding="utf-8"), path)
         for rel, args in (("skills/loc-orchestrate/references/qa.md", '"<changed files> medium'),
-                          ("skills/loc-review/SKILL.md", '"<changed files> <level> —')):
+                          ("skills/loc-review/references/review.md", '"<changed files> <level> —')):
             text = (out / rel).read_text(encoding="utf-8")
             self.assertIn('task(subagent_type: "code-review", prompt: ' + args, text, rel)
         agent = front((out / "agents" / "code-review.md").read_text(encoding="utf-8"))
