@@ -356,6 +356,27 @@ class WriteGuardTest(unittest.TestCase):
         inside = (Path(self.project) / "loc" / "tmp" / "a.txt").as_posix()
         self.assertEqual(self.check("PowerShell", {"command": f"'x' | sc {inside}"}), {})
 
+    def test_a_read_only_section_of_the_user_is_never_changed(self):
+        path = Path(self.project) / "CLAUDE.md"
+        text = "# App\n\n## Commands\n- Tests: x\n\n## Mine\n> **READ-ONLY FOR AI.**\n### Rounds\n```sh\n# six\n```\n- six\n\n## Limits\n- a\n"
+        path.write_bytes(text.replace("\n", "\r\n").encode("utf-8"))
+
+        def edit(old, new, **more):
+            return decision(self.check("Edit", {"file_path": str(path), "old_string": old, "new_string": new, **more}))
+        out = self.check("Edit", {"file_path": str(path), "old_string": "- six", "new_string": "- three"})
+        self.assertEqual(decision(out), "deny")
+        self.assertIn("## Mine", out["hookSpecificOutput"]["permissionDecisionReason"])
+        self.assertEqual(edit("six", "three", replace_all=True), "deny")
+        self.assertEqual(edit("> **READ-ONLY FOR AI.**\n", ""), "deny")
+        self.assertFalse(edit("- Tests: x", "- Tests: y"))
+        self.assertFalse(edit("- a\n", "- a\n- b\n"))
+
+        def write(content):
+            return decision(self.check("Write", {"file_path": str(path), "content": content}))
+        self.assertEqual(write(text.replace("- six", "- six rounds")), "deny")
+        self.assertEqual(write("# App\n"), "deny")
+        self.assertFalse(write(text.replace("- a", "- b")))
+
     def test_allows_writes_inside_the_project(self):
         self.assertEqual(self.check("Write", {"file_path": str(Path(self.project) / "loc" / "tmp" / "a.txt")}), {})
 

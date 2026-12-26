@@ -96,6 +96,25 @@ class CheckStateTest(unittest.TestCase):
         code, out = self.run_check({**data, "gates": triaged}, plan=open_point)
         self.assertEqual(code, 0, out)
 
+    def test_a_failing_search_follows_the_golden_rule(self):
+        plan = ("**Status:** open\n\n## Milestones\n\n### M1 — x\n**Kind:** search\n\n"
+                "## Stuck gates\n\n### M1 search\n**Remains:**\n- `s.py:4` — exits 1\n**Rounds:**\n1. x\n\n## Resolution\n")
+
+        def check(rounds, stuck=None, status="in_progress"):
+            gate = {"rounds": rounds, "passed": False, "stuck": stuck, "log": "loc/state/018/search-M1.md"}
+            data = {**state({"M1/search": gate}),
+                    "milestones": [{"id": "M1", "status": status, "start": "abc1234", "end": None}]}
+            code, out = self.run_check(data, plan=plan)
+            return [p for p in out["problems"] if "M1/search" in p]
+        for rounds in (3, 4, 5):
+            self.assertEqual(check(rounds), [], rounds)  # the architect said continue
+            self.assertEqual(check(rounds, "plan", "stuck"), [], rounds)  # it said stuck
+            self.assertTrue(check(rounds, None, "stuck"), rounds)
+        self.assertTrue(check(6))
+        self.assertEqual(check(6, "plan", "stuck"), [])
+        self.assertTrue(check(7, "plan", "stuck"))
+        self.assertTrue(check(2, "plan"))
+
     def test_rule_four_needs_a_ruling_or_a_question(self):
         base = {"milestone": "M1", "rule": 4, "note": "a new cache module"}
         code, out = self.run_check({**state({}), "deviations": [base]})

@@ -4,9 +4,13 @@ All notable changes to the `masterskills` plugin. Versions follow the `version` 
 
 ## 2.39.4 — 2026-12-26
 
-- **`loc-qa` never runs a passed test again.** After a fix it runs, by name, only the tests that have not passed, and its last step leaves out every test that passed earlier. A later fix that breaks a passed test is therefore found only by `loc-review run-tests`.
-- **The last step picks single tests by name, never a whole file**, and only those that check behaviour the change touches. A test it cannot tell about is now left out: `loc-review run-tests` runs them all when you ask.
-- **No test has to fail first.** Every test `loc-qa` writes is a normal e2e test. A review finding used to need a test "seen failing", so runs broke copies of the code, or went back to the code before the plan, to see one fail. Now a finding is closed when its test passes; when the test passes with the defect still there, the code is fixed without another test.
+- **The judge comes before any fixing and sees every finding**, suggestions and those the code contradicts included. `fix` is fixed and nobody drops it later; `enough` is recorded with its reason. A failing test is never `enough`: the judge says which is wrong, the test or the code, quoting the criterion.
+- **Rounds 4–6 need the architect's word.** Before each, the `architect` says per error `continue`, with how to fix it, or `stuck`. What is stuck goes to the plan's `U` file at once instead of using up the rounds. The plan gate, `loc-debug` and a failing search follow the same rule; a search had only three rounds.
+- **`loc-qa` checks its tests before it fixes code.** For each finding to fix, a test must fail and show the whole problem; otherwise the test is rewritten, not the code. Nothing is broken on purpose and no older code is brought back to see a test fail.
+- **What no test can reach is fixed and reviewed by the golden rule**, not looked at once.
+- **The older tests are fixed too.** `loc-qa` still runs only those the change can break, single tests by name, never the whole set. The judge names the cause of each failure: the plan broke the code (fixed), the plan changed the behaviour on purpose (the test is updated), or the plan did not cause it (recorded, not fixed).
+- **A passed test counts for the code it ran on.** It runs again only when that code has changed.
+- **Your section of `CLAUDE.md` is safe.** A `## ` section marked `READ-ONLY FOR AI` is refused to the edit tools by a hook (a shell command is not caught), and it wins over the skills.
 - **A test leaves no file in the project.** The `qa` agent's tests write to a temporary folder and remove it.
 
 ## 2.39.3 — 2026-12-26

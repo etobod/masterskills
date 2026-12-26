@@ -75,16 +75,16 @@ class DecisionSkillsTest(unittest.TestCase):
     def test_triage_says_how_to_fix_rounds_4_to_6(self):  # 024 B-54, B-58
         architect = read("agents/architect.md")
         triage = architect.split("## Triage", 1)[1].split("## Report", 1)[0]
-        for verdict in ("**fix**", "**leave**", "**ask**", "Rounds 4–6", "After round 6 nobody asks you again"):
+        for verdict in ("**continue**", "**stuck**", "never drop a finding", "Rounds 4–6", "After round 6 nobody asks you again"):
             self.assertIn(verdict, triage)
-        for gone in ("**retry**", "**plan**", "**search**", "**let go**"):
+        for gone in ("**fix**", "**leave**", "**ask**", "**retry**", "**plan**", "**search**", "**let go**"):
             self.assertNotIn(gone, triage)
         stuck = read("skills/loc-orchestrate/references/stuck.md")
         self.assertNotIn("## Triage", stuck)
         self.assertIn("`leftover.py` makes that choice", stuck)
         qa = read("skills/loc-qa/SKILL.md")
-        self.assertIn("from round 4, before fixing, the `architect` agent in Triage mode", qa)
-        self.assertIn("it says how to fix each", qa)
+        self.assertIn("Before each of rounds 4–6 the `architect` agent in Triage mode", qa)
+        self.assertIn("`continue` (it says how to fix it) or `stuck`", qa)
 
     def test_every_inbox_file_names_its_author(self):
         found = 0
@@ -200,8 +200,8 @@ class StuckInPlanTest(unittest.TestCase):
 
     def test_triage_asks_only_beyond_competence(self):
         triage = read("agents/architect.md").split("## Triage")[1].split("## Report")[0]
-        self.assertIn("in circles", triage.split("**fix**")[1].split("**leave**")[0])
-        self.assertIn("beyond your competence", triage.split("**ask**")[1])
+        self.assertIn("in circles", triage.split("**continue**")[1].split("**stuck**")[0])
+        self.assertIn("beyond your competence", triage.split("**stuck**")[1])
 
 
 class PlanGateTriageTest(unittest.TestCase):

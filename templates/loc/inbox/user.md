@@ -12,7 +12,8 @@ of `CLAUDE.md`: what happened and what to do, a concrete example, `file:line`
 only as an extra. -->
 
 ## Errors
-<!-- what still fails after the golden rule (3 rounds alone, 3 with the architect):
+<!-- what still fails after the golden rule (3 rounds alone, 3 more on the
+architect's word), or was not caused by the plan:
 review findings, new tests, the older tests the change can break, each with the judge's word -->
 
 ## To look at

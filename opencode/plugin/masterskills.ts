@@ -33,7 +33,7 @@ function claudeCall(tool: string, args: any): { name: string; input: any }[] {
     case "write":
       return [{ name: "Write", input: { file_path: args.filePath, content: args.content } }]
     case "edit":
-      return [{ name: "Edit", input: { file_path: args.filePath } }]
+      return [{ name: "Edit", input: { file_path: args.filePath, old_string: args.oldString, new_string: args.newString, replace_all: args.replaceAll } }]
     case "read":
       return [{ name: "Read", input: { file_path: args.filePath } }]
     case "glob":

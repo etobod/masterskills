@@ -40,7 +40,7 @@ After the plan has passed its gate, with at least one change:
 
 When the plan builds what a dropped or reworded change said, the plan changes too: take that work out, or ask at once (§3). An edited plan passes its gate (`plan.md` §6) again before `apply`.
 
-Any edit of a copy makes both reviews start again: one round of the golden rule. Rounds 1–3 alone, rounds 4–6 with the `architect` in Triage mode; what is left after round 6 becomes a question to the user (§3). "No" to a part: that part leaves the plan too, and its gate runs again. "No" to the whole: as in §3, and the plan is closed with the same line and moved to `loc/inbox/done/`.
+Any edit of a copy makes both reviews start again: one round of the golden rule. Rounds 1–3 alone; before each of rounds 4–6 the `architect` in Triage mode says `continue` or `stuck`; what is stuck or left after round 6 becomes a question to the user (§3). "No" to a part: that part leaves the plan too, and its gate runs again. "No" to the whole: as in §3, and the plan is closed with the same line and moved to `loc/inbox/done/`.
 
 Then `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame_draft.py apply --key <key> --plan <plan NNN> [<NNN>]`: it writes both files or neither, puts the old wording into the first plan's `## PRD fragment` and prints `summary`, the lines for the report. `ok: false`: do what `problems` says and run it again. Without any change run it all the same: it clears the copies. A plan that failed its gate: `discard`.
 

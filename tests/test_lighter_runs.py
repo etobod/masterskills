@@ -79,9 +79,9 @@ class RunTest(unittest.TestCase):
                 if path.suffix in (".md", ".py") and path.name not in ("check_state.py", "migrate.py", "state.md"):
                     self.assertNotIn("M<n>/code-review", path.read_text(encoding="utf-8"), path)
 
-    def test_the_qa_step_fixes_small_findings_and_counts_added_criteria(self):  # AC-09, AC-22, AC-27, AC-29
+    def test_the_review_fixes_nothing_and_counts_added_criteria(self):  # AC-09, AC-22, AC-27, AC-29
         qa = read("skills/loc-orchestrate/references/qa.md")
-        for part in ("An `enough` Non-blocking finding of a few lines, in a file this run changed, joins the list too",
+        for part in ("Each `enough` becomes a review note",
                      "the `design-critic` agent in `full` mode", "There is no round 7."):
             self.assertIn(part, qa)
         self.assertNotIn("`retry`", qa)
@@ -98,24 +98,48 @@ class RunTest(unittest.TestCase):
         self.assertIn("write its name into `test` now, before any fix", findings)
         self.assertIn("It passes: `tested`, without the judge.", findings)
 
-    def test_a_passed_test_is_never_run_again(self):  # issue 106
+    def test_a_passed_test_counts_for_the_code_it_ran_on(self):  # issue 106
         skill = read("skills/loc-qa/SKILL.md")
         findings = read("skills/loc-qa/references/findings.md")
-        self.assertIn("a test that passed is never run again**, also after a fix", skill)
-        self.assertIn("none has to fail first, none runs on code broken on purpose or older code", skill)
+        self.assertIn("**A passed test counts only for the code it ran on.**", skill)
+        self.assertIn("One round: fix, then run, by name, only the tests that failed.", skill)
+        self.assertIn("is chosen only when the code it ran on changed since", skill)
+        self.assertIn("A passed test counts only for the code it ran on", read("agents/qa.md"))
+        self.assertIn("No code is broken on purpose, no older code is brought back.", skill)
         self.assertNotIn("seen failing", findings + read("skills/loc-orchestrate/references/state.md")
                          + read("skills/loc-orchestrate/references/qa.md"))
-        self.assertIn("Each round runs, by name, only the tests that have not passed.", skill)
-        self.assertIn("Leave out each that passed in steps 3–4", skill)
-        self.assertNotIn("Run the tests of steps 2 and 3", skill)
-        self.assertIn("1. **It is about a test**", findings)
-        self.assertIn("A test that passed is never run again", read("agents/qa.md"))
+
+    def test_the_tests_are_validated_before_any_fix(self):
+        skill = read("skills/loc-qa/SKILL.md")
+        findings = read("skills/loc-qa/references/findings.md")
+        steps = [skill.index(f"## {n}. {name}") for n, name in
+                 ((3, "Validate the tests"), (4, "Run the tests of the change"), (5, "Review what no test"), (6, "The other tests"))]
+        self.assertEqual(steps, sorted(steps))
+        self.assertIn("No code is fixed here.", findings)
+        self.assertIn("rewrite the test, never the code, and run it again, by the golden rule", findings)
+        self.assertIn("It need not fail.", findings)
+        self.assertNotIn("| `false` |", findings)
+
+    def test_the_judge_says_what_a_failing_test_means(self):
+        skill, judge = read("skills/loc-qa/SKILL.md"), read("agents/judge.md")
+        self.assertIn('A failing test is never "enough".', skill)
+        self.assertIn("A failing test is never `enough`.", judge)
+        for word in ("`plan broke it", "`changed on purpose", "`not the plan", "`unclear`"):
+            self.assertIn(word, skill)
+            self.assertIn(word, judge)
+        self.assertIn('`test — "<criterion>"`', judge)
+
+    def test_the_judge_gets_every_finding_before_any_fix(self):
+        self.assertIn("The `judge` gets **every** finding", read("skills/loc-orchestrate/references/qa.md"))
+        self.assertIn("at once: every finding", read("skills/loc-review/references/review.md"))
+        self.assertIn("**Every finding goes to the judge**", read("skills/loc-planning/references/plan.md"))
+        self.assertIn("**Not in the code → `enough`.**", read("agents/judge.md"))
 
     def test_qa_writes_criterion_tests_and_may_edit_the_test_plan(self):  # AC-23, AC-26
         skill = read("skills/loc-qa/SKILL.md")
         for part in ("**No test suite yet**", "Every new test enters the e2e plan of `loc/TEST-PLAN.md`",
                      "For every line `- AC-NN: …` of the plan's `## Acceptance criteria`, `(added in run)` ones included,",
-                     "**fixing nothing**", "drops none", "scripts/leftover.py --plan", "No limit on entries."):
+                     "scripts/leftover.py --plan", "No limit on entries."):
             self.assertIn(part, skill)
         # The set grows with every plan; most of it cannot be affected by the change.
         for part in ("**Never the whole set**, also when TEST-PLAN says \"full\"", "**single tests, by name, never a whole file**",
