@@ -26,7 +26,7 @@ Rounds of hypotheses go by the golden rule (rule 6): 3 alone, then 3 more with t
 
 ## 4. Fix the cause
 
-Change the code where the cause is, not where the symptom shows: a missing `None` check at the crash hides a caller that should never pass `None`. The smallest change that makes the test pass; keep validation, error handling and the `Invariants`. Then run the failing test (it passes) and the project's fast suite from `CLAUDE.md` `Commands` (nothing else breaks). The test now enters the e2e plan: an `e2e: <the bug>` row in section (f) of `loc/TEST-PLAN.md` (a part with a test file: extend that file), so every later whole e2e run checks the bug stays fixed.
+Change the code where the cause is, not where the symptom shows: a missing `None` check at the crash hides the wrong caller. The smallest change that makes the test pass; keep validation, error handling and the `Invariants`. Then run the failing test (it passes) and, once, only the tests the fix can break: those that run a changed file, directly or through code that uses it (grep), never the whole suite unless the fix reaches every test or the command takes no selection (say why); cannot tell for a test: run it. The test now enters the e2e plan: an `e2e: <the bug>` row in section (f) of `loc/TEST-PLAN.md` (a part with a test file: extend that file), so later plans touching this code check it.
 
 When the right fix is larger than one change (a design flaw, several modules, a decision the user must make): fix nothing, and write a `deferred` file for `loc-planning` with the cause, the reproduction, the failing test's full text and the fix you propose, then remove the test from the tree. An unfixed bug's test never enters `loc/TEST-PLAN.md`: it comes back with the fix.
 
@@ -50,4 +50,4 @@ Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`
 
 ## 6. Report
 
-First line: `Status: done`, or `Status: waiting: <the question>`. Then, briefly: the reproduction, the cause with `file:line`, the fix, the test that now passes and the suite result; or what was ruled out; and the file written.
+First line: `Status: done`, or `Status: waiting: <the question>`. Then, briefly: the reproduction, the cause with `file:line`, the fix, the test that now passes and the other tests run and their result; or what was ruled out; and the file written.

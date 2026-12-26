@@ -62,7 +62,7 @@ The list is the memory of the fixes: `loc-qa` gives each finding its outcome, an
 - writes the e2e tests of what the plan changed, before it reads the findings;
 - compares them with the findings, and adds a test where a finding slipped through;
 - fixes what no test can reach, with one look of `code-review`, then the code or the tests by the golden rule;
-- runs the whole e2e set once, without fixes;
+- runs only the tests the change can break, once, without fixes;
 - sends what is left through `leftover.py`.
 
 Its prompt is that line alone: never tell it what the review found, or its tests are written for the bugs instead of the behaviour.

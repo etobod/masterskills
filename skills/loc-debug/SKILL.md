@@ -27,4 +27,4 @@ A lost report (empty, no `End of report.`) is asked for again from the same agen
 
 ## 3. Report
 
-`Status: done`: briefly, in the user's language: the reproduction, the cause with `file:line`, the fix, the test that now passes and the suite result; or what was ruled out; and the file written. A file for a larger fix: name `/masterskills:loc-planning <NNN>` as the next step. Commit only when the user asks.
+`Status: done`: briefly, in the user's language: the reproduction, the cause with `file:line`, the fix, the test that now passes and the other tests run and their result; or what was ruled out; and the file written. A file for a larger fix: name `/masterskills:loc-planning <NNN>` as the next step. Commit only when the user asks.

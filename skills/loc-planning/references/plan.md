@@ -76,7 +76,7 @@ A milestone is a **build** milestone unless the requirement is a number to impro
 
 ### Acceptance criteria
 
-`## Acceptance criteria` lists what the plan must achieve, one line each, `- AC-NN: <a check that can be seen as met or not>`, numbered from `AC-01`: what the code must do (`greet("Ann", "de")` returns `"Hallo, Ann"`; an unknown language gives the English greeting, no error), never "a test exists" or "it works". At the plan's end the QA step (`loc-qa`) writes a test for each and runs the whole suite once; the review there weighs findings against them, and a real defect no criterion covers joins them as `- AC-NN (added in run): …`. Where they come from depends on the input:
+`## Acceptance criteria` lists what the plan must achieve, one line each, `- AC-NN: <a check that can be seen as met or not>`, numbered from `AC-01`: what the code must do (`greet("Ann", "de")` returns `"Hallo, Ann"`; an unknown language gives the English greeting, no error), never "a test exists" or "it works". At the plan's end the QA step (`loc-qa`) writes a test for each and runs the older ones the change can break; the review there weighs findings against them, and a real defect no criterion covers joins them as `- AC-NN (added in run): …`. Where they come from depends on the input:
 
 - **A brainstorm** with `## Acceptance criteria`: copy those of the decisions the plan covers, with the same number and source (`- AC-03 (B-02): …`); `check_plan.py` fails one left out. A brainstorm split into several plans: each takes those of its decisions. An older brainstorm without them: drafted, one per thing its decisions change.
 - **A `review`, `deferred` or `stuck`**: derived from the `fix` findings, one per finding (`- AC-02 (003 #1): …`). A `deferred` the user caused (a rejected criterion, an answer other than the interim option) and its criteria went back to them: name it in your report as a question. A `stuck` replanned: keep the original plan's criteria that are not met yet, with their numbers.
@@ -85,7 +85,7 @@ A milestone is a **build** milestone unless the requirement is a number to impro
 
 ### No checks inside the plan
 
-**A milestone holds no check**: no `**Proof:**`, no test, no `ui_check.py`, no review, no `**Performer:**`. The orchestrator builds the milestones one after another; the QA step at the plan's end checks everything once: the tests of `## Acceptance criteria`, the whole suite with its e2e tests, `ui_check.py` and the design review of the changed pages, the code review. A document goes into the milestone whose work it describes.
+**A milestone holds no check**: no `**Proof:**`, no test, no `ui_check.py`, no review, no `**Performer:**`. The orchestrator builds the milestones one after another; the QA step at the plan's end checks everything once: the tests of `## Acceptance criteria`, the older tests the change can break, `ui_check.py` and the design review of the changed pages, the code review. A document goes into the milestone whose work it describes.
 
 No test suite yet: no milestone sets one up; the QA step of the first plan sets up the suite (framework, test command, sections (a) and (e) of `loc/TEST-PLAN.md`). No obvious framework (one HTML page, a script, "zero dependencies"): keep the logic in pure functions, testable with the language's built-in runner.
 

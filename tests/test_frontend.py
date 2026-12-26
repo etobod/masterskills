@@ -76,7 +76,7 @@ class DesignReviewTest(unittest.TestCase):
         self.assertIn("references/design.md", step2)
         self.assertIn("`Design plugin`", step2)
         self.assertIn("same step", step2)
-        step3 = section(text, "## 3. Merge")
+        step3 = section(text, "## 6. Merge")
         self.assertIn("`[design]`", step3)
 
 

@@ -13,7 +13,7 @@ only as an extra. -->
 
 ## Errors
 <!-- what still fails after the golden rule (3 rounds alone, 3 with the architect):
-review findings, new tests, the whole e2e run, each with the judge's word -->
+review findings, new tests, the older tests the change can break, each with the judge's word -->
 
 ## To look at
 <!-- what only a person can judge: the look, the feel, a real device; the steps and what to look at -->

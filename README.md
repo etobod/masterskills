@@ -114,7 +114,7 @@ Everything the workflow writes stays in `loc/`, ignored by git with one line:
 
 What a plan leaves for you is one file, `loc/inbox/NNN-U-user-….md`, with up to three parts:
 
-- **Errors**: what still failed after round 6, or in the whole e2e run, each with its `file:line` and the judge's word;
+- **Errors**: what still failed after round 6, or in the last run of the older tests, each with its `file:line` and the judge's word;
 - **To look at**: what no command can see (the look, the feel, a real device), with the steps and the screenshots;
 - **Questions**: each with its options, the recommended one first; the work went on with it meanwhile.
 
@@ -122,7 +122,7 @@ Answer in the chat, in any words. An answer that changes something becomes a `de
 
 ## Why masterskills
 
-- **One check, at the end.** Milestones are only built, with no test, proof or review between them. At the end of the plan the critics review the whole change once and fix nothing. Then `loc-qa` writes the e2e tests of the acceptance criteria before it sees what they found, fixes the code on tests that fail, and runs the whole e2e set once.
+- **One check, at the end.** Milestones are only built, with no test, proof or review between them. At the end of the plan the critics review the whole change once and fix nothing. Then `loc-qa` writes the e2e tests of the acceptance criteria before it sees what they found, fixes the code on tests that fail, and runs once only the older tests the change can break, never the whole set: `loc-review` runs it when you ask.
 - **A finding is proved by a test.** Each finding to fix ends as a test that failed on it and now passes, as false, or as one no test can reach: those are fixed too and get one more look of the code review. The list is a file, so a run cut in between loses none, and a plan cannot close while one is open.
 - **No lost reports.** Every agent ends its report with `End of report.`, and the reviewers start it with the number of findings. A cut, empty or short report is asked for again, up to three times, so a slow model's half answer never passes as "nothing found".
 - **Decisions without interruptions.** The `architect` settles what you need not decide. What only you can decide becomes a question file with a recommended option, and the work goes on with that option meanwhile.
@@ -148,7 +148,7 @@ Agents are spawned with a clean context and narrow tools, so each one judges onl
 | ⚖️ | **Judge** | `judge` | Weighs the findings of every review and the failures of every test run against the project's goal: `fix` (with a new criterion when it breaks none), `enough`, `question` or `challenges D-NN`, each with a reason | read-only, adds no findings |
 | 📋 | **PM** | `pm` | Orders open plans and deferred, stuck and review work into one queue, so a plan is not first only because it is new | read-only |
 | 🦆 | **Rubber duck** | `rubber-duck` | Independent critic of a plan, and once of its finished change: are all requirements covered, can every check really fail | read-only |
-| 🧪 | **QA** | `qa` | Writes the e2e tests of what the plan changed, compares them with what the review found, fixes the test or the code by the golden rule, runs the whole e2e set once, compares the tests with the plan's starting copy (a weakened test is caught), sets up a suite where there is none, keeps the parts map (one test file per part, one end-to-end test per working PRD scenario), says whether each criterion is met; says when the suite has grown enough for a whole-suite review | fixes nothing in the whole e2e run |
+| 🧪 | **QA** | `qa` | Writes the e2e tests of what the plan changed, compares them with what the review found, fixes the test or the code by the golden rule, runs once only the older tests the change can break, compares the tests with the plan's starting copy (a weakened test is caught), sets up a suite where there is none, keeps the parts map (one test file per part, one end-to-end test per working PRD scenario), says whether each criterion is met; says when the suite has grown enough for a whole-suite review | fixes nothing in that last run |
 | 🐞 | **Debugger** | `debugger` | Finds and fixes one bug you report: reproduction, failing test, hypotheses, cause | changes nothing before the cause is shown; without a reproduction it returns one question |
 | 🧾 | **Reviewer** | `reviewer` | Runs a review you ask for: starts the critics, checks each finding against the code, merges them, has the `judge` weigh them, writes the review file | changes no code |
 | 🖼️ | **Framer** | `framer` | Reads an existing project for `loc-init`: drafts the missing parts of `loc/PRD.md` and `CLAUDE.md`, finds what is out of date in them, translates old files | writes nothing in them before the `judge` accepts |
@@ -171,10 +171,10 @@ In Claude Code the code reviewer is its built-in `code-review` skill; the OpenCo
 | `loc-planning` | turn a brainstorm, a review, a sentence or what you just talked over into plans with acceptance criteria and milestones, and bring `loc/PRD.md` and `CLAUDE.md` up to date with them; you are asked only about what a brainstorm left open and about anything you never agreed to |
 | `loc-orchestrate` | execute a plan in the `orchestrator` agent: the milestones with no checks between them, one review, `loc-qa` with the tests and the fixes, the journal entry, one commit; your session asks its questions and resumes the same agent |
 | `loc-qa` | write and run the e2e tests of a plan or a change, fix what they find and get a verdict, at any time |
-| `loc-review` | review everything (recommended), a diff at the level you choose, the whole product or test suite, the patterns (wrong and outdated entries of `loc/PATTERNS.md` are corrected or removed), or walkthroughs: numbered stories of what the product does in realistic situations, checked for whether they hang together; an agent does the work and, the patterns aside, reports only, with the judge's verdict on each finding |
+| `loc-review` | review everything (recommended), a diff at the level you choose, the whole product or test suite, the patterns (wrong and outdated entries of `loc/PATTERNS.md` are corrected or removed), a run of all tests, e2e included (the only full run), or walkthroughs: numbered stories of what the product does in realistic situations, checked for whether they hang together; an agent does the work and, the patterns aside, reports only, with the judge's verdict on each finding |
 | `loc-journal` | record what was done after work outside a plan |
 | `loc-diagram` | see how something works, drawn from the code, only when you ask |
-| `loc-debug` | fix a reported bug in an agent of its own: reproduce it, pin it with a failing test, find the cause before changing code; the test stays in the e2e set |
+| `loc-debug` | fix a reported bug in an agent of its own: reproduce it, pin it with a failing test, find the cause before changing code; runs only the tests the fix can break; the new test stays in the e2e set |
 | `loc-eval` | fetch an evaluation from an address or a path you give, into an empty directory, and start it as its `EVAL.md` says; only when you type it |
 | `loc-director` | run an agreed course ("until plan 087 is done", "until 21:00") without you |
 

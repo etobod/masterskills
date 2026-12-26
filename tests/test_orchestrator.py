@@ -77,7 +77,7 @@ class OrchestratorAgentTest(unittest.TestCase):
         self.assertFalse((ROOT / "agents" / "test-author.md").exists())
 
     def test_a_milestone_runs_no_tests(self):
-        # The whole suite, e2e included, runs once, in the QA step; a milestone runs none (issue #61).
+        # Tests run in the QA step; a milestone runs none (issue #61).
         run = read("skills/loc-orchestrate/references/run.md")
         self.assertIn("No check here, not a test, a run of the program or a review", run)
         self.assertIn("`**Proof:**` and `**Performer:**` lines of an older plan are not run", run)

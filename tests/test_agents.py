@@ -211,7 +211,7 @@ class PlanGateTriageTest(unittest.TestCase):
             self.assertIn(marker, gate)
 
     def test_review_file_waits_for_the_director(self):
-        standalone = read("skills/loc-review/references/review.md").split("## 4.")[1].split("## 5.")[0]
+        standalone = read("skills/loc-review/references/review.md").split("## 7. Report to inbox")[1].split("## 8.")[0]
         self.assertNotIn("the user decides", standalone)
         for marker in ("`judge`", "no `U`", "escalat"):
             self.assertIn(marker, standalone)

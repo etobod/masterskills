@@ -550,7 +550,7 @@ class ReviewJudgeTest(unittest.TestCase):
 
     def test_the_review_file_carries_the_judges_verdicts(self):
         review = read("skills/loc-review/references/review.md")
-        merge = review.split("## 3. Merge", 1)[1].split("## 4.", 1)[0]
+        merge = review.split("## 6. Merge", 1)[1].split("## 7.", 1)[0]
         self.assertIn("Then the `judge` agent, at once", merge)
         self.assertIn("`Judge: fix — <reason>` or `Judge: enough — <reason> [<PRD point>]`", merge)
         self.assertIn("with no second `judge`", review)

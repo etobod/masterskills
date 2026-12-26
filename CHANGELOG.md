@@ -2,6 +2,12 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.3 — 2026-12-26
+
+- **`loc-qa` no longer runs the whole test set at a plan's end.** The set grew with every plan, and most of it could not be affected by the change. It now runs, once, only the tests the change can break: those that run a changed file, directly or through code that uses it. A test it cannot tell about is run. The report names what ran and how many test files were left out.
+- **`loc-debug` does the same after a fix**, instead of the project's fast suite.
+- **`loc-review` can run all tests**, e2e included (`loc-review run-tests`, a scope of its own, and part of `everything`). Each failure becomes a finding the `judge` weighs; nothing is fixed.
+
 ## 2.39.2 — 2026-12-26
 
 - **Something now checks `loc/PATTERNS.md`.** Every plan added entries and nothing removed the wrong or outdated ones, though each plan reads them. `loc-init` in an existing project goes through the whole file: an entry goes or is corrected only when the code or a project file shows why and the `judge` agrees. One that nothing contradicts stays. The old text is kept in `loc/state/patterns-review.md`.

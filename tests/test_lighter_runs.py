@@ -35,7 +35,7 @@ class PlanningTest(unittest.TestCase):
 
     def test_proofs_run_no_tests_and_qa_sets_up_the_suite(self):  # AC-13, AC-21, AC-26, AC-33
         plan = read("skills/loc-planning/references/plan.md")
-        for part in ("the whole suite with its e2e tests",
+        for part in ("the older tests the change can break,",
                      "no milestone sets one up; the QA step of the first plan sets up the suite"):
             self.assertIn(part, plan)
         self.assertNotIn("M1 — test suite", plan)
@@ -104,6 +104,18 @@ class RunTest(unittest.TestCase):
                      "For every line `- AC-NN: …` of the plan's `## Acceptance criteria`, `(added in run)` ones included,",
                      "**fixing nothing**", "drops none", "scripts/leftover.py --plan", "No limit on entries."):
             self.assertIn(part, skill)
+        # The set grows with every plan; most of it cannot be affected by the change.
+        for part in ("**Never the whole set**, also when TEST-PLAN says \"full\"", "directly or through code that uses it",
+                     "Cannot tell for a test: run it.",
+                     "unless the change reaches every test (say why)", "(check, also when no test is chosen)", "how many test files were left out"):
+            self.assertIn(part, skill)
+        for rel in ("skills/loc-qa/SKILL.md", "agents/qa.md", "skills/loc-orchestrate/references/qa.md",
+                    "skills/loc-planning/references/plan.md", "templates/CLAUDE.md", "templates/loc/TEST-PLAN.md",
+                    "templates/loc/inbox/user.md", "README.md", "scenarios/06-qa-step-at-plan-end.md"):
+            self.assertNotRegex(read(rel), r"(?i)whole e2e|runs the whole (suite|set)|\| full, in", rel)
+        debug = read("skills/loc-debug/references/debug.md")
+        self.assertIn("only the tests the fix can break", debug)
+        self.assertNotIn("fast suite", debug)
         self.assertNotIn("Change test files", skill)  # 024 B-35: loc-qa fixes the code too
         agent = read("agents/qa.md")
         self.assertIn("loc/TEST-PLAN.md", agent)
