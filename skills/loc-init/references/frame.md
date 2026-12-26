@@ -1,4 +1,4 @@
-# The project frame: one repair question
+# The project frame: repaired at once
 
 No goal, no work. Every plan and review is weighed against the **frame**: `loc/PRD.md` `## Goal`, `## Core idea` and `## Scenarios`; a test command in `CLAUDE.md` `## Commands`; `CLAUDE.md` `## Invariants`, `## Limits` and `## User language`, which the judge, the architect and the critics weigh by; and `loc/` in the current format. A skill that needs it runs:
 
@@ -6,55 +6,54 @@ No goal, no work. Every plan and review is weighed against the **frame**: `loc/P
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py
 ```
 
-`ok: true` without `rework`: go on, read no further. Otherwise `missing` lists what is wrong, and `rework` the open plans written for an older format (`**Status:** needs rework (format 6)`), which no run takes until `loc-planning` reworks them. Do this in the main session, before anything else the skill does (no input read, no note, no state file, no course table, no agent but the `framer`): an agent cannot ask the user, and work on a broken frame is worthless.
+`ok: true` without `rework`: go on, read no further. Otherwise `missing` lists what is wrong, and `rework` the open plans written for an older format (`**Status:** needs rework (format 6)`), which no run takes until `loc-planning` reworks them. Do this in the main session, before anything else the skill does (no input read, no note, no state file, no course table, no agent but those named here): work on a broken frame is worthless. **Start without asking**: the `judge` stands for the user, who is asked only what §4 names.
 
-## 1. Draft
+## 1. Structure
 
-**An existing project** (it has `loc/PRD.md`): the `framer` agent reads and drafts, so its reading stays out of this session. **A new project** (no `loc/PRD.md`, `stage: brainstorm`), whatever code it holds: start no `framer`; draft yourself, by the rules of `references/draft.md`, "The missing parts".
+An old format or missing structure: `Skill(skill: "masterskills:loc-init", args: "for <skill>")`; it migrates `loc/`, adds missing files and `CLAUDE.md` headings, and comes back with its `failed` and `translate` lists. A migration whose `failed` lists only items the drafts fill stays at the old format for now.
+
+## 2. Draft and translate
+
+**An existing project** (it has `loc/PRD.md`): the `framer` agent reads, translates and drafts, so its reading stays out of this session. **A new project** (no `loc/PRD.md`, `stage: brainstorm`), whatever code it holds: start no `framer`; go on as `loc-init`, "A new project".
 
 ```
-Agent(subagent_type: "masterskills:framer", prompt: "Missing: <the `missing` list of frame.py, or the `failed` list of migrate.py>
+Agent(subagent_type: "masterskills:framer", prompt: "Missing: <the `missing` list of frame.py, or the `failed` list of migrate.py; or none>
+Translate: <the migration's `translate` list, or none>
 Known: <what the user said the project is for, in their own words, or the brainstorm's path; or none>
 User language: <the language the user writes in>
 Procedure: ${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/draft.md")
 ```
 
-It changes nothing in `loc/PRD.md`, `CLAUDE.md` or the code: it writes its proposal to `loc/tmp/frame-drafts.md` and names it. Read that file; it is what you show. A lost report (empty, no `End of report.`) is asked for again from the same agent, up to 3 times (core rule 6a).
+It translates the listed files at once: only their language changes. Its drafts go into `loc/tmp/frame-drafts.md`; nothing else in `loc/PRD.md` and `CLAUDE.md` changes yet. A lost report (empty, no `End of report.`) is asked for again from the same agent, up to 3 times (core rule 6a). `Missing: none`: go to §5, step 2. Something missing but nothing to change (a clean review): §5, step 1, all the same, since it records the review.
 
-## 2. Ask
+## 3. Check
 
-Show the repair as numbered steps, each exactly what will change, with the drafted text in full:
+Both read `loc/tmp/frame-drafts.md`, `loc/PRD.md` and `CLAUDE.md`, given by path:
 
-```
-1. Migrate loc/ from format 7 to 8.
-2. loc/PRD.md ## Goal: "<draft>"
-3. CLAUDE.md ## Invariants (new section): "<draft>"
-4. Review of loc/PRD.md and CLAUDE.md (format.md, P8-01): goes away: …; changes: …; stays, with the reason: …
-5. Translate into English: <n> files.
-```
+1. The `architect` agent, `Mode: entries`: are the drafts well written?
+2. The `judge` agent, `Mode: entries`: does each follow from its source?
 
-Then the plans to rework, by number, each with its command (`012: /masterskills:loc-planning 012`); after a migration, those its report lists under `rework`. `ok: true` with only `rework`: show them in one line and go on; a skill about to run one of them stops there.
+Their `fix`, `not allowed` and `missing` lines go to the framer as `Correct: <the lines>`: resume the same framer with `SendMessage`: that line. Only a `SendMessage` that fails (the agent is gone) starts one fresh framer with the same prompt as §2, `Translate: none` and that line added. Then both check again, by the golden rule (core rule 6; what is left goes to §4, not to `leftover.py`). `not allowed — ask the user` goes to §4 at once, no rounds.
 
-Then one blocking `AskUserQuestion`, in the user's language, its options naming the steps:
+## 4. Ask only what nobody can know
 
-- **Repair now** (recommended): every step as shown, then the command the user asked for.
-- **Correct in my words**: the user writes what is wrong; change `loc/tmp/frame-drafts.md` and ask again, the same three options.
-- **No, stop**: stop at once. Write nothing, start no agent and no course; tell the user the work cannot start without the frame and list `missing`.
+Nothing here: ask nothing, go to §5. Otherwise one `AskUserQuestion`, in the user's language and plain words, one matter each, the recommended answer first:
 
-This first fill of an empty part is the window question; a part that is already filled changes only as core rule 9 says.
+- a part the frame needs that has no source (`<you tell me>`), or that the judge still refuses;
+- a review change that alters what a filled `Goal`, `Core idea` or `Scenarios` point promises (core rule 9). History dropped or a renamed file is no such change.
 
-## 3. Repair
+Any other change still refused is dropped. The answers go to the framer as `Correct:` lines (§3), in the user's words, and the `judge` checks the drafts once more with those words as the basis. No answer to a part the frame needs: write the rest; the work that asked for the frame stops.
 
-1. An old format or missing structure first: `Skill(skill: "masterskills:loc-init", args: "for <skill>")`; it migrates `loc/`, adds missing files and `CLAUDE.md` headings, and comes back with its `translate` list. A migration whose `failed` lists only items the drafts fill stays at the old format for now.
-2. The drafts are accepted: resume the same framer with `SendMessage`: `Accepted: loc/tmp/frame-drafts.md`, `Translate: <the migration's list, or none>`. Only a `SendMessage` that fails (the agent is gone) starts one fresh framer with the same prompt as §1 and these two lines. It writes the files, translates, and runs the migration again. In a new project write them yourself (`references/draft.md`, "After the yes").
-3. Still an old format: its report names what is left (`references/format.md`); tell the user.
-4. Run `frame.py` again: it must print `ok: true`. Then go back to the step that asked for the frame and carry on with the user's command.
+## 5. Write
+
+1. The framer again, as in §3, with `Accepted: loc/tmp/frame-drafts.md` in place of `Correct:`. It writes both files and runs the migration again.
+2. Run `frame.py` again. `ok: true`: tell the user in at most five lines what changed, and that the old lines are in `loc/state/prd-review.md` when a review replaced any; list the plans to rework with their command (`012: /masterskills:loc-planning 012`), end each brainstorm note used with `→ moved to <file> <section>`; then carry on with the user's command, unless it runs one of those plans. Not `ok`: name what is left (`references/format.md`) and stop.
 
 ## From a description (`loc-init` with free text)
 
 The user described the project once; nothing they wrote may be lost.
 
 1. The structure first: `init_project.py` as usual.
-2. The frame from the description: sections 1 to 3 above, in one question. In the same question show what else the description gives for `CLAUDE.md` (`Commands`, `Frontend`, `Limits`, `User language`), filled only where those sections are empty; add it to `loc/tmp/frame-drafts.md` before you ask, so the framer writes it too.
+2. The frame from the description: sections 1 to 5 above, the description as `Known`. It also fills `Commands`, `Frontend`, `Limits` and `User language` of `CLAUDE.md` where they are empty: name those in `Missing`.
 3. The rest is work: a new brainstorm (`sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type brainstorm --slug "<topic>" --title "<topic>" --source "loc-init description" --by loc-init`; refused because one is active: continue that one). `## Topic`: one paragraph. `## Notes`: the description edited, every fact, name, link and number kept, nothing that went into the frame repeated. `## Open`: each unclear point, with a recommendation when there is one. No decisions: the user has not made any yet.
 4. Report in one line that the user can keep talking in that brainstorm or plan it with `/masterskills:loc-planning <NNN>`.

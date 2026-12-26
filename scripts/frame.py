@@ -12,8 +12,8 @@ The frame is what every plan and review is weighed against:
 
 Prints JSON `{"ok": bool, "missing": ["loc/PRD.md ## Goal", ...]}` and exits 1 when
 something is missing; `"rework": ["012", ...]` lists open plans the format
-migration marked `needs rework` (they do not make the frame fail). The repair is asked in the main session, one blocking question
-naming each step (`skills/loc-init/references/frame.md`); nothing is filled without the user.
+migration marked `needs rework` (they do not make the frame fail). The main session starts the repair without
+asking (`skills/loc-init/references/frame.md`): the judge checks the drafts, the user is asked only what has no source.
 
 Usage: frame.py [--project <dir>]
 """

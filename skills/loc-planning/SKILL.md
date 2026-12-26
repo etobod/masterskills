@@ -40,7 +40,7 @@ It names an unplanned hidden brainstorm instead: the same matter → go on with 
 
 ## 2. Before the planner
 
-1. **The frame**: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`; not `ok`: the one repair question of `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md`. The answer "no" stops: no planner.
+1. **The frame**: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`; not `ok`: repair it as `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md` says. Still not `ok`: stop, no planner.
 2. **An open brainstorm**: calling this skill on it accepts its decisions. Only what it leaves open or contradicts is asked, all in one `AskUserQuestion` call, the recommended answer first; each answer becomes a decision. Then set `**Status:** approved <date>` (date from `date "+%Y-%m-%d"`) and run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/inbox_owner.py --number <NNN> --director`.
 3. **An open `PRD:` or `Pick:` question about this input** (its `**Source:**`): go to §4 with it.
 

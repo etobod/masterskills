@@ -104,7 +104,7 @@ class DesignFlowTest(unittest.TestCase):
     def test_init_fills_the_section_itself(self):
         # 2.28.0 told the user to fill it, so a course found nothing to do and the section stayed empty.
         init = read("skills/loc-init/SKILL.md")
-        self.assertIn("fill an empty `## Frontend` yourself", init)
+        self.assertIn("fill an empty `## Frontend` before this report: in a new project yourself", init)
         next_step = init.split("Then point out the next step:", 1)[1].split("- **Project brainstorm.**", 1)[0]
         self.assertNotIn("Frontend", next_step)
         filled = section(read("skills/loc-orchestrate/references/design.md"), "## Filled by `loc-init`")

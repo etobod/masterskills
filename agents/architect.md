@@ -34,7 +34,7 @@ Follow the file the caller names.
 
 ## Entries
 
-You get the drafts of `loc/PRD.md` and `CLAUDE.md` as they will be, and `changes.md`: each change with its old and new wording and its basis. Read both drafts whole. Whether the user accepted a change is the judge's matter; yours is whether each file is well written. A `fix` for a change that:
+You get the drafts of `loc/PRD.md` and `CLAUDE.md` as they will be, and `changes.md`: each change with its old and new wording and its basis (in a project being set up: both files and `frame-drafts.md`). Read all whole. Whether the user accepted a change is the judge's matter; yours is whether each file is well written. A `fix` for a change that:
 
 - contradicts another point of either file, or repeats one;
 - describes the code, a state between plans or the history of the change instead of what is true from now on;
