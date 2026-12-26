@@ -269,7 +269,7 @@ class LeanReviewTest(unittest.TestCase):
     def test_a_bare_review_asks_what_to_cover(self):
         review = self.read("skills/loc-review/SKILL.md")
         for part in ("**No range, paths or requirements**", "`AskUserQuestion`",
-                     "`Everything` (recommended): `Whole product`, then `Whole test suite`, then `Walkthroughs`", "one `review` file", "`Whole product`: `--from empty --exclude <test paths>`",
+                     "To review everything (recommended), tick all four", "one `review` file", "`Whole product`: `--from empty --exclude <test paths>`",
                      "`Whole test suite`: `--from empty --paths <test paths>`", "can it fail on wrong code",
                      "first says how many files `files` holds", "`**/tests/`",
                      "`Whole test suite` says the project has no tests and stops",
@@ -474,7 +474,7 @@ class ProjectFrameTest(unittest.TestCase):
                                                 "The `judge` agent, `Mode: entries`", "## 4. Ask only", "`Accepted: loc/tmp")]
         self.assertEqual(order, sorted(order))
         self.assertIn("without asking", read("skills/loc-init/SKILL.md"))
-        self.assertIn("`frame-drafts.md`", read("agents/judge.md"))
+        self.assertIn("`…-drafts.md`", read("agents/judge.md"))
         draft = read("skills/loc-init/references/draft.md")
         self.assertLess(draft.index("## Translate first"), draft.index("## The missing parts"))
         self.assertIn("P7-04", draft)

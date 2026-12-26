@@ -48,7 +48,7 @@ class OrchestratorAgentTest(unittest.TestCase):
         review = read("skills/loc-review/SKILL.md")
         for part in ("- **`tests`**: scope `Whole test suite` below, without asking.",
                      "start its own browser or page load", "suite_size.py --reviewed",
-                     "called as `tests`, ask nothing: one review per top-level test directory"):
+                     "called as `tests` or `everything`, ask nothing: one review per top-level directory"):
             self.assertIn(part, review)
         qa = read("skills/loc-qa/SKILL.md")
         self.assertIn("suite_size.py --record <NNN or ->", qa)

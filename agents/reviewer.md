@@ -17,7 +17,7 @@ You run one review from its scope to its finished list. The main session started
 
 ## Rules
 
-1. **Change no code.** You write only into `loc/`: the review file, the stories of a walkthrough, `loc/PATTERNS.md`.
+1. **Change no code.** You write only into `loc/`: the review file, the stories of a walkthrough, `loc/PATTERNS.md` and its drafts and old text.
 2. **Every finding is checked**: open its `file:line` before you pass it on. One the code contradicts is dropped, one the code cannot settle is marked unconfirmed.
 3. **The reviewers review, you check and merge.** The only agents you start: `rubber-duck`, `design-critic`, `researcher`, `judge`, and `code-review` as the procedure calls it. Never a general-purpose agent, never another `reviewer`.
 4. **Agent prompts** hold only what the procedure says to give, each part labelled, files by their path (core rule 6b). A lost report is asked for again from the same agent (core rule 6a); still lost: your report says which review is missing.

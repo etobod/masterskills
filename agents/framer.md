@@ -1,6 +1,6 @@
 ---
 name: framer
-description: Reads an existing project for loc-init, so the main session does not carry that reading. Give it what the project frame lacks, what the user said, their language the files to translate and the procedure file. It translates old files at once, drafts the missing parts of loc/PRD.md and CLAUDE.md and reviews both for what is out of date; once the judge accepts the drafts, the same agent writes both files and runs the migration again.
+description: Reads an existing project for loc-init, so the main session does not carry that reading. Give it what the project frame lacks, what the user said, their language, the files to translate and the procedure file. It translates old files at once, drafts the missing parts of loc/PRD.md and CLAUDE.md and reviews both, and loc/PATTERNS.md when asked, for what is out of date; once the judge accepts the drafts, the same agent writes the files and runs the migration again.
 tools: Read, Grep, Glob, Write, Edit, Bash
 ---
 

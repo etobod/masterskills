@@ -17,20 +17,20 @@ An old format or missing structure: `Skill(skill: "masterskills:loc-init", args:
 **An existing project** (it has `loc/PRD.md`): the `framer` agent reads, translates and drafts, so its reading stays out of this session. **A new project** (no `loc/PRD.md`, `stage: brainstorm`), whatever code it holds: start no `framer`; go on as `loc-init`, "A new project".
 
 ```
-Agent(subagent_type: "masterskills:framer", prompt: "Missing: <the `missing` list of frame.py, or the `failed` list of migrate.py; or none>
+Agent(subagent_type: "masterskills:framer", prompt: "Missing: <the `missing` list of frame.py, or the `failed` list of migrate.py; `patterns` to check `loc/PATTERNS.md`; or none>
 Translate: <the migration's `translate` list, or none>
 Known: <what the user said the project is for, in their own words, or the brainstorm's path; or none>
 User language: <the language the user writes in>
 Procedure: ${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/draft.md")
 ```
 
-It translates the listed files at once: only their language changes. Its drafts go into `loc/tmp/frame-drafts.md`; nothing else in `loc/PRD.md` and `CLAUDE.md` changes yet. A lost report (empty, no `End of report.`) is asked for again from the same agent, up to 3 times (core rule 6a). `Missing: none`: go to §5, step 2. Something missing but nothing to change (a clean review): §5, step 1, all the same, since it records the review.
+It translates the listed files at once: only their language changes. Its drafts go into `loc/tmp/frame-drafts.md`; nothing else in the project changes yet. A lost report (empty, no `End of report.`) is asked for again from the same agent, up to 3 times (core rule 6a). `Missing: none`, or only `patterns` and no drafts: go to §5, step 3. Something missing but nothing to change (a clean review): §5, step 1, all the same, since it records the review.
 
 ## 3. Check
 
-Both read `loc/tmp/frame-drafts.md`, `loc/PRD.md` and `CLAUDE.md`, given by path:
+Both read `loc/tmp/frame-drafts.md`, `loc/PRD.md`, `CLAUDE.md` and, with `patterns`, `loc/PATTERNS.md`, given by path:
 
-1. The `architect` agent, `Mode: entries`: are the drafts well written?
+1. The `architect` agent, `Mode: entries`: are the drafts of `loc/PRD.md` and `CLAUDE.md` well written? None of them: skip it.
 2. The `judge` agent, `Mode: entries`: does each follow from its source?
 
 Their `fix`, `not allowed` and `missing` lines go to the framer as `Correct: <the lines>`: resume the same framer with `SendMessage`: that line. Only a `SendMessage` that fails (the agent is gone) starts one fresh framer with the same prompt as §2, `Translate: none` and that line added. Then both check again, by the golden rule (core rule 6; what is left goes to §4, not to `leftover.py`). `not allowed — ask the user` goes to §4 at once, no rounds.
@@ -42,12 +42,13 @@ Nothing here: ask nothing, go to §5. Otherwise one `AskUserQuestion`, in the us
 - a part the frame needs that has no source (`<you tell me>`), or that the judge still refuses;
 - a review change that alters what a filled `Goal`, `Core idea` or `Scenarios` point promises (core rule 9). History dropped or a renamed file is no such change.
 
-Any other change still refused is dropped. The answers go to the framer as `Correct:` lines (§3), in the user's words, and the `judge` checks the drafts once more with those words as the basis. No answer to a part the frame needs: write the rest; the work that asked for the frame stops.
+Any other change still refused is dropped: the `Accepted:` message ends with `Dropped: <its numbers>`. The answers go to the framer as `Correct:` lines (§3), in the user's words, and the `judge` checks the drafts once more with those words as the basis. No answer to a part the frame needs: write the rest; the work that asked for the frame stops.
 
 ## 5. Write
 
-1. The framer again, as in §3, with `Accepted: loc/tmp/frame-drafts.md` in place of `Correct:`. It writes both files and runs the migration again.
-2. Run `frame.py` again. `ok: true`: tell the user in at most five lines what changed, and that the old lines are in `loc/state/prd-review.md` when a review replaced any; list the plans to rework with their command (`012: /masterskills:loc-planning 012`), end each brainstorm note used with `→ moved to <file> <section>`; then carry on with the user's command, unless it runs one of those plans. Not `ok`: name what is left (`references/format.md`) and stop.
+1. The framer again, as in §3, with `Accepted: loc/tmp/frame-drafts.md` in place of `Correct:`. It writes the files and runs the migration again.
+2. Pattern entries removed or corrected: tell the user which and why, and that the old text is in `loc/state/patterns-review.md`.
+3. Run `frame.py` again. `ok: true`: tell the user in at most five lines what changed, and that the old lines are in `loc/state/prd-review.md` when a review replaced any; list the plans to rework with their command (`012: /masterskills:loc-planning 012`), end each brainstorm note used with `→ moved to <file> <section>`; then carry on with the user's command, unless it runs one of those plans. Not `ok`: name what is left (`references/format.md`) and stop.
 
 ## From a description (`loc-init` with free text)
 

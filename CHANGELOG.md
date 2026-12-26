@@ -2,6 +2,11 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.2 — 2026-12-26
+
+- **Something now checks `loc/PATTERNS.md`.** Every plan added entries and nothing removed the wrong or outdated ones, though each plan reads them. `loc-init` in an existing project goes through the whole file: an entry goes or is corrected only when the code or a project file shows why and the `judge` agrees. One that nothing contradicts stays. The old text is kept in `loc/state/patterns-review.md`.
+- **`loc-review` has a new scope, `Patterns`** (`loc-review patterns`), which does the same. Its question now takes several answers: tick all four to review everything, or call `loc-review everything`.
+
 ## 2.39.1 — 2026-12-26
 
 - **`loc-init` no longer asks what the `judge` can answer.** Setting an existing project right used to stop on one question with every draft in full. Now the `framer` drafts each change of `loc/PRD.md` and `CLAUDE.md` with its source, the `architect` checks the wording and the `judge` whether the source says it, by the golden rule; then both files are written and the report says in at most five lines what changed. You are asked only about a part no file describes, or before what the goal, the core idea or a scenario promises would change.

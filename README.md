@@ -166,12 +166,12 @@ In Claude Code the code reviewer is its built-in `code-review` skill; the OpenCo
 
 | Skill | Use it to |
 |---|---|
-| `loc-init` | start a new project with a brainstorm and set up `loc/`, `CLAUDE.md` and `loc/PRD.md` from it; bring an existing project up to date: an agent reads it, translates and drafts, the `judge` checks |
+| `loc-init` | start a new project with a brainstorm and set up `loc/`, `CLAUDE.md` and `loc/PRD.md` from it; bring an existing project up to date: an agent reads it, translates and drafts, corrects or removes wrong and outdated entries of `loc/PATTERNS.md`, the `judge` checks |
 | `loc-brainstorm` | keep the notes and decisions of a design conversation in one file (a second one only when you ask for it), contradictions and wild ideas included; they are cleared up in one round when you say to go with it; "grill me" to be questioned about an idea |
 | `loc-planning` | turn a brainstorm, a review, a sentence or what you just talked over into plans with acceptance criteria and milestones, and bring `loc/PRD.md` and `CLAUDE.md` up to date with them; you are asked only about what a brainstorm left open and about anything you never agreed to |
 | `loc-orchestrate` | execute a plan in the `orchestrator` agent: the milestones with no checks between them, one review, `loc-qa` with the tests and the fixes, the journal entry, one commit; your session asks its questions and resumes the same agent |
 | `loc-qa` | write and run the e2e tests of a plan or a change, fix what they find and get a verdict, at any time |
-| `loc-review` | review everything (recommended), a diff at the level you choose, the whole product or test suite, or walkthroughs: numbered stories of what the product does in realistic situations, checked for whether they hang together; an agent does the work and reports only, with the judge's verdict on each finding |
+| `loc-review` | review everything (recommended), a diff at the level you choose, the whole product or test suite, the patterns (wrong and outdated entries of `loc/PATTERNS.md` are corrected or removed), or walkthroughs: numbered stories of what the product does in realistic situations, checked for whether they hang together; an agent does the work and, the patterns aside, reports only, with the judge's verdict on each finding |
 | `loc-journal` | record what was done after work outside a plan |
 | `loc-diagram` | see how something works, drawn from the code, only when you ask |
 | `loc-debug` | fix a reported bug in an agent of its own: reproduce it, pin it with a failing test, find the cause before changing code; the test stays in the e2e set |

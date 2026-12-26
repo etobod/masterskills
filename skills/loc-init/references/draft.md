@@ -1,6 +1,6 @@
 # Drafting the project frame, and writing it once accepted
 
-Translation aside, `loc/PRD.md`, `CLAUDE.md` and the code do not change before `Accepted:`. The whole proposal goes into `loc/tmp/frame-drafts.md`, one section per heading below that has something in it, its changes numbered through the file: the old wording (or `new`), the new text in full and ready to paste, and `Basis:` with the source and its words (`README.md:12 "…"`, `B-03`, `user: "…"`). The `architect` and the `judge` check it by that basis; With `Correct:`, read the file again and change in it only what the lines say.
+Translation aside, `loc/PRD.md`, `CLAUDE.md` and the code do not change before `Accepted:`. The whole proposal goes into `loc/tmp/frame-drafts.md`, one section per heading below that has something in it, its changes numbered through the file: the old wording (or `new`), the new text in full and ready to paste, and `Basis:` with the source and its words (`README.md:12 "…"`, `B-03`, `user: "…"`). The `architect` and the `judge` check it by that basis. With `Correct:`, read the file again and change in it only what the lines say.
 
 ## Translate first
 
@@ -34,12 +34,18 @@ Only when the missing list has P8-01, or `loc/` is older than format 8 and `loc/
 - holds only between plans (`until plan 4`, `for now`, `not yet`): it goes, or says the target;
 - names a mechanism, file, step or name the code no longer has (check each with grep): it goes or is rewritten.
 
+## The patterns
+
+Only when the missing list has `patterns`: `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/patterns.md`.
+
 ## Once accepted
 
-`Accepted:` names the drafts file; read it again. Write exactly what it holds.
+`Accepted:` names the drafts file; read it again. Write exactly what it holds, except the numbers in `Dropped:`; no such file means a clean review.
 
 1. The review: copy every old line that goes away or changes into `loc/state/prd-review.md` (nothing in `loc/` is in git), and each line that stays though `prd_lint.py` lists it as `Kept: <the line> — <reason>`.
 2. `loc/PRD.md`: replace a section's template comment or placeholder, keep the heading; a missing heading goes in from `${CLAUDE_PLUGIN_ROOT}/templates/loc/PRD.md`, before `## Directions`.
 3. `CLAUDE.md`, last and in one write of the whole file: the same, headings from `${CLAUDE_PLUGIN_ROOT}/templates/CLAUDE.md`; the test command as a line in `## Commands` (``- Tests: `<command>` ``).
-4. After a review: run the project's tests (`Commands`: some pin PRD sentences) and fix what fails because of the new wording; then add the line `PRD review: done <date>` to `loc/state/prd-review.md`, also when nothing had to change.
-5. An old format: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/migrate.py`; its `failed` goes into the report. Then `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`, and delete the drafts file once it prints `ok: true`.
+4. The patterns, as `patterns.md` says.
+5. After a review: run the project's tests (`Commands`: some pin PRD sentences) and fix what fails because of the new wording; then add the line `PRD review: done <date>` to `loc/state/prd-review.md`, also when nothing had to change.
+6. An old format: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/migrate.py`; its `failed` goes into the report. Then `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`.
+7. Delete the drafts file.
