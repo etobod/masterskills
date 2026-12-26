@@ -19,12 +19,33 @@ class WalkthroughTest(unittest.TestCase):
         scope = self.skill.split("## 1. Scope and requirements", 1)[1].split("\n## ", 1)[0]
         options = [line.split("`")[1] for line in scope.splitlines() if line.startswith("  - `")]
         # AskUserQuestion takes at most four options; Other is its own free-text answer.
-        self.assertEqual(options, ["Everything", "Whole product", "Whole test suite", "Walkthroughs"])
+        self.assertEqual(options, ["Whole product", "Whole test suite", "Walkthroughs", "Patterns"])
         self.assertIn("never a fifth option", scope)
         self.assertIn("**`walkthroughs [<input>]`**: scope `Walkthroughs` below, without asking", scope)
-        self.assertIn("Never inside a QA step; in `Everything` it comes last", scope)
+        self.assertIn("Never inside a QA step", scope)
         for rel in ("skills/loc-orchestrate/references/qa.md", "skills/loc-qa/SKILL.md"):
             self.assertNotIn("walkthrough", read(rel).lower(), rel)
+
+    def test_patterns_are_checked_by_the_review_and_the_setup(self):  # 033 B-74, B-75
+        rules = "${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/patterns.md"
+        self.assertIn("patterns | everything", self.skill.split("---", 2)[1])
+        self.assertIn("**`patterns`**, **`everything`**: scope `Patterns`, or all four scopes, without asking", self.skill)
+        step = read("skills/loc-review/references/review.md").split("## 2b. Patterns", 1)[1].split("\n## ", 1)[0]
+        for text in (step, read("skills/loc-init/references/draft.md")):
+            self.assertIn(rules, text)
+        self.assertIn("`judge` agent, `Mode: entries`", step)
+        self.assertIn("`patterns` joins that `Missing`", read("skills/loc-init/SKILL.md"))
+        self.assertIn("`patterns` to check `loc/PATTERNS.md`", read("skills/loc-init/references/frame.md"))
+        text = read("skills/loc-init/references/patterns.md")
+        self.assertIn("loc/state/patterns-review.md", text)  # loc/ is not in git: the only copy of a removed entry
+        self.assertIn("when nothing shows it is wrong, it stays", text)
+        self.assertIn("A `❌` entry about something the project does not use stays", text)
+        self.assertIn("once had and no longer has", text)
+        self.assertIn("`Dropped: <its numbers>`", read("skills/loc-init/references/frame.md"))
+        self.assertIn("except the numbers in `Dropped:`", read("skills/loc-init/references/draft.md"))
+        self.assertLess(text.index("1. Copy the old text"), text.index("2. Change `loc/PATTERNS.md`"))
+        self.assertIn("Only when a `Scope:` line is `Patterns`", step)  # else a plan's review rewrites the notes
+        self.assertIn("an entry not shown wrong or useless is `not allowed`", read("agents/judge.md"))
 
     def test_each_scope_has_its_own_diff_file(self):  # 033 B-68: all diffs are made before the one agent starts
         skill = (ROOT / "skills" / "loc-review" / "SKILL.md").read_text(encoding="utf-8")

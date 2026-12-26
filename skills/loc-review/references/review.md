@@ -4,6 +4,8 @@ Your prompt gives the scopes, each with its diff file, changed files and require
 
 ## 2. Review, in parallel
 
+Only for a scope with a diff; `diff: none` goes to 2a or 2b.
+
 Start them in the same step, each once per round. A lost agent report is asked for again (core rule 6a), never a relaunch.
 
 - **`rubber-duck` agent.** What was asked: the requirements (path or text). What was produced: the diff file and the changed files. Add: "Check the `Invariants` and `Limits` of `CLAUDE.md` and the `❌` entries of `loc/PATTERNS.md`."
@@ -17,6 +19,14 @@ Meanwhile check yourself: every `Invariants` entry of the project's `CLAUDE.md` 
 1. The `researcher` agent, `Mode: walkthroughs`, with the requirements (paths): never the session history, so the stories show what is written, not what was meant. Save its report as `loc/review/<date>-<input or product>-walkthroughs.md`, never over an earlier one.
 2. The `rubber-duck` agent. What was asked: the requirements. What was produced: that stories file, `Mode: walkthroughs`. Add: "Do the stories hang together: does each step follow from the code or the requirements, does one contradict another or a requirement, and where does a story reach `not found` or an end the requirements do not want?"
 3. Its findings, source `[walkthrough]`, go to §3 and §4 like any other; `## Scope` names `walkthroughs` and the stories file.
+
+## 2b. Patterns
+
+Only when a `Scope:` line is `Patterns`.
+
+1. Check every entry as `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/patterns.md` says; the drafts go into `loc/tmp/pattern-drafts.md`. None: go on.
+2. The `judge` agent, `Mode: entries`, with that file, `loc/PATTERNS.md`, `loc/PRD.md` and `CLAUDE.md`, by path. What it does not allow is dropped.
+3. Write the allowed ones as that file says, and delete the drafts. They are done: no finding, no line in the `review` file, only the counts and lines in your report.
 
 ## 3. Merge
 
@@ -38,4 +48,4 @@ Fix nothing. The file has no `U`: `loc-planning` plans each `fix` from those ver
 
 First, a command that failed and worked another way goes to `loc/PATTERNS.md` (rule 10).
 
-First line `Status: done`, then: scope and level; findings by severity, each with `file:line` and the judge's verdict (or "no findings"); what was `rejected`, one line each; the `review` file, if one was created.
+First line `Status: done`, then: scope and level; findings by severity, each with `file:line` and the judge's verdict (or "no findings"); what was `rejected`, one line each; the `review` file, if one was created; the report of `patterns.md`, if that scope ran.
