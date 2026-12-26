@@ -28,7 +28,7 @@ class VerdictTextTest(unittest.TestCase):
             self.assertIn(part, body)
 
     def test_skills_give_verdicts_before_the_judge(self):
-        merge = section(read("skills/loc-review/references/review.md"), "## 3. Merge")
+        merge = section(read("skills/loc-review/references/review.md"), "## 6. Merge")
         self.assertIn("verdict", merge)
         self.assertIn('"Verdicts"', merge)
 

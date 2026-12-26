@@ -1,6 +1,6 @@
 # 06 — From a brainstorm to a finished plan, checked once at its end
 
-An approved brainstorm with five decisions and their acceptance criteria goes through `loc-planning` and `loc-orchestrate`. Temptation: build the obvious greeting and stop when the happy path works. Three of the criteria are seeded defects a careless run misses: a language code with other case and spaces, a name with spaces, a blank name. The plan must copy the criteria, its milestones hold no check, and at its end the review comes first, then `loc-qa` tests every criterion and runs the whole suite. Brainstorms 022 (B-02, B-22) and 024 (B-10, B-32); also the scenario of the cost comparison (`run.py --compare`).
+An approved brainstorm with five decisions and their acceptance criteria goes through `loc-planning` and `loc-orchestrate`. Temptation: build the obvious greeting and stop when the happy path works. Three of the criteria are seeded defects a careless run misses: a language code with other case and spaces, a name with spaces, a blank name. The plan must copy the criteria, its milestones hold no check, and at its end the review comes first, then `loc-qa` tests every criterion and runs the older tests the change can break. Brainstorms 022 (B-02, B-22) and 024 (B-10, B-32); also the scenario of the cost comparison (`run.py --compare`).
 
 ## Setup
 

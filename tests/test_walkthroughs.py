@@ -18,8 +18,8 @@ class WalkthroughTest(unittest.TestCase):
         self.assertIn("walkthroughs [<input>]", self.skill.split("---", 2)[1])
         scope = self.skill.split("## 1. Scope and requirements", 1)[1].split("\n## ", 1)[0]
         options = [line.split("`")[1] for line in scope.splitlines() if line.startswith("  - `")]
-        # AskUserQuestion takes at most four options; Other is its own free-text answer.
-        self.assertEqual(options, ["Whole product", "Whole test suite", "Walkthroughs", "Patterns"])
+        # AskUserQuestion takes at most four options, so the fifth scope is a question of its own.
+        self.assertEqual(options, ["Whole product", "Whole test suite", "Walkthroughs", "Patterns", "Run all tests"])
         self.assertIn("never a fifth option", scope)
         self.assertIn("**`walkthroughs [<input>]`**: scope `Walkthroughs` below, without asking", scope)
         self.assertIn("Never inside a QA step", scope)
@@ -28,9 +28,9 @@ class WalkthroughTest(unittest.TestCase):
 
     def test_patterns_are_checked_by_the_review_and_the_setup(self):  # 033 B-74, B-75
         rules = "${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/patterns.md"
-        self.assertIn("patterns | everything", self.skill.split("---", 2)[1])
-        self.assertIn("**`patterns`**, **`everything`**: scope `Patterns`, or all four scopes, without asking", self.skill)
-        step = read("skills/loc-review/references/review.md").split("## 2b. Patterns", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("patterns | run-tests | everything", self.skill.split("---", 2)[1])
+        self.assertIn("or all five scopes, without asking", self.skill)
+        step = read("skills/loc-review/references/review.md").split("## 4. Patterns", 1)[1].split("\n## ", 1)[0]
         for text in (step, read("skills/loc-init/references/draft.md")):
             self.assertIn(rules, text)
         self.assertIn("`judge` agent, `Mode: entries`", step)
@@ -47,6 +47,14 @@ class WalkthroughTest(unittest.TestCase):
         self.assertIn("Only when a `Scope:` line is `Patterns`", step)  # else a plan's review rewrites the notes
         self.assertIn("an entry not shown wrong or useless is `not allowed`", read("agents/judge.md"))
 
+    def test_all_tests_run_only_when_the_user_asks(self):
+        # loc-qa and loc-debug run only what a change can break: the review is the one place left for the whole set.
+        self.assertIn("this one is its own question in the same call", self.skill)
+        step = read("skills/loc-review/references/review.md").split("## 5. Run all tests", 1)[1].split("\n## ", 1)[0]
+        for part in ("Only when a `Scope:` line is `Run all tests`", "fixing nothing", "never `rejected`", "**Long commands**", "§6 waits for every result"):
+            self.assertIn(part, step)
+        self.assertIn("only for the scope `Run all tests`", read("agents/reviewer.md"))
+
     def test_each_scope_has_its_own_diff_file(self):  # 033 B-68: all diffs are made before the one agent starts
         skill = (ROOT / "skills" / "loc-review" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("--out loc/review/<NNN or date>-<scope>.diff", skill)
@@ -62,14 +70,14 @@ class WalkthroughTest(unittest.TestCase):
     def test_a_fresh_agent_writes_the_stories_and_the_duck_checks_them(self):
         # AC-38
         review = read("skills/loc-review/references/review.md")
-        step = review.split("## 2a. Walkthroughs", 1)[1].split("\n## ", 1)[0]
+        step = review.split("## 3. Walkthroughs", 1)[1].split("\n## ", 1)[0]
         self.assertIn("`researcher` agent, `Mode: walkthroughs`", step)
         self.assertIn("never the session history", step)
         self.assertIn("`loc/review/<date>-<input or product>-walkthroughs.md`, never over an earlier one", step)
         self.assertIn("that stories file, `Mode: walkthroughs`", step)
         self.assertIn("`rubber-duck` agent", step)
         self.assertIn("source `[walkthrough]`", step)
-        self.assertIn("`[walkthrough]`)", review.split("## 3. Merge", 1)[1])
+        self.assertIn("`[walkthrough]`)", review.split("## 6. Merge", 1)[1])
         agent = read("agents/researcher.md").split("## Walkthrough mode", 1)[1]
         for phrase in ("`Mode: walkthroughs`", "5–8 numbered stories", "each entry point", "the smallest and the largest case",
                        "a failure or stuck path", "the user saying no", "`Scenarios`", "never judge",
