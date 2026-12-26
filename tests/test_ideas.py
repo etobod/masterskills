@@ -227,7 +227,7 @@ class ChangeOutsidePlanTest(unittest.TestCase):
     def test_a_change_outside_a_plan_runs_the_tests_and_commits_only_on_request(self):
         # 024 B-62, 029 #3: no plan, so no QA step; the project's tests still run before the journal entry.
         rule = next(line for line in read("rules/core.md").splitlines() if line.startswith("7a."))
-        self.assertIn("run the project's tests (`Commands` of `CLAUDE.md`)", rule)
+        self.assertIn("run only the tests it can break (`Commands` of `CLAUDE.md`; cannot tell: run it), never the whole set", rule)
         self.assertIn("commit only when the user asks", rule)
         self.assertIn("`loc-journal` adds an entry", rule)
 
