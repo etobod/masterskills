@@ -36,19 +36,19 @@ Run every layer of TEST-PLAN (a) once, whole, one after another, fixing nothing;
 
 ## 6. Merge
 
-One list: duplicates merged, each finding with `file:line`, category (**Blocking**, **Non-blocking**, **Suggestion**, **Unrealistic** (`unrealistic`); code-review `high`, `medium`, `low`; definitions and the "who produces this?" test in `${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/gates.md`), the fix, and its source (`[rubber-duck]`, `[code-review]`, `[design]`, `[invariant]`, `[tests]`, `[walkthrough]`). Check each against the code and give it a verdict (`gates.md`, "Verdicts"): a `rejected` one is dropped with one line why, a `needs_validation` one stays, unconfirmed. **"No findings" is a correct result**; do not invent any.
+One list: duplicates merged, each finding with `file:line`, category (**Blocking**, **Non-blocking**, **Suggestion**, **Unrealistic** (`unrealistic`); code-review `high`, `medium`, `low`; definitions and the "who produces this?" test in `${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/gates.md`), the fix, and its source (`[rubber-duck]`, `[code-review]`, `[design]`, `[invariant]`, `[tests]`, `[walkthrough]`). Check each against the code and give it a verdict (`gates.md`, "Verdicts"): a `rejected` one keeps one line why, a `needs_validation` one is unconfirmed; both go to the judge. **"No findings" is a correct result**; do not invent any.
 
-Then the `judge` agent, at once: the Blocking and Non-blocking findings (`file:line`, category), the requirements in place of a plan, `loc/PRD.md` and `CLAUDE.md`. Each such finding's line ends with its verdict, `Judge: fix — <reason>` or `Judge: enough — <reason> [<PRD point>]`; never overrule one.
+Then the `judge` agent, at once: every finding (`file:line`, category, verdict), the requirements in place of a plan, `loc/PRD.md` and `CLAUDE.md`. Each finding's line ends with its verdict, `Judge: fix — <reason>` or `Judge: enough — <reason> [<PRD point>]`; never overrule one.
 
 ## 7. Report to inbox
 
-With findings: create the file and fill `## Scope` (range, files, requirements) and `## Findings`, one line per finding in the merged format, the category first; an Unrealistic one with `Who produces it:` and the answer:
+With findings: create the file and fill `## Scope` (range, files, requirements) and `## Findings`, one line per finding in the merged format, the category first:
 
 ```sh
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type review --slug "<scope>" --title "<what was reviewed>" --source "<range or plan>" --by loc-review
 ```
 
-Fix nothing. The file has no `U`: `loc-planning` plans each `fix` from those verdicts, with no second `judge`; only an architect escalation reaches the user. With no findings, or only Unrealistic ones, create no file.
+Fix nothing. The file has no `U`: `loc-planning` plans each `fix` from those verdicts, with no second `judge`; only an architect escalation reaches the user. With no findings, or only `rejected` or Unrealistic ones judged `enough`, create no file.
 
 ## 8. Report
 

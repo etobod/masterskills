@@ -18,15 +18,15 @@ Write the smallest test that fails **on this bug**, in the layer `loc/TEST-PLAN.
 
 ## 3. Hypotheses
 
-List two or three possible causes. For each, a check that tells it apart from the others: a value to print, a branch to force, an input to change, a line to read. Run the cheapest check first. A hypothesis is shown when its check gives the result it predicts and the others' do not.
+List two or three possible causes, each with a check that tells it apart: a value to print, a branch to force, an input to change. Run the cheapest check first. A hypothesis is shown when its check gives the result it predicts and the others' do not.
 
 Temporary logging and probe scripts go to `loc/tmp/` or are marked in the code so you can find them again; step 5 removes them all.
 
-Rounds of hypotheses go by the golden rule (rule 6): 3 alone, then 3 more with the `architect` agent in Triage mode (the rounds so far, what was ruled out). When round 6 shows no cause, stop changing code: write what was ruled out, with the checks and their results, what is left, the reproduction and the failing test's full text through `leftover.py` (below), so the work can be taken up later; then remove the test from the tree.
+Rounds of hypotheses go by the golden rule (rule 6): 3 alone; before each of rounds 4–6 the `architect` agent in Triage mode (the rounds so far, what was ruled out) says `continue` or `stuck`. Stuck, or round 6 shows no cause: stop changing code: write what was ruled out, with the checks and their results, what is left, the reproduction and the failing test's full text through `leftover.py` (below); then remove the test from the tree.
 
 ## 4. Fix the cause
 
-Change the code where the cause is, not where the symptom shows: a missing `None` check at the crash hides the wrong caller. The smallest change that makes the test pass; keep validation, error handling and the `Invariants`. Then run the failing test (it passes) and, once, only the tests the fix can break: those that run a changed file, directly or through code that uses it (grep), never the whole suite unless the fix reaches every test or the command takes no selection (say why); cannot tell for a test: run it. The test now enters the e2e plan: an `e2e: <the bug>` row in section (f) of `loc/TEST-PLAN.md` (a part with a test file: extend that file), so later plans touching this code check it.
+Change the code where the cause is, not where the symptom shows: a missing `None` check at the crash hides the wrong caller. The smallest change that makes the test pass; keep validation, error handling and the `Invariants`. Then run the failing test (it passes) and, only the tests the fix can break: those that run a changed file, directly or through code that uses it (grep), never the whole suite unless the fix reaches every test or the command takes no selection (say why); cannot tell for a test: run it. One the fix broke is fixed by the golden rule. The test now enters the e2e plan: an `e2e: <the bug>` row in section (f) of `loc/TEST-PLAN.md` (a part with a test file: extend that file), so later plans touching this code check it.
 
 When the right fix is larger than one change (a design flaw, several modules, a decision the user must make): fix nothing, and write a `deferred` file for `loc-planning` with the cause, the reproduction, the failing test's full text and the fix you propose, then remove the test from the tree. An unfixed bug's test never enters `loc/TEST-PLAN.md`: it comes back with the fix.
 

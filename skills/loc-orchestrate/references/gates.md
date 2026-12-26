@@ -13,24 +13,24 @@ The code-review names are a finding's severity, not the level a review runs at. 
 
 ## Verdicts
 
-Before the judge, give every finding a verdict from the code: `confirmed` (the code shows it); `needs_validation` (plausible, but the code alone cannot settle it, e.g. a race between two writes), which goes to the judge marked unconfirmed, never dropped; `rejected` (the code contradicts it), dropped with one line why. The gate keeps the counts in `verdicts`.
+Before the judge, give every finding a verdict from the code: `confirmed` (the code shows it); `needs_validation` (plausible, but the code alone cannot settle it, e.g. a race between two writes), which goes to the judge marked unconfirmed, never dropped; `rejected` (the code contradicts it), which goes to the judge with one line why. The gate keeps the counts in `verdicts`.
 
 ## The judge
 
-After categories and verdicts, the `judge` gets the Blocking and Non-blocking findings not `rejected`, the rubber-duck's and code-review's alike (each with `file:line` and category), the plan path (its `## Acceptance criteria`), `loc/PRD.md` and `CLAUDE.md`. For each it answers `fix` or `enough` with a reason; a real defect that breaks no acceptance criterion is `fix` with the missing criterion, kept in the finding (`references/qa.md`). The `fix` ones go into the findings file, each `enough` becomes an `enough` line in the plan (below); the small ones `references/qa.md` names are the only exception. Never overrule an `enough`, and never fix a finding the judge was not shown. Telling the user about the review, list every finding the judge saw: the `fix` ones, then each `enough` with the judge's reason in one sentence.
+After categories and verdicts, the `judge` gets every finding, Suggestions, Unrealistic and `rejected` ones included, the rubber-duck's and code-review's alike (each with `file:line`, category and verdict), the plan path (its `## Acceptance criteria`), `loc/PRD.md` and `CLAUDE.md`. For each it answers `fix` or `enough` with a reason; a real defect that breaks no acceptance criterion is `fix` with the missing criterion, kept in the finding (`references/qa.md`). The `fix` ones go into the findings file, each `enough` becomes an `enough` line in the plan (below). Never overrule an `enough`, and never fix a finding the judge was not shown. Telling the user about the review, list every finding the judge saw: the `fix` ones, then each `enough` with the judge's reason in one sentence.
 
 **A challenged decision.** A `challenges D-NN` verdict is not fixed: the decision holds until the user changes it. Record it as `- enough (<gate>): <finding> Reason: challenges D-NN: <the argument>`. Then call the `architect` agent in Challenge mode with the finding, its argument, the plan path, `loc/PRD.md` and `CLAUDE.md`, and turn its report into a `question` file (`next_number.py --type question --by "architect (Challenge)"`, title `Decision D-NN: <topic>`) with its options, the recommended one first. Work goes on under the decision as it stands.
 
 ## Review notes in the plan
 
-Suggestions, Unrealistic findings and the judge's `enough` create **no inbox file**. Each becomes one line in the plan file, in a section `## Review notes` placed right before `## Resolution` (create it at the first note):
+The judge's `enough` creates **no inbox file**. Each becomes one line in the plan file, in a section `## Review notes` placed right before `## Resolution` (create it at the first note):
 
 ```
-- suggestion (review): `app.py:14` — the LINE_PREFIX comment sits above RAW_HTML
-- unrealistic (review): `check.py:88` — the entity `&#51;` in a report shows 3 but counts 51. Who produces it: the model writes the report from report-format.md, which uses no entities
+- enough (review): `app.py:14` — the LINE_PREFIX comment sits above RAW_HTML. Reason: a comment, no behaviour changes [Goal]
+- enough (review): `check.py:88` — the entity `&#51;` in a report shows 3 but counts 51. Reason: nothing produces it, the model writes the report from report-format.md, which uses no entities
 - enough (review): `time.py:88` — "In the morning, around seven" gives 08:00. Reason: same part of day, the goal is patterns [Goal 2]
 ```
 
-The gate is `review` or `planning` (judged by `loc-planning`); older plans also have `qa`, `M<n> design`, `non-blocking`, `M<n> code-review` and `final-review` lines. Only the finding, no proposed fix. An Unrealistic line ends with `Who produces it:` and the answer, an `enough` line with `Reason:`, the judge's reason and its PRD point; `check_state.py` rejects the section otherwise. A finding already listed as `enough` goes to the judge marked as already judged; without a new argument it stays `enough`, with no second line.
+The gate is `review`, `qa` (found by `loc-qa`) or `planning` (judged by `loc-planning`); older plans also have `M<n> design`, `non-blocking`, `M<n> code-review` and `final-review` lines. Only the finding, no proposed fix. The line ends with `Reason:`, the judge's reason and its PRD point; an older plan's `suggestion` and `unrealistic` lines stay (the latter ends with `Who produces it:`); `check_state.py` rejects the section otherwise. A finding already listed as `enough` goes to the judge marked as already judged; without a new argument it stays `enough`, with no second line.
 
 An older run's `deferred` file (in the state file) keeps getting its milestone Suggestions; close it as below.

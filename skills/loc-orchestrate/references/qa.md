@@ -1,10 +1,10 @@
 # The end of a plan: the review, then loc-qa
 
-The milestones are built and nothing has checked them yet. First the review, once: gate `review`, `phase: review`. It finds and sorts; it fixes nothing. Then `loc-qa`: gate `qa`, `phase: qa`. It writes the tests, and the code is fixed on tests that fail. A test seen failing before a fix and passing after it proves more than another round of opinions.
+The milestones are built and nothing has checked them yet. First the review, once: gate `review`, `phase: review`. It finds and the judge sorts; nothing is fixed. Then `loc-qa`: gate `qa`, `phase: qa`. It writes the tests, checks them against the findings, then fixes.
 
 ## The golden rule
 
-Every loop that fixes in rounds follows it: rounds 1–3 alone, rounds 4–6 with the `architect`. Then whatever is still wrong goes to `leftover.py` and the work goes on. That is a stuck file in a `loc-director` course, otherwise the plan's `U` file. There is no round 7.
+Before any fixing the `judge` weighs every review finding: `fix`, nobody drops it later, or `enough`, recorded and closed. A failing test is never `enough`. One round is a fix and a rerun of what failed: rounds 1–3 alone; before each of rounds 4–6 the `architect` says `continue` or `stuck`. Stuck, or still wrong after round 6: `leftover.py`, and the work goes on. That is a stuck file in a `loc-director` course, otherwise the plan's `U` file. There is no round 7.
 
 ```sh
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --plan <plan path> --part errors --text "<file:line> — <what is wrong>; judge: <its word and reason>"
@@ -30,7 +30,7 @@ Start them in the same step. A lost report is asked for again (core rule 6a).
 
 ## 3. The judge
 
-Give every finding a category and a verdict (`references/gates.md`). The `judge` gets every Blocking and Non-blocking finding not `rejected`, the rubber-duck's included. It also gets the plan path (its acceptance criteria), `loc/PRD.md` and `CLAUDE.md`. Per finding it answers one of:
+When every review of §2 has reported, give each finding a category and a verdict (`references/gates.md`). The `judge` gets **every** finding, whatever its category or verdict, the rubber-duck's included. It also gets the plan path (its acceptance criteria), `loc/PRD.md` and `CLAUDE.md`. Per finding it answers one of:
 
 - `fix`;
 - `enough`;
@@ -49,7 +49,7 @@ Fix nothing here. Write every `fix` into `loc/state/<NNN>/findings.json`, a list
 ]
 ```
 
-An `enough` Non-blocking finding of a few lines, in a file this run changed, joins the list too, with `"note": "small, no test"` and no review note. Other `enough` findings, Suggestions and Unrealistic ones become review notes, gate `review` (`references/gates.md`).
+Each `enough` becomes a review note, gate `review` (`references/gates.md`).
 
 Then the gate `review` gets `rounds: 1`, `passed: true` and `"findings": "loc/state/<NNN>/findings.json"`. A reviewer whose report stays lost (core rule 6a): `leftover.py --part errors` says which review is missing, its file goes into the gate's `left`, `passed` is `false`, and the work goes on.
 
@@ -60,9 +60,10 @@ The list is the memory of the fixes: `loc-qa` gives each finding its outcome, an
 `Skill(skill: "masterskills:loc-qa", args: "plan <NNN>")`, in a clean context:
 
 - writes the e2e tests of what the plan changed, before it reads the findings;
-- compares them with the findings, and adds a test where a finding slipped through;
-- fixes what no test can reach, with one look of `code-review`, then the code or the tests by the golden rule;
-- runs only the tests the change can break, once, without fixes;
+- validates them on the findings, before any fix;
+- runs them and fixes the code or the test, by the golden rule;
+- fixes and reviews what no test can reach;
+- runs the other tests the change can break, and fixes what the plan broke;
 - sends what is left through `leftover.py`.
 
 Its prompt is that line alone: never tell it what the review found, or its tests are written for the bugs instead of the behaviour.

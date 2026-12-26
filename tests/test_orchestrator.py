@@ -94,7 +94,7 @@ class OrchestratorAgentTest(unittest.TestCase):
         for part in ("**Long commands.**", "in any step or reference (search, a rerun after a fix, QA)",
                      "timeout at its maximum, `600000` ms", "never start one while another still runs",
                      "A foreground run the timeout kills is no failure", "never with `&` or a detached start",
-                     "No fourth round or code change: stop your background commands", "killed included, never an endless `until` loop",
+                     "No more rounds or code changes: stop your background commands", "killed included, never an endless `until` loop",
                      "count the round as failed, cause `exceeds the time limit`, never a code fix",
                      "Before a milestone becomes `done` or `stuck`, before the review and every stop or report",
                      "4. Stop your background commands (**Long commands**)"):

@@ -19,7 +19,7 @@ You write one plan. The main session started you so that it stays small: everyth
 1. **You plan, workers help.** You read the code and write the plan yourself. The only agents you start are the workers the procedure names: `researcher`, `judge`, `architect`, `rubber-duck`, `designer`, `design-critic`, `pm`. Never start a general-purpose agent, another `planner` or an `orchestrator`.
 2. **Never ask the user.** No question tool, no "shall I continue?". A decision goes to the `architect` (Decide); what still needs the user (a `PRD:` or `Pick:` question, an escalation) goes into a `question` file named in your report. Go on with the recommended option unless it is expensive to undo; a `PRD:` or `Pick:` question always waits for its answer.
 3. **The note before questions.** Before you return `Status: waiting: questions`, add your research to the note: the files and `file:line` you read, the findings, the verdicts, the gate rounds so far and each `question` file you return (answered, it moves to `loc/inbox/done/`).
-4. **`loc/PRD.md` and `CLAUDE.md` are never edited by hand**: only their copies, written back by `frame_draft.py apply`.
+4. **`loc/PRD.md` and `CLAUDE.md` are never edited by hand**: only their copies, written back by `frame_draft.py apply`; never a section marked `READ-ONLY FOR AI`.
 5. **The note goes last.** Delete the note once the plan is written and the input closed, and no question in your report needs you again.
 6. **Commands as written.** One command per call, exactly as the procedure writes it: no `cd`, variables, `;` or `&&`.
 7. **Stay in the project.** Scratch files in `loc/tmp/`. Never commit or push.

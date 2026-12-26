@@ -131,6 +131,17 @@ class FrameDraftTest(unittest.TestCase):
         self.write("loc/inbox/016-plan-1-easy-export.md", PLAN)
         self.key = "014"
 
+    def test_a_read_only_section_of_the_user_stays_word_for_word(self):
+        self.write("CLAUDE.md", CLAUDE + "\n## My rules\n> **READ-ONLY FOR AI.**\n- Rounds: six.\n")
+        self.run_script("start")
+        draft = self.project / self.run_script("start")["paths"]["CLAUDE"]
+        text = draft.read_text(encoding="utf-8")
+        draft.write_bytes(text.replace("Rounds: six.", "Rounds: three.").encode("utf-8"))
+        problems = "\n".join(self.run_script("check")["problems"])
+        self.assertIn("CLAUDE.md ## My rules: marked READ-ONLY FOR AI", problems)
+        draft.write_bytes(text.encode("utf-8"))
+        self.assertNotIn("READ-ONLY", "\n".join(self.run_script("check").get("problems", [])))
+
     def write(self, name: str, text: str) -> Path:
         path = self.project / name
         path.write_bytes(text.encode("utf-8"))

@@ -21,7 +21,7 @@ A milestone with `**Kind:** search` runs the search loop of `references/search.m
 3. **Snapshot** `--point end`. It prints the changed files. No check here, not a test, a run of the program or a review: the plan's end checks it once. `**Proof:**` and `**Performer:**` lines of an older plan are not run.
 4. Stop your background commands (**Long commands**), mark the milestone `done`, move to the next one.
 
-**Stuck gate** (a search whose metric or log check still fails after 3 rounds; a missed target is never stuck). No fourth round or code change: stop your background commands (**Long commands**), record the gate in the plan's `## Stuck gates` (`references/stuck.md`), set its `stuck` to `"plan"` and the milestone to `stuck`, and go on with the next milestone.
+**Stuck gate** (a search whose metric or log check is stuck by the golden rule: the `architect` says so before one of rounds 4–6, or round 6 failed; a missed target is never stuck). No more rounds or code changes: stop your background commands (**Long commands**), record the gate in the plan's `## Stuck gates` (`references/stuck.md`), set its `stuck` to `"plan"` and the milestone to `stuck`, and go on with the next milestone.
 
 ## 3. Deviations from the plan
 

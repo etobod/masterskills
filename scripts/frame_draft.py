@@ -38,6 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import check_plan  # noqa: E402
 import prd_lint  # noqa: E402
+import read_only  # noqa: E402
 from inbox_summary import NAME, SOURCE, open_prd_questions  # noqa: E402
 
 FILES = {"loc/PRD.md": "PRD", "CLAUDE.md": "CLAUDE"}
@@ -530,6 +531,8 @@ def problems_of(project: Path, key: str, folder: Path, entries: list) -> list:
         known = {hit["text"] for hit in prd_lint.hits(read(folder / f"{stem}.before.md"), kept)}
         found += [f"{name}: history instead of what holds now: {hit['text']}"
                   for hit in prd_lint.hits(read(folder / f"{stem}.draft.md"), kept) if hit["text"] not in known]
+    found += [f"CLAUDE.md {heading}: marked READ-ONLY FOR AI, it is the user's: put it back word for word"
+              for heading in read_only.changed(read(folder / "CLAUDE.before.md"), read(folder / "CLAUDE.draft.md"))]
     return found
 
 
