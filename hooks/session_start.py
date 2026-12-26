@@ -112,8 +112,8 @@ def migration_section(project: Path) -> str:
     version = old_format(project)
     if version is None:
         return ""
-    return (f"\n\n## Old loc/ format\n`loc/` is in format {version}. Before other work, ask the user to run "
-            f"/masterskills:loc-init to migrate loc/ to format {FORMAT}.")
+    return (f"\n\n## Old loc/ format\n`loc/` is in format {version}. Before other work, run "
+            f"/masterskills:loc-init without asking; it migrates loc/ to format {FORMAT}.")
 
 
 def frame_section(project: Path) -> str:
@@ -130,7 +130,7 @@ def frame_section(project: Path) -> str:
         return rework + ("## New project\nNo `loc/PRD.md` yet: `/masterskills:loc-brainstorm` says what the project "
                          "is for, then `/masterskills:loc-init` sets it up.\n\n")
     return rework + ("## Project frame missing\n" + ", ".join(f"`{gap}`" for gap in gaps) + ". The frame first, before "
-            "any plan or other work: one repair question to the user, as `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/"
+            "any plan or other work: repair it without asking, as `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/"
             "references/frame.md` says.\n\n")
 
 

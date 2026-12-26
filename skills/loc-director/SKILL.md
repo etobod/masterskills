@@ -18,7 +18,7 @@ The course lives in `loc/PRD.md` `## Course`; only `course.py` changes it. Run e
 
 ## 1. Agree the course
 
-1. The frame first: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`; not `ok`: the one repair question of `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md`; "no" stops, no course. Read `loc/inbox/` and `loc/PRD.md`.
+1. The frame first: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`; not `ok`: repair it as `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md` says; still not `ok`: no course. Read `loc/inbox/` and `loc/PRD.md`.
 2. In one step, call the `pm` agent (the order of plans and `deferred`, `stuck`, `review` files) and the `architect` agent in Triage mode (what each such file needs: a plan, a decision, nothing).
 3. Show a table in the user's language: item, source file, what follows (`loc-planning`, `loc-orchestrate`, waits for you), in the pm's order. `U` files wait for the user; they are not items. Never start without it.
    A plan in `frame.py`'s `rework` list becomes an item `loc-planning <NNN>`, placed before any `loc-orchestrate`.

@@ -448,10 +448,9 @@ class ProjectFrameTest(unittest.TestCase):
                 self.assertIn("scripts/frame.py", text)
                 self.assertIn("skills/loc-init/references/frame.md", text)
 
-    def test_frame_reference_asks_three_ways(self):
+    def test_frame_reference_names_its_steps(self):
         text = read("skills/loc-init/references/frame.md")
-        for part in ("AskUserQuestion", "**Repair now**", "**Correct in my words**", "**No, stop**",
-                     "next_number.py --type brainstorm", 'args: "for <skill>"', "Migrate loc/ from format"):
+        for part in ("AskUserQuestion", "next_number.py --type brainstorm", 'args: "for <skill>"', "Translate: <the migration's `translate` list, or none>"):
             self.assertIn(part, text)
         draft = read("skills/loc-init/references/draft.md")
         for part in ("**Test command**", "**Invariants**", "**Limits**", "**User language**", "`- none`"):
@@ -467,21 +466,40 @@ class ProjectFrameTest(unittest.TestCase):
         self.assertIn('`references/draft.md`, "The missing parts"; no `framer` agent', new)
         self.assertNotIn("frame.md", new)
 
-    def test_repair_question_comes_before_anything_else(self):
-        # One blocking question before any work; "no" stops with nothing changed (brainstorm 022 B-15).
+    def test_the_judge_accepts_the_drafts_not_the_user(self):  # 033 B-71, B-72
+        frame = read("skills/loc-init/references/frame.md")
+        self.assertIn("**Start without asking**", frame)
+        self.assertNotIn("Repair now", frame)
+        order = [frame.index(part) for part in ("## 2. Draft and translate", "The `architect` agent, `Mode: entries`",
+                                                "The `judge` agent, `Mode: entries`", "## 4. Ask only", "`Accepted: loc/tmp")]
+        self.assertEqual(order, sorted(order))
+        self.assertIn("without asking", read("skills/loc-init/SKILL.md"))
+        self.assertIn("`frame-drafts.md`", read("agents/judge.md"))
+        draft = read("skills/loc-init/references/draft.md")
+        self.assertLess(draft.index("## Translate first"), draft.index("## The missing parts"))
+        self.assertIn("P7-04", draft)
+        self.assertIn("(a clean review): §5, step 1, all the same", frame)  # else P8-01 is never met
+        self.assertIn("checks the drafts once more", frame)
+        self.assertIn("in an existing project, `references/frame.md` from §2", read("skills/loc-init/SKILL.md"))
+        self.assertNotIn("ask at once", read("skills/loc-brainstorm/SKILL.md"))
+        self.assertIn("unless the user's answer is its basis", read("agents/judge.md"))
+        self.assertIn("any other section stays empty", draft)
+        self.assertNotIn("Translate", draft[draft.index("## Once accepted"):])
+
+    def test_the_repair_comes_before_anything_else(self):
+        # The frame before any work; still broken after the repair, the work stops.
         frame = read("skills/loc-init/references/frame.md")
         self.assertIn("before anything else the skill does", frame)
-        self.assertIn("Write nothing, start no agent and no course", frame)
         planning = read("skills/loc-planning/SKILL.md")
-        self.assertIn("The answer \"no\" stops: no planner.", planning)
+        self.assertIn("Still not `ok`: stop, no planner.", planning)
         orchestrate = read("skills/loc-orchestrate/SKILL.md")
         start = orchestrate.index("## 1. Start")
         self.assertLess(orchestrate.index("scripts/frame.py", start), orchestrate.index("1. `$ARGUMENTS`", start))
-        self.assertIn("The answer \"no\" stops: no state file, no agent.", orchestrate)
+        self.assertIn("Still not `ok`: stop, no state file, no agent.", orchestrate)
         director = read("skills/loc-director/SKILL.md")
         self.assertIn("the frame first (§1 step 1); then with an open course", director)
         self.assertLess(director.index("scripts/frame.py"), director.index("Show a table"))
-        self.assertIn('"no" stops, no course', director)
+        self.assertIn("still not `ok`: no course", director)
 
     def test_loc_init_takes_a_description_in_one_pass(self):
         init = read("skills/loc-init/SKILL.md")
@@ -494,8 +512,8 @@ class ProjectFrameTest(unittest.TestCase):
         self.assertIn("skills/loc-init/references/frame.md", brainstorm)
         self.assertNotIn("Fill the project from", brainstorm)
 
-    def test_rule_nine_asks_for_an_empty_frame(self):
-        self.assertIn("an empty one is filled by asking", read("rules/core.md"))
+    def test_rule_nine_fills_an_empty_frame(self):
+        self.assertIn("an empty one is filled by `loc-init`", read("rules/core.md"))
 
 
 class UsersSectionTest(unittest.TestCase):

@@ -2,6 +2,13 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.1 — 2026-12-26
+
+- **`loc-init` no longer asks what the `judge` can answer.** Setting an existing project right used to stop on one question with every draft in full. Now the `framer` drafts each change of `loc/PRD.md` and `CLAUDE.md` with its source, the `architect` checks the wording and the `judge` whether the source says it, by the golden rule; then both files are written and the report says in at most five lines what changed. You are asked only about a part no file describes, or before what the goal, the core idea or a scenario promises would change.
+- **Old files are translated at once.** 2.39.0 had put the translation behind that question; after a "no" nothing named the files again.
+- **An old `loc/` is migrated without asking.** The session start used to tell you to run `loc-init` yourself.
+- **`loc-init <NNN>` in an existing project goes the same way:** what it takes from a brainstorm is checked by the `judge` before it is written.
+
 ## 2.39.0 — 2026-12-26
 
 - **The review finds, the tests fix.** At the end of a plan the `rubber-duck`, the code review and, with a user interface, the `design-critic` look at the whole change once, not until they are satisfied. What the `judge` wants fixed goes into `loc/state/<NNN>/findings.json`. `loc-qa` writes the tests of the acceptance criteria before it reads that list, so a test checks the behaviour, not the bug; then each finding needs a test that fails because of it, and the code is fixed on that test. A finding no test can reach is fixed too, with one more code review of those fixes alone.

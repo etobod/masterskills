@@ -18,7 +18,7 @@ It brings an existing `loc/` to the current format and prints JSON. `from` equal
 
 `harvest` true (finished plans, no recorded decisions): call the `architect` agent in Harvest mode with `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/harvest.md`, `loc/PRD.md` and `CLAUDE.md`, and turn its report into one `question` file (`sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type question --slug "decisions" --title "Decision: record the project's decisions" --source "loc-init" --by "architect (Harvest)"`) with the candidates and reversed choices, ending with `After the answer: write the approved lines to loc/PRD.md ## Decisions.` Nothing enters the PRD before the user approves.
 
-`failed` lists the format items still unmet (`references/format.md`): `loc/` stays at the old format until they are; the frame items and the review (P8-01) are drafted by the `framer` agent and asked in one question, as `references/frame.md` says; after the yes that agent writes them, translates the `translate` files and runs the migration again. Read neither the code nor the old files for this yourself. `failed` empty but files to translate: the same way, the translation alone. Called with `for <skill>`: draft and ask nothing, hand `failed` and `translate` back to `frame.md` §3.
+`failed` lists the format items still unmet (`references/format.md`): `loc/` stays at the old format until they are; the frame items and the review (P8-01) are drafted by the `framer` agent, which also translates the `translate` files, and checked by the `judge`: do now what `references/frame.md` says from §2, without asking. Read neither the code nor the old files for this yourself. Only files to translate: the same way. Called with `for <skill>`: hand `failed` and `translate` back to `frame.md` §2.
 
 `deferred` lists old plans that fail the plan check on their own text: now `deferred` items for `loc-planning`. `regroup` true: the `pm` agent orders the whole queue; run the `plan_queue.py --set` command it returns. Report each deferred plan with its reason, and the new order.
 
@@ -51,7 +51,7 @@ The script made or found the project's brainstorm (`brainstorm`), nothing else. 
 
 ## From a brainstorm
 
-A brainstorm was given and `ok: true`: follow `references/brainstorm.md`. One that does not exist: say so, stop after the report.
+A brainstorm was given and `ok: true`: after `--setup`, `references/brainstorm.md`; in an existing project, `references/frame.md` from §2, `Missing`: the script's `empty`. One that does not exist: say so, stop.
 
 ## Report
 
@@ -64,7 +64,7 @@ The script prints JSON.
   - each `skipped` file with its reason: the user fixes it;
   - each `moved` skill or command: not the plugin's, now in `loc/tmp/`;
   - `format`: each item not `ok`, with its `problem` and `by` (`references/format.md`), or "format 8: every item met".
-  `.claude/settings.json` turns off auto memory (lessons go to `loc/PATTERNS.md`) and AI attribution in commits. Nothing `created` or `updated`: say nothing changed. With a user interface (HTML, UI framework, canvas), fill an empty `## Frontend` yourself, unless the `framer` drafted it, before this report and in the same write as the other `CLAUDE.md` sections (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/design.md`, "Filled by loc-init"). Then point out the next step:
+  `.claude/settings.json` turns off auto memory (lessons go to `loc/PATTERNS.md`) and AI attribution in commits. Nothing `created` or `updated`: say nothing changed. With a user interface (HTML, UI framework, canvas), fill an empty `## Frontend` before this report: in a new project yourself, in the same write as the other `CLAUDE.md` sections (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/design.md`, "Filled by loc-init"); else as one more `Missing` of `references/frame.md` §2. Then point out the next step:
   - fill the empty `CLAUDE.md` sections (`Commands` first: skills run those commands and never guess them);
   - fill the empty parts of `loc/PRD.md` (`Goal`, `Core idea`, `Scenarios`, `Directions`); the judge weighs findings against the first three.
 - **`ok: false`.** Show `message`, in the user's language. With `no-git`, `AskUserQuestion`: `Run git init in <dir>` (recommended) or `No`; run `git init "<dir>"`, then the script again. No, or another error: stop.

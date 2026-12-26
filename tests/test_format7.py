@@ -300,8 +300,8 @@ class MigrationTest(Project, unittest.TestCase):
         out = self.migrate()
         self.assertEqual(out["to"], 6)
         self.assertEqual(read(self.project / "loc" / "VERSION").strip(), "6")
-        self.assertTrue(any(line.startswith("P7-02 (loc-init asking)") for line in out["failed"]), out["failed"])
-        self.assertTrue(any(line.startswith("P7-05 (loc-init asking)") for line in out["failed"]), out["failed"])
+        self.assertTrue(any(line.startswith("P7-02 (loc-init drafting)") for line in out["failed"]), out["failed"])
+        self.assertTrue(any(line.startswith("P7-05 (loc-init drafting)") for line in out["failed"]), out["failed"])
         # The script items are done already; filling the frame and migrating again reaches 7.
         self.assertTrue((self.project / "loc" / "review").is_dir())
         self.fill_frame_6()

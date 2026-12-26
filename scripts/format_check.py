@@ -3,7 +3,7 @@
 
 Each item (P7-01 ... P7-14 from format 7, P8-01 from format 8) is checked against the files as they are now and says who fixes
 it when it fails: `script` (the format 7 migration and `init_project.py` do it),
-`loc-init asking` (drafted and asked in one question, `skills/loc-init/references/frame.md`),
+`loc-init drafting` (drafted and checked by the judge, `skills/loc-init/references/frame.md`),
 `user` or `loc-qa` (a plan's QA step). `skills/loc-init/references/format.md` lists the
 same items for people. An early form counts as met: an empty parts map in a project with no
 test suite yet.
@@ -236,15 +236,15 @@ ITEMS = [
     ("P7-01", "loc/ has inbox/, inbox/done/, diagrams/, state/ and review/, and VERSION 8", structure,
      "script", "create the directories; the migration writes VERSION once every other item passes"),
     ("P7-02", "loc/PRD.md ## Goal, ## Core idea and ## Scenarios are filled", prd_frame,
-     "loc-init asking", "draft from the project and ask (frame.md)"),
+     "loc-init drafting", "draft from the project (frame.md)"),
     ("P7-03", "loc/PRD.md has ## Decisions, ## Priorities and ## Directions", prd_headings,
      "script", "add the missing headings before ## Directions"),
     ("P7-04", "CLAUDE.md has every section of the template, written in English", claude_md,
      "script", "add the missing headings; a section not in English is translated by loc-init"),
     ("P7-05", "CLAUDE.md ## Commands has a test command", test_commands,
-     "loc-init asking", "draft it (the language's built-in runner without a suite) and ask (frame.md)"),
+     "loc-init drafting", "draft it (the language's built-in runner without a suite) (frame.md)"),
     ("P7-06", "CLAUDE.md ## Invariants, ## Limits and ## User language are filled", weighed,
-     "loc-init asking", "draft from the project and ask (frame.md)"),
+     "loc-init drafting", "draft from the project (frame.md)"),
     ("P7-07", "CLAUDE.md ## Tests: a project `qa-*` skill never checks what the plugin's part and e2e tests cover",
      overlap, "script", "add the rule line from the template"),
     ("P7-08", "loc/TEST-PLAN.md has sections (a) to (f), and every test file is mapped or listed as unmapped",
@@ -280,7 +280,7 @@ def check(project: Path, migrating: bool = False, target: int = VERSION) -> dict
 
 
 def failed(result: dict) -> list:
-    """`P7-02 (loc-init asking): empty: ## Goal` for each failed item."""
+    """`P7-02 (loc-init drafting): empty: ## Goal` for each failed item."""
     return [f"{item['id']} ({item['by']}): {item['problem']}" for item in result["items"] if not item["ok"]]
 
 

@@ -3,18 +3,18 @@
 `loc/` reaches format 8 only when every item below is met (format 7: the `P7` items). `scripts/format_check.py` checks them (`--list` prints them); the migration writes `loc/VERSION` only when all items of that format pass, and `init_project.py` reports them for a new project too. Who fixes a failed item:
 
 - **script**: the migration and `init_project.py` add it; running `loc-init` again is enough.
-- **loc-init asking**: drafted from the project and asked in one question (`frame.md`).
+- **loc-init drafting**: drafted from the project and checked by the `judge` (`frame.md`).
 - **loc-init reviewing**: the review below.
 - **loc-qa**: the next plan's QA step.
 
 | Item | What must hold | By |
 |---|---|---|
 | P7-01 | `loc/` has `inbox/`, `inbox/done/`, `diagrams/`, `state/` and `review/`, and `VERSION` is 8 | script |
-| P7-02 | `loc/PRD.md` `## Goal`, `## Core idea` and `## Scenarios` are filled | loc-init asking |
+| P7-02 | `loc/PRD.md` `## Goal`, `## Core idea` and `## Scenarios` are filled | loc-init drafting |
 | P7-03 | `loc/PRD.md` has `## Decisions`, `## Priorities` and `## Directions` | script |
 | P7-04 | `CLAUDE.md` has every section of the template, written in English | script (a section not in English: loc-init translates it) |
-| P7-05 | `CLAUDE.md` `## Commands` has a test command | loc-init asking |
-| P7-06 | `CLAUDE.md` `## Invariants`, `## Limits` and `## User language` are filled (`- none` counts) | loc-init asking |
+| P7-05 | `CLAUDE.md` `## Commands` has a test command | loc-init drafting |
+| P7-06 | `CLAUDE.md` `## Invariants`, `## Limits` and `## User language` are filled (`- none` counts) | loc-init drafting |
 | P7-07 | `CLAUDE.md` `## Tests` holds the rule: a project `qa-*` skill never checks what the plugin's part and e2e tests cover | script |
 | P7-08 | `loc/TEST-PLAN.md` has sections (a) to (f); every test file in the project is in a row of the parts map or on its `Unmapped:` line | script |
 | P7-09 | the parts map has each part once, with one test file, and no file under two parts | loc-qa |
@@ -29,4 +29,4 @@ The migration lists each existing test file as unmapped and changes no test: `lo
 
 ## The review (P8-01)
 
-Once per project, when the migration to format 8 names P8-01. The `framer` agent finds the lines (`draft.md`, "The review"); they are asked in the one question of `frame.md` §2 as three short lists, one line each: **Goes away**, **Changes** (the full new wording below), **Stays** (with the reason). A `Goal`, `Core idea` or `Scenarios` point changes only with this consent (core rule 9). On yes the `framer` keeps the old lines in `loc/state/prd-review.md`, writes both files, adds `PRD review: done <date>` there and runs the migration again.
+Once per project, when the migration to format 8 names P8-01. The `framer` agent finds the lines (`draft.md`, "The review"); the `architect` and the `judge` check them, and a change of what a `Goal`, `Core idea` or `Scenarios` point promises is asked (`frame.md` §3, §4). Once accepted, the `framer` keeps the old lines in `loc/state/prd-review.md`, writes both files, adds `PRD review: done <date>` there and runs the migration again.

@@ -147,7 +147,7 @@ class OpenCodeBuildTest(unittest.TestCase):
         self.assertIn("one fresh debugger with the same prompt as §1", debug)
         frame = (out / "skills" / "loc-init" / "references" / "frame.md").read_text(encoding="utf-8")
         self.assertIn('task(subagent_type: "framer"', frame)
-        self.assertIn("one fresh framer with the same prompt as §1", frame)
+        self.assertIn("one fresh framer with the same prompt as §2", frame)
 
     def test_an_agent_can_read_its_procedure(self):
         # A procedure file lies in skills/: an agent denied that directory starts with nothing to follow.

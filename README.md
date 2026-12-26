@@ -32,7 +32,7 @@ Restart Claude Code, open your project and run:
 /masterskills:loc-init
 ```
 
-To update later: `/plugin marketplace update masterskills`, then run `/masterskills:loc-init` again in each project. It only adds what is missing, and checks the project against the acceptance criteria of `loc/` format 8 (`scripts/format_check.py`, listed in `skills/loc-init/references/format.md`): the frame filled, a test command, the parts map, no plan or run of the old flow, `open-code.bat` updating from origin/main (only its `masterskills` block is replaced, so your own lines in it, such as a local server start, stay). Format 8 adds one review: `loc-init` reads `loc/PRD.md` and `CLAUDE.md` against the code and asks you once to drop decision history, states between plans and anything the code no longer has. An upgrade writes the new format only when every item is met; what a script cannot add, `loc-init` asks you in one question. A skill or command named `loc-*` in the project that is not the plugin's is moved to `loc/tmp/`.
+To update later: `/plugin marketplace update masterskills`, then run `/masterskills:loc-init` again in each project. It only adds what is missing, and checks the project against the acceptance criteria of `loc/` format 8 (`scripts/format_check.py`, listed in `skills/loc-init/references/format.md`): the frame filled, a test command, the parts map, no plan or run of the old flow, `open-code.bat` updating from origin/main (only its `masterskills` block is replaced, so your own lines in it, such as a local server start, stay). Format 8 adds one review: `loc-init` reads `loc/PRD.md` and `CLAUDE.md` against the code and drops decision history, states between plans and anything the code no longer has; the `judge` checks each change and the old lines stay in `loc/state/prd-review.md`. An upgrade writes the new format only when every item is met; what a script cannot add, `loc-init` drafts from the project, and asks you only what no file says. A skill or command named `loc-*` in the project that is not the plugin's is moved to `loc/tmp/`.
 
 <details>
 <summary><b>Requirements</b></summary>
@@ -75,7 +75,7 @@ To update later: `/plugin marketplace update masterskills`, then run `/masterski
 
 - **Your session stays small.** The `planner` and the `orchestrator` do a plan's work in their own context; you see the start, one round of questions and the report.
 - **No work starts without a frame.** `loc/PRD.md` says the goal, the core idea and the scenarios; `CLAUDE.md` gives a test command and the `Invariants`, `Limits` and `User language` the reviewers weigh by; `loc/` is in the current format.
-- **Something missing is one question.** It names each repair step, with drafts to accept: yes repairs and carries on, no stops with nothing changed.
+- **Something missing is repaired, not asked.** An agent drafts it from the project, each line with its source; the `architect` checks the wording, the `judge` whether the source says it. You are asked only what no file can tell, or before the goal, the core idea or a scenario would change.
 - **You see the cost.** Each plan's journal entry ends with it, e.g. `1.8M tokens: orchestrator 55%, rubber-duck 25%, main 5%`.
 
 ### Build and search milestones, divergent choices
@@ -151,7 +151,7 @@ Agents are spawned with a clean context and narrow tools, so each one judges onl
 | 🧪 | **QA** | `qa` | Writes the e2e tests of what the plan changed, compares them with what the review found, fixes the test or the code by the golden rule, runs the whole e2e set once, compares the tests with the plan's starting copy (a weakened test is caught), sets up a suite where there is none, keeps the parts map (one test file per part, one end-to-end test per working PRD scenario), says whether each criterion is met; says when the suite has grown enough for a whole-suite review | fixes nothing in the whole e2e run |
 | 🐞 | **Debugger** | `debugger` | Finds and fixes one bug you report: reproduction, failing test, hypotheses, cause | changes nothing before the cause is shown; without a reproduction it returns one question |
 | 🧾 | **Reviewer** | `reviewer` | Runs a review you ask for: starts the critics, checks each finding against the code, merges them, has the `judge` weigh them, writes the review file | changes no code |
-| 🖼️ | **Framer** | `framer` | Reads an existing project for `loc-init`: drafts the missing parts of `loc/PRD.md` and `CLAUDE.md`, finds what is out of date in them, translates old files | writes nothing in them before your yes |
+| 🖼️ | **Framer** | `framer` | Reads an existing project for `loc-init`: drafts the missing parts of `loc/PRD.md` and `CLAUDE.md`, finds what is out of date in them, translates old files | writes nothing in them before the `judge` accepts |
 | 📓 | **Journal** | `journal` | Writes the plan's entry in `loc/MEMORY.md`: what was done, why, what did not work out | one entry, at most 3 sentences |
 | ✏️ | **Diagrammer** | `diagrammer` | Reads the code from start to end and draws how it works, in plain words | only when you ask |
 | 🎯 | **Searcher** | `searcher` | One try of a search milestone: one change with its hypothesis, read from the log of earlier tries | changes only the files the plan allows, never the metric |
@@ -166,7 +166,7 @@ In Claude Code the code reviewer is its built-in `code-review` skill; the OpenCo
 
 | Skill | Use it to |
 |---|---|
-| `loc-init` | start a new project with a brainstorm and set up `loc/`, `CLAUDE.md` and `loc/PRD.md` from it; bring an existing project up to date: an agent reads it and drafts, you answer one question |
+| `loc-init` | start a new project with a brainstorm and set up `loc/`, `CLAUDE.md` and `loc/PRD.md` from it; bring an existing project up to date: an agent reads it, translates and drafts, the `judge` checks |
 | `loc-brainstorm` | keep the notes and decisions of a design conversation in one file (a second one only when you ask for it), contradictions and wild ideas included; they are cleared up in one round when you say to go with it; "grill me" to be questioned about an idea |
 | `loc-planning` | turn a brainstorm, a review, a sentence or what you just talked over into plans with acceptance criteria and milestones, and bring `loc/PRD.md` and `CLAUDE.md` up to date with them; you are asked only about what a brainstorm left open and about anything you never agreed to |
 | `loc-orchestrate` | execute a plan in the `orchestrator` agent: the milestones with no checks between them, one review, `loc-qa` with the tests and the fixes, the journal entry, one commit; your session asks its questions and resumes the same agent |

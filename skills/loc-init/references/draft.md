@@ -1,6 +1,10 @@
-# Drafting the project frame, and writing it after the yes
+# Drafting the project frame, and writing it once accepted
 
-Nothing in `loc/PRD.md`, `CLAUDE.md` or the code changes before the user accepts. The whole proposal goes into `loc/tmp/frame-drafts.md`, one section per heading below that has something in it, each new text in full and ready to paste.
+Translation aside, `loc/PRD.md`, `CLAUDE.md` and the code do not change before `Accepted:`. The whole proposal goes into `loc/tmp/frame-drafts.md`, one section per heading below that has something in it, its changes numbered through the file: the old wording (or `new`), the new text in full and ready to paste, and `Basis:` with the source and its words (`README.md:12 "…"`, `B-03`, `user: "…"`). The `architect` and the `judge` check it by that basis; With `Correct:`, read the file again and change in it only what the lines say.
+
+## Translate first
+
+`Translate:` files, at once, before any draft: their prose into English, keeping headings, fields, file names, `file:line`, code and quotes of the user as they are (in `MEMORY.md` only the text above the index; never `question` files or `loc/inbox/done/`). A P7-04 item that names sections of `CLAUDE.md` not in English: those too. `Missing: none`: then `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`, and report.
 
 ## The missing parts
 
@@ -18,7 +22,7 @@ Draft every missing part at once, in English, from what already exists, in this 
 - **Limits**: what is not allowed: stated by the user, the README or the code (no network calls, sensitive data, a licence).
 - **User language**: `User language` of the prompt, else the language the user writes in.
 
-Never invent a fact the sources do not give. An `Invariants` or `Limits` section with no source is drafted as `- none`, which counts as filled; another part with no source is drafted as a question in the text (`Who uses it: <you tell me>`), not a guess.
+Never invent a fact the sources do not give. An `Invariants` or `Limits` section with no source is drafted as `- none`, which counts as filled; a PRD part, the test command or `User language` with no source is drafted as a question in the text (`Who uses it: <you tell me>`), not a guess; any other section stays empty, without a draft.
 
 With a user interface (HTML, UI framework, canvas) and an empty `## Frontend` in `CLAUDE.md`: draft it too (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/design.md`, "Filled by `loc-init`").
 
@@ -30,13 +34,12 @@ Only when the missing list has P8-01, or `loc/` is older than format 8 and `loc/
 - holds only between plans (`until plan 4`, `for now`, `not yet`): it goes, or says the target;
 - names a mechanism, file, step or name the code no longer has (check each with grep): it goes or is rewritten.
 
-## After the yes
+## Once accepted
 
-`Accepted:` names the drafts file; the user may have corrected it, so read it again. Write exactly what it holds.
+`Accepted:` names the drafts file; read it again. Write exactly what it holds.
 
 1. The review: copy every old line that goes away or changes into `loc/state/prd-review.md` (nothing in `loc/` is in git), and each line that stays though `prd_lint.py` lists it as `Kept: <the line> — <reason>`.
 2. `loc/PRD.md`: replace a section's template comment or placeholder, keep the heading; a missing heading goes in from `${CLAUDE_PLUGIN_ROOT}/templates/loc/PRD.md`, before `## Directions`.
 3. `CLAUDE.md`, last and in one write of the whole file: the same, headings from `${CLAUDE_PLUGIN_ROOT}/templates/CLAUDE.md`; the test command as a line in `## Commands` (``- Tests: `<command>` ``).
-4. `Translate:` files: their prose into English, keeping headings, fields, file names, `file:line`, code and quotes of the user as they are (in `MEMORY.md` only the text above the index; never `question` files or `loc/inbox/done/`).
-5. After a review: run the project's tests (`Commands`: some pin PRD sentences) and fix what fails because of the new wording; then add the line `PRD review: done <date>` to `loc/state/prd-review.md`, also when nothing had to change.
-6. An old format: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/migrate.py`; its `failed` goes into the report. Then `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`, and delete the drafts file once it prints `ok: true`.
+4. After a review: run the project's tests (`Commands`: some pin PRD sentences) and fix what fails because of the new wording; then add the line `PRD review: done <date>` to `loc/state/prd-review.md`, also when nothing had to change.
+5. An old format: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/migrate.py`; its `failed` goes into the report. Then `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`, and delete the drafts file once it prints `ok: true`.

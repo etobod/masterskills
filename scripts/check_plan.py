@@ -581,7 +581,7 @@ def main() -> int:
         gaps = frame.missing(project_dir())
         if gaps:  # no goal, no work: never filtered as format
             result["issues"].append({"line": 0, "problem": "project frame missing: " + ", ".join(gaps)
-                                     + " (draft and ask: ${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md)"})
+                                     + " (repair it: ${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md)"})
         result["ok"] = not result["issues"]
     print(json.dumps({"plan": args.plan.as_posix(), **result}, indent=2))
     return 0 if result["ok"] else 1
