@@ -96,7 +96,20 @@ class RunTest(unittest.TestCase):
         self.assertIn("the judge's `criterion` when the finding has one", findings)
         # The failure is written down before the fix, or a fixed bug would look like a false alarm.
         self.assertIn("write its name into `test` now, before any fix", findings)
-        self.assertIn("It passes now: `tested`, without the judge.", findings)
+        self.assertIn("It passes: `tested`, without the judge.", findings)
+
+    def test_a_passed_test_is_never_run_again(self):  # issue 106
+        skill = read("skills/loc-qa/SKILL.md")
+        findings = read("skills/loc-qa/references/findings.md")
+        self.assertIn("a test that passed is never run again**, also after a fix", skill)
+        self.assertIn("none has to fail first, none runs on code broken on purpose or older code", skill)
+        self.assertNotIn("seen failing", findings + read("skills/loc-orchestrate/references/state.md")
+                         + read("skills/loc-orchestrate/references/qa.md"))
+        self.assertIn("Each round runs, by name, only the tests that have not passed.", skill)
+        self.assertIn("Leave out each that passed in steps 3–4", skill)
+        self.assertNotIn("Run the tests of steps 2 and 3", skill)
+        self.assertIn("1. **It is about a test**", findings)
+        self.assertIn("A test that passed is never run again", read("agents/qa.md"))
 
     def test_qa_writes_criterion_tests_and_may_edit_the_test_plan(self):  # AC-23, AC-26
         skill = read("skills/loc-qa/SKILL.md")
@@ -105,8 +118,8 @@ class RunTest(unittest.TestCase):
                      "**fixing nothing**", "drops none", "scripts/leftover.py --plan", "No limit on entries."):
             self.assertIn(part, skill)
         # The set grows with every plan; most of it cannot be affected by the change.
-        for part in ("**Never the whole set**, also when TEST-PLAN says \"full\"", "directly or through code that uses it",
-                     "Cannot tell for a test: run it.",
+        for part in ("**Never the whole set**, also when TEST-PLAN says \"full\"", "**single tests, by name, never a whole file**",
+                     "Cannot tell: leave it out.",
                      "unless the change reaches every test (say why)", "(check, also when no test is chosen)", "how many test files were left out"):
             self.assertIn(part, skill)
         for rel in ("skills/loc-qa/SKILL.md", "agents/qa.md", "skills/loc-orchestrate/references/qa.md",

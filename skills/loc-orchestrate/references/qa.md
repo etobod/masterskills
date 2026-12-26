@@ -1,6 +1,6 @@
 # The end of a plan: the review, then loc-qa
 
-The milestones are built and nothing has checked them yet. First the review, once: gate `review`, `phase: review`. It finds and sorts; it fixes nothing. Then `loc-qa`: gate `qa`, `phase: qa`. It writes the tests, and the code is fixed on tests that fail. A test seen failing before a fix and passing after it proves more than another round of opinions.
+The milestones are built and nothing has checked them yet. First the review, once: gate `review`, `phase: review`. It finds and sorts; it fixes nothing. Then `loc-qa`: gate `qa`, `phase: qa`. It writes the tests, and the code is fixed on tests that fail.
 
 ## The golden rule
 

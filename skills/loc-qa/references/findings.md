@@ -4,19 +4,20 @@ The tests of step 2 are written and have run. `loc/state/<NNN>/findings.json` ho
 
 ## Each open finding
 
-**It already has a `test`** (a cut run): that test was seen failing. It passes now: `tested`, without the judge. It fails: step 4 fixes the code on it.
+**It already has a `test`** (a cut run): run it. It passes: `tested`, without the judge. It fails: step 4 fixes the code on it.
 
 Otherwise:
 
-1. **A test fails because of it.** That is its test: write its name into `test` now, before any fix, the status still `open`; step 4 of the skill fixes the code on it.
-2. **No test fails.** The finding shows a behaviour no criterion names. Add `- AC-NN (added in run): <the behaviour>` to the plan (the judge's `criterion` when the finding has one), never the bug's own words, and test it as any other criterion, with several inputs, never only the finding's own: a test written for one bug proves only that bug gone. Then run it:
+1. **It is about a test** (missing, weak, out of date). Correct or write the test and run it once. It passes: `tested`, its name in `test`. It fails: 2.
+2. **A test fails because of it.** That is its test: write its name into `test` now, before any fix, the status still `open`; step 4 of the skill fixes the code on it.
+3. **No test fails.** The finding shows a behaviour no criterion names. Add `- AC-NN (added in run): <the behaviour>` to the plan (the judge's `criterion` when the finding has one), never the bug's own words, and give it a normal e2e test like any other criterion, with several inputs, never only the finding's own. It need not fail. Run it once:
    - it fails: that is its test, written into `test` as above;
-   - it passes: the `judge` agent gets the finding, the test with its output, the plan path, `loc/PRD.md` and `CLAUDE.md`. `false`: status `false`, its reason in `note`; the test stays. `fix`: add the input it names. Still passes: no test reaches it (3).
-3. **No test can reach it** (duplicated code, a race, the look), or its `note` says `small, no test`: "Fixes without a test" below.
+   - it passes: the `judge` agent gets the finding, the test with its output, the plan path, `loc/PRD.md` and `CLAUDE.md`. `false`: status `false`, its reason in `note`; the test stays. `fix`: fix the code without another test (4).
+4. **No test can reach it** (duplicated code, a race, the look), or its `note` says `small, no test`: "Fixes without a test" below.
 
 | `status` | When | Also |
 |---|---|---|
-| `tested` | its test was seen failing before the fix and passes after it | `test`: its name |
+| `tested` | its test passes, the code or the test corrected | `test`: its name |
 | `untested` | fixed without a test | `note`: why no test reaches it |
 | `false` | the judge said so | `note`: the judge's reason |
 | `left` | still wrong after round 6, or cannot be fixed here | sent through `leftover.py --part errors` |

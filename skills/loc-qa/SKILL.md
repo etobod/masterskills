@@ -1,6 +1,6 @@
 ---
 name: loc-qa
-description: Use when the user asks for a QA verdict on a plan or a change ("loc-qa", "loc-qa 018", "is plan 018 tested enough?"), and once at a plan's end, after its review (loc-orchestrate). Writes the e2e tests of what the plan changed, checks that they catch what the review found, fixes tests or code by the golden rule, runs once, without fixes, only the tests the change can break, sends what is left to the plan's U file and ends with APPROVED or NOT APPROVED.
+description: Use when the user asks for a QA verdict on a plan or a change ("loc-qa", "loc-qa 018", "is plan 018 tested enough?"), and once at a plan's end, after its review (loc-orchestrate). Writes the e2e tests of what the plan changed, checks that they catch what the review found, fixes tests or code by the golden rule, runs once, without fixes, only the tests the change can break, and ends with APPROVED or NOT APPROVED.
 argument-hint: "[plan <NNN> | <NNN>] [model]"
 context: fork
 agent: masterskills:qa
@@ -8,9 +8,9 @@ agent: masterskills:qa
 
 # loc-qa
 
-Does a test prove each acceptance criterion and each change the plan made, did any test get weaker, do the tests the change can break pass? In a plan run it comes after the review (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/qa.md`), and the review's findings are fixed here.
+Does a test prove each acceptance criterion and each change, did any get weaker, do those the change can break pass? In a plan run it comes after the review (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/qa.md`), and the review's findings are fixed here.
 
-Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`, so the plugin's permissions cover it.
+Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`.
 
 ## 1. Scope
 
@@ -42,21 +42,21 @@ For every line `- AC-NN: …` of the plan's `## Acceptance criteria`, `(added in
 2. None → an e2e test of what the plan changed: expected values from the criterion and `loc/PRD.md`, never copied from the code, whole values matched, following TEST-PLAN (e). A part already has a test file: extend it, never a second one (`references/parts.md`). Every new test enters the e2e plan of `loc/TEST-PLAN.md`.
 3. A criterion no test can check (a look, a feel, a real device) → `for a person`: `leftover.py --part look` (step 7), with the steps and what to look at.
 
-When the plan adds something new to the product, extend section (b) of `loc/TEST-PLAN.md` to match.
+Something new in the product: extend section (b) of `loc/TEST-PLAN.md`.
 
 ## 3. The tests against the findings
 
-Run the tests of step 2. Then, when `loc/state/<NNN>/findings.json` is there, follow `references/findings.md`. None is still `open` when you report.
+Run the tests of step 2, each once. **From here on a test that passed is never run again**, also after a fix, unless the test itself changed. Every test is a normal e2e test: none has to fail first, none runs on code broken on purpose or older code. Then, when `loc/state/<NNN>/findings.json` is there, follow `references/findings.md`. None stays `open`.
 
 ## 4. Fix by the golden rule
 
-Run the tests of steps 2 and 3. A failure that is a finding's: fix the code, no second verdict. Any other goes to the `judge` agent, with the test, its output, the plan path, `loc/PRD.md` and `CLAUDE.md`: `fix` → fix the test when the test is wrong, the code when the code is; `enough` or `question` → step 7 with the judge's words, unfixed. Rounds 1–3 alone; from round 4, before fixing, the `architect` agent in Triage mode with the failures left, the plan path and the rounds so far: it says how to fix each. No round 7: each failure left goes to step 7, its criterion `not met`, its finding `left`.
+Each round runs, by name, only the tests that have not passed. A failure that is a finding's: fix the code, no second verdict. Any other goes to the `judge` agent, with the test, its output, the plan path, `loc/PRD.md` and `CLAUDE.md`: `fix` → fix the test when the test is wrong, the code when the code is; `enough` or `question` → step 7 with the judge's words, unfixed. Rounds 1–3 alone; from round 4, before fixing, the `architect` agent in Triage mode with the failures left, the plan path and the rounds so far: it says how to fix each. No round 7: each failure left goes to step 7, its criterion `not met`, its finding `left`.
 
-A finding whose test failed before the fix and passes now: status `tested`, the test's name in `test`. Never move an expected value toward the code to make a test pass.
+A finding whose test passes now: status `tested`. Never move an expected value toward the code to make a test pass.
 
 ## 5. Only the tests the change can break, once
 
-**Never the whole set**, also when TEST-PLAN says "full", unless the change reaches every test (say why). From the files changed since the plan's start, your fixes included, choose the tests that run one, directly or through code that uses it (grep; parts map rows, `e2e:` too), and `ui_check.py` on changed pages. Cannot tell for a test: run it. One that passed after the last fix is not run again: its PASS counts.
+**Never the whole set**, also when TEST-PLAN says "full", unless the change reaches every test (say why). From the files changed since the plan's start, your fixes included, choose **single tests, by name, never a whole file**: those that check behaviour the change touches (grep; parts map rows, `e2e:` too), and `ui_check.py` on changed pages. Cannot tell: leave it out. Leave out each that passed in steps 3–4.
 
 Run them once, by layer (TEST-PLAN (a)), **fixing nothing**; a command without selection runs when one of its tests is chosen:
 
@@ -67,7 +67,7 @@ Run them once, by layer (TEST-PLAN (a)), **fixing nothing**; a command without s
 
 Every failure goes to the `judge`, which rates it and drops none, then to step 7 with its rating.
 
-Then measure the suite (`--tests`: the test paths TEST-PLAN or `Commands` names):
+Then measure the suite (`--tests`: its paths):
 
 ```sh
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/suite_size.py --record <NNN or -> [--tests <paths>]

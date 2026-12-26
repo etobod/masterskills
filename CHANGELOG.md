@@ -2,6 +2,13 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.4 — 2026-12-26
+
+- **`loc-qa` never runs a passed test again.** After a fix it runs, by name, only the tests that have not passed, and its last step leaves out every test that passed earlier. A later fix that breaks a passed test is therefore found only by `loc-review run-tests`.
+- **The last step picks single tests by name, never a whole file**, and only those that check behaviour the change touches. A test it cannot tell about is now left out: `loc-review run-tests` runs them all when you ask.
+- **No test has to fail first.** Every test `loc-qa` writes is a normal e2e test. A review finding used to need a test "seen failing", so runs broke copies of the code, or went back to the code before the plan, to see one fail. Now a finding is closed when its test passes; when the test passes with the defect still there, the code is fixed without another test.
+- **A test leaves no file in the project.** The `qa` agent's tests write to a temporary folder and remove it.
+
 ## 2.39.3 — 2026-12-26
 
 - **`loc-qa` no longer runs the whole test set at a plan's end.** The set grew with every plan, and most of it could not be affected by the change. It now runs, once, only the tests the change can break: those that run a changed file, directly or through code that uses it. A test it cannot tell about is run. The report names what ran and how many test files were left out.

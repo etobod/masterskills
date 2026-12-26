@@ -122,7 +122,7 @@ Answer in the chat, in any words. An answer that changes something becomes a `de
 
 ## Why masterskills
 
-- **One check, at the end.** Milestones are only built, with no test, proof or review between them. At the end of the plan the critics review the whole change once and fix nothing. Then `loc-qa` writes the e2e tests of the acceptance criteria before it sees what they found, fixes the code on tests that fail, and runs once only the older tests the change can break, never the whole set: `loc-review` runs it when you ask.
+- **One check, at the end.** Milestones are only built, with no test, proof or review between them. At the end of the plan the critics review the whole change once and fix nothing. Then `loc-qa` writes the e2e tests of the acceptance criteria before it sees what they found, fixes the code on tests that fail, never reruns a test that passed, and runs once only the older tests the change can break, never the whole set: `loc-review` runs it when you ask.
 - **A finding is proved by a test.** Each finding to fix ends as a test that failed on it and now passes, as false, or as one no test can reach: those are fixed too and get one more look of the code review. The list is a file, so a run cut in between loses none, and a plan cannot close while one is open.
 - **No lost reports.** Every agent ends its report with `End of report.`, and the reviewers start it with the number of findings. A cut, empty or short report is asked for again, up to three times, so a slow model's half answer never passes as "nothing found".
 - **Decisions without interruptions.** The `architect` settles what you need not decide. What only you can decide becomes a question file with a recommended option, and the work goes on with that option meanwhile.
