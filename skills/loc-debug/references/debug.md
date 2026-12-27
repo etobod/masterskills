@@ -37,7 +37,7 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type deferred 
 No cause after round 6:
 
 ```sh
-sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --source "loc-debug: <bug, few words>" --part errors --text "<what was ruled out, reproduction, failing test>"
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --source "loc-debug: <bug, few words>" --part errors --text "<bug, reproduction, ruled out, failing test>; suggest: <fix>"
 ```
 
 Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`, so the plugin's permissions cover it.

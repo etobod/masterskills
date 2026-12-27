@@ -114,7 +114,7 @@ class DecisionSkillsTest(unittest.TestCase):
         for marker in ("--add <dir>", "--leave <dir>", ".gitignore"):
             self.assertIn(marker, orchestrate)
         self.assertIn("**A blocker only the user can remove**", orchestrate)
-        self.assertIn("`leftover.py --part questions` at once", orchestrate)
+        self.assertIn("a `question` file at once", orchestrate)
 
     def test_init_offers_git_and_a_project_brainstorm(self):
         init = read("skills/loc-init/SKILL.md")
@@ -166,8 +166,10 @@ class ArchitectFirstTest(unittest.TestCase):
             for line in path.read_text(encoding="utf-8").splitlines():
                 if "--type question" in line:
                     found += 1
-                    self.assertIn('--by "architect (', line, f"{path.relative_to(ROOT)}: {line[:80]}")
-        self.assertGreaterEqual(found, 3)  # a plan's questions go to its U file through leftover.py (024 B-51)
+                    # Who recommends: the architect, or the judge when no document says what is correct.
+                    self.assertRegex(line, r'--by ("<?architect \(|judge|"judge)',
+                                     f"{path.relative_to(ROOT)}: {line[:80]}")
+        self.assertGreaterEqual(found, 3)
 
     def test_skills_call_the_architect_before_a_question(self):
         planning = read("skills/loc-planning/references/plan.md").split("## 4.")[1].split("## 5.")[0]

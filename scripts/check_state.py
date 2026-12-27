@@ -19,7 +19,7 @@
         "qa": {"rounds": 1, "passed": true}
       },
       "deviations": [{"milestone": "M1", "rule": 1-4, "note": "...",
-                      "question": "loc/inbox/NNN-U-user-....md"}],   # rule 4: question or ruling
+                      "question": "loc/inbox/NNN-U-question-....md"}],   # rule 4: question or ruling
       "next_action": "exactly what to do next",
       "updated": "YYYY-MM-DD HH:MM",
       "questions": [{"file": "loc/inbox/NNN-U-question-....md", "ask": "one line"}]  # optional
@@ -110,7 +110,7 @@ ASKED = re.compile(r"^loc/inbox/\d{3,}-U-((question|user)-[^/]+\.md|checks\.html
 
 
 def check_questions(data: dict, problems: list) -> None:
-    """What the orchestrator agent leaves for the user: the plan's U file (an older run: a `question` file or the checks sheet)."""
+    """What the orchestrator agent leaves for the user: `question` files, one each (an older run: the plan's U file or the checks sheet)."""
     items = data.get("questions") or []
     if not isinstance(items, list):
         problems.append("questions: expected a list")
@@ -118,8 +118,8 @@ def check_questions(data: dict, problems: list) -> None:
     for item in items:
         if not (isinstance(item, dict) and set(item) == {"file", "ask"} and ASKED.match(str(item.get("file")))
                 and isinstance(item.get("ask"), str) and item["ask"].strip()):
-            problems.append(f'questions: {item!r}: expected {{"file": "loc/inbox/NNN-U-user-....md", '
-                            'an older "loc/inbox/NNN-U-question-....md" or "NNN-U-checks.html", "ask": "<one line>"}')
+            problems.append(f'questions: {item!r}: expected {{"file": "loc/inbox/NNN-U-question-....md" '
+                            '(an older run: "NNN-U-user-....md" or "NNN-U-checks.html"), "ask": "<one line>"}')
 
 
 def is_int(value) -> bool:

@@ -102,7 +102,7 @@ CHECKABLE_PROOF = re.compile(r"^\*\*Proof:\*\*\s*`(?P<command>[^`]+)`\s*→\s*`[
 GATE_RECORD = "Plan gate"
 FINDING = re.compile(r"^- \*\*\[([^\]]+)\]\*\*")
 NO_JUDGE = {"suggestion", "unrealistic", "low"}
-INPUT = re.compile(r"\b\d{3,}-(?:U-)?(brainstorm|review|deferred|stuck|question)-[^\s`/\\)]+\.md\b")
+INPUT = re.compile(r"\b\d{3,}-(?:U-)?(brainstorm|review|deferred|stuck|question|user)-[^\s`/\\)]+\.md\b")
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -277,7 +277,7 @@ def check_ready(text: str, issues: list) -> None:
     for match in INPUT.finditer(source.group(1) if source else ""):
         number = match.group(0).split("-", 1)[0]
         for path in (project_dir() / "loc" / "inbox").glob(f"{number}-*.md"):
-            if (match.group(1) == "brainstorm" and own  # decisions left for other plans keep it open
+            if (match.group(1) in ("brainstorm", "user") and own  # what other plans or the user's answer wait for keeps it open
                     and f"→ plan {own.group(1)}" in path.read_text(encoding="utf-8", errors="replace")):
                 continue
             issues.append({"line": 0, "problem": f"input loc/inbox/{path.name} is still open: loc-planning "

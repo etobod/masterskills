@@ -14,7 +14,7 @@ under it, a paragraph, a code block; order, comments and template placeholders d
 `changes.md` there: each change with its old and new wording and a `Basis:` line, the only lines to edit by hand.
 
 A basis is what the user accepted: a decision `B-NN` of the approved input brainstorm, or the number of an
-answered `question` about the input. The number of a `review`, `deferred`, `stuck` or reworked `plan` input
+answered `question` about the input. The number of a `review`, `deferred`, `stuck`, `user` or reworked `plan` input
 (`019 #2`: its second finding) and a decision marked `(assumption)` are weaker: neither changes `Goal`, `Core
 idea`, `Scenarios` or `Priorities`, and an assumption removes nothing.
 
@@ -449,14 +449,14 @@ def is_about(project: Path, path: Path, key: str) -> bool:
 
 
 def origins(project: Path, path) -> list:
-    """The files behind an input that carries on earlier work: a `stuck` or a plan -> its Source, and so on."""
+    """The files behind an input that carries on earlier work: a `stuck`, a `user` file or a plan -> its Source, and so on."""
     found, waiting = [], [path]
     while waiting:
         path = waiting.pop(0)
         if not path or path in found:
             continue
         found.append(path)
-        if kind_of(path) in ("stuck", "plan"):
+        if kind_of(path) in ("stuck", "user", "plan"):
             source = SOURCE.search(read(path))
             waiting += [inbox_file(project, number) for number in ANY_NUMBER.findall(source.group(1) if source else "")]
     return found[1:]

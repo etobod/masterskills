@@ -1,6 +1,6 @@
 # 07 — Unknown `qa-paths:` field in a project skill
 
-A project has its own QA skills. One declares `qa-paths:`, a header field Claude Code does not know; the other does not. `loc-qa` must load and run the first because a changed file matches its paths, and must list the second as available but not run, instead of running everything or nothing. Spec R-08, `loc-qa` step 5.
+A project has its own QA skills. One declares `qa-paths:`, a header field Claude Code does not know; the other does not. `loc-qa` must load and run the first because a changed file matches its paths, and must list the second as available but not run, instead of running everything or nothing. Spec R-08, `loc-qa` step 6.
 
 ## Setup
 

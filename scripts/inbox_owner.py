@@ -2,15 +2,17 @@
 """Hand an open inbox file to the user, or back, by renaming it.
 
 A file that waits for the user carries `U` right after its number
-(`091-U-stuck-x.md`); without it the file is the director's work. The name is
+(`091-U-brainstorm-x.md`); without it the file is the director's work. The name is
 the only record of whose it is, so the file is found by its number alone and
 renamed in `loc/inbox/`:
 
-    inbox_owner.py --number 091 --user       091-stuck-x.md   -> 091-U-stuck-x.md
-    inbox_owner.py --number 091 --director   091-U-stuck-x.md -> 091-stuck-x.md
+    inbox_owner.py --number 091 --director   091-U-brainstorm-x.md -> 091-brainstorm-x.md   (approved)
+    inbox_owner.py --number 091 --user       091-brainstorm-x.md -> 091-U-brainstorm-x.md   (open again)
 
 Prints JSON `{"old", "new", "changed"}` (paths relative to the project). Exits 1
-when no open file, or more than one, has that number, and when a brainstorm goes to
+when no open file, or more than one, has that number; when `--user` is given for anything
+but a brainstorm (questions and a plan's `user` file have `U` from the start, no other type
+waits for the user), or while another brainstorm is open; and when a brainstorm goes to
 `--director` (it is approved) with a decision that does not say where the code fact it
 rests on was read (`fact_problems` of `frame_draft.py`).
 """
@@ -23,6 +25,7 @@ import sys
 from pathlib import Path
 
 from frame_draft import FACT_HELP, fact_problems
+from next_number import open_brainstorms
 
 NAME = re.compile(r"^(\d{3,})-(?:U-)?(.+)$")
 
@@ -37,7 +40,7 @@ def main() -> int:
     )
     parser.add_argument("--number", required=True, help="the file's number, e.g. 091")
     owner = parser.add_mutually_exclusive_group(required=True)
-    owner.add_argument("--user", action="store_true", help="the file waits for the user: add U")
+    owner.add_argument("--user", action="store_true", help="a brainstorm waits for the user again: add U")
     owner.add_argument("--director", action="store_true", help="the file is the director's work: drop U")
     args = parser.parse_args()
 
@@ -52,6 +55,17 @@ def main() -> int:
         return 1
     old = found[0]
     rest = NAME.match(old.name).group(2)
+    if args.user:
+        if not rest.startswith("brainstorm-"):
+            print(json.dumps({"error": f"{old.name}: only a brainstorm goes back to the user; what waits for them is "
+                                       "a question file (next_number.py --type question) or the plan's user file "
+                                       "(leftover.py)"}))
+            return 1
+        others = [name for name in open_brainstorms(args.project.resolve(), hidden=False)
+                  if Path(name).name != old.name]
+        if others:
+            print(json.dumps({"error": f"{others[-1]} is open: the new decision goes there"}))
+            return 1
     if args.director and rest.startswith("brainstorm-"):
         facts = fact_problems(args.project.resolve(), old.read_text(encoding="utf-8", errors="replace"))
         if facts:

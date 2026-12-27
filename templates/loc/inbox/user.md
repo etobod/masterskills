@@ -8,8 +8,8 @@
 
 <!-- The one file a plan leaves for the user. Every entry comes through
 `leftover.py`; a part with no entry says "- none". Text in the `User language`
-of `CLAUDE.md`: what happened and what to do, a concrete example, `file:line`
-only as an extra. -->
+of `CLAUDE.md`: what the problem is, where it is (what the user sees; `file:line`
+as an extra) and what to do about it. A question has its own file. -->
 
 ## Errors
 <!-- what still fails after the golden rule (3 rounds alone, 3 more on the
@@ -18,9 +18,6 @@ review findings, new tests, the older tests the change can break, each with the 
 
 ## To look at
 <!-- what only a person can judge: the look, the feel, a real device; the steps and what to look at -->
-
-## Questions
-<!-- one `### <matter>` each, with its options, the recommended one first -->
 
 ## Resolution
 <the user's answers and ratings, each with the date>

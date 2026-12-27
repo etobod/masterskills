@@ -86,7 +86,7 @@ class DesignFlowTest(unittest.TestCase):
     def test_reference_wires_the_agents_the_checks_and_the_sheet(self):
         text = read("skills/loc-orchestrate/references/design.md")
         for part in ("`designer` agent", "`design-critic` agent in `full` mode",
-                     "ui_check.py --detect", "--check", "--tokens <Tokens>", "in a plan run `leftover.py --part questions`", "declined <date>",
+                     "ui_check.py --detect", "--check", "--tokens <Tokens>", "ask once (a `question` file)", "declined <date>",
                      "loc/tmp/design/references", "general words", "never assets", "leftover.py --part look", "beside a reference",
                      "join the findings file"):
             self.assertIn(part, text)

@@ -16,10 +16,9 @@ Brainstorming only records. **Do not write code, do not write a plan**, even whe
 
 Look for `loc/inbox/*-brainstorm-*.md` (not `loc/inbox/done/`). One with a `**Hidden:**` line is `loc-planning`'s own and never active: skip it.
 
-- **One exists**, open or approved (an approved one stays active until it is planned): continue it, even if the topic drifted or has nothing to do with it. Add a `### <new topic>` subheading under `## Notes` when it did.
-- **Several exist**: continue the one about this topic; if none is, the most recent.
-- **None exists**: create it with the script. Never pick the number yourself.
-- **The user asks for a separate one**: add `--separate "<their words>"`. Never offer one yourself, and an option they pick is not such a request.
+- **One is `**Status:** open`**: it is the active one; everything goes there, even if the topic drifted or has nothing to do with it. Add a `### <new topic>` subheading under `## Notes` when it did. No second one before the user approves it: the script refuses.
+- **None is open, an approved one not planned yet is about this very matter**: continue it (`## Approval`, the last line).
+- **Otherwise**: create a new one with the script. Never pick the number yourself.
 
 ```sh
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type brainstorm --slug "<topic, few words>" --title "<topic>" --source "conversation" --by loc-brainstorm
@@ -71,4 +70,4 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/inbox_owner.py --number <NNN> -
 
 It refuses a decision without its `(code: …)`: read the code and add it; a premise that proves wrong goes back to the user as your error.
 
-A new decision after approval sets it back to `open` (`--user`).
+A new decision on its matter after approval: `**Status:** open` again and the same command with `--user`; refused while another one is open, then the decision goes there.
