@@ -2,6 +2,12 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.5 — 2026-12-27
+
+- **An old error no longer spoils a plan's verdict.** `loc-qa` decides APPROVED or NOT APPROVED on the plan's own tests and the review, before it runs the older tests. Those are still run and what the plan broke is still fixed, before the commit, but they no longer change the verdict.
+- **An old error waits for you.** A failing test the plan did not cause goes to the plan's `U` file, also in a `loc-director` course, and the report names it: "old error, not caused by this plan: <test>".
+- A project's `qa-*` skills run with the older tests; a failure goes to the `judge` like theirs.
+
 ## 2.39.4 — 2026-12-26
 
 - **The judge comes before any fixing and sees every finding**, suggestions and those the code contradicts included. `fix` is fixed and nobody drops it later; `enough` is recorded with its reason. A failing test is never `enough`: the judge says which is wrong, the test or the code, quoting the criterion.

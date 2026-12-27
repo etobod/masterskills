@@ -60,4 +60,4 @@ Status: done | waiting: questions | stopped: permissions — <what is missing>
 End of report.
 ```
 
-The report, briefly: the commit, the milestones built, the review and QA rounds, deviations, new inbox files, the QA verdict with each acceptance criterion met, not met or for a person, every criterion `added in run` (the user may reject one: it becomes a `deferred` file), the plan's U file with what it holds, the cost line. Then **Judge: enough**: every `enough` line, numbered in plan order, grouped by its PRD point. Waiting: what you need and what you do after the answers.
+The report, briefly: the commit, the milestones built, the review and QA rounds, deviations, new inbox files, the QA verdict with each acceptance criterion met, not met or for a person, each `old error, not caused by this plan: <test>`, every criterion `added in run` (the user may reject one: it becomes a `deferred` file), the plan's U file with what it holds, the cost line. Then **Judge: enough**: every `enough` line, numbered in plan order, grouped by its PRD point. Waiting: what you need and what you do after the answers.

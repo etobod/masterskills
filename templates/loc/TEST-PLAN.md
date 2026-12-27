@@ -8,7 +8,8 @@ and no requirement coverage.
 
 <!-- One line per layer: name, command, gate or report, when it runs. Layers run in `loc-qa`,
 never after a milestone, and only the tests the change can break.
-A "gate" layer must pass for the plan to be approved; a "report" only informs.
+A "gate" layer can fail; a "report" only informs. The verdict on a plan rests on the
+tests of its change: an older test that fails is fixed or reported, never a "not approved".
 Mark layers that run only in CI as "CI only": they are not part of the verdict.
 Example:
 | Layer | Command | Kind | When |

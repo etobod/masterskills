@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Record what a plan leaves for later, by the golden rule: one `U` file per plan, or a stuck file.
 
-    leftover.py --plan <plan path> --part errors|look|questions --text "<the entry>"
+    leftover.py --plan <plan path> --part errors|old|look|questions --text "<the entry>"
     leftover.py --source "loc-debug: <bug>" --part errors --text "<the entry>"
     leftover.py --plan <plan path> --file loc/inbox/<NNN>-U-user-....md --part errors --text "<the entry>"
 
@@ -12,13 +12,14 @@ gets 3 rounds alone and 3 with the architect. What is still wrong after that is 
 - in an open `loc-director` course (`## Course` in `loc/PRD.md`, state open), when the
   plan was not made from a stuck file, it goes to the plan's stuck file: the director
   plans and builds it once more;
-- otherwise, and always for `look` (what only a person can judge) and `questions`, it
+- otherwise, and always for `old` (a failing test the plan did not cause, also under
+  Errors), `look` (what only a person can judge) and `questions`, it
   goes to the plan's one `U` file (`NNN-U-user-…`), with the parts Errors, To look at
   and Questions.
 
 The file of the plan is found by its `**Source:**` naming the plan's file; the first entry
 creates it with `next_number.py`, so a second failure never makes a second file. An
-`errors` or `look` entry is one `- ` line; a `questions` entry is written as given
+`errors`, `old` or `look` entry is one `- ` line; a `questions` entry is written as given
 (a `### <matter>` block with its options).
 
 Work outside a plan (`loc-debug`) names itself with `--source` in place of `--plan`; its file
@@ -40,7 +41,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import course  # noqa: E402
 
-PARTS = {"errors": "## Errors", "look": "## To look at", "questions": "## Questions"}
+PARTS = {"errors": "## Errors", "old": "## Errors", "look": "## To look at", "questions": "## Questions"}
 STUCK_PART = "### What remains"
 SOURCE = re.compile(r"^\*\*Source:\*\*\s*(.*)$", re.M)
 STUCK_NAME = re.compile(r"\d{3,}-(?:U-)?stuck-[^\s`/\\)]+\.md")

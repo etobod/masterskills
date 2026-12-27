@@ -113,7 +113,7 @@ class RunTest(unittest.TestCase):
         skill = read("skills/loc-qa/SKILL.md")
         findings = read("skills/loc-qa/references/findings.md")
         steps = [skill.index(f"## {n}. {name}") for n, name in
-                 ((3, "Validate the tests"), (4, "Run the tests of the change"), (5, "Review what no test"), (6, "The other tests"))]
+                 ((3, "Validate the tests"), (4, "Run the tests of the change"), (5, "Review what no test"), (6, "Checks of the tests, then the verdict"), (7, "The other tests"))]
         self.assertEqual(steps, sorted(steps))
         self.assertIn("No code is fixed here.", findings)
         self.assertIn("rewrite the test, never the code, and run it again, by the golden rule", findings)
@@ -128,6 +128,16 @@ class RunTest(unittest.TestCase):
             self.assertIn(word, skill)
             self.assertIn(word, judge)
         self.assertIn('`test — "<criterion>"`', judge)
+
+    def test_an_older_test_never_changes_the_verdict(self):
+        skill = read("skills/loc-qa/SKILL.md")
+        verdict, other = skill.split("## 6. ", 1)[1].split("## 7. ", 1)
+        self.assertIn("**APPROVED** only when", verdict)
+        self.assertIn("step 7 never changes it", verdict)
+        self.assertNotIn("**APPROVED** only when", other)
+        self.assertIn("`--part old` (step 8), and in the report `old error, not caused by this plan: <test>`", other)
+        self.assertIn("old error, not caused by this plan", read("agents/qa.md"))
+        self.assertIn("old error, not caused by this plan", read("skills/loc-orchestrate/references/run.md"))
 
     def test_the_judge_gets_every_finding_before_any_fix(self):
         self.assertIn("The `judge` gets **every** finding", read("skills/loc-orchestrate/references/qa.md"))
