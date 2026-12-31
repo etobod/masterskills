@@ -34,8 +34,9 @@ review (gate `review`), then `loc-qa` (gate `qa`), as
 skills/loc-orchestrate/references/qa.md says. The review runs once, fixes
 nothing and names its findings file in `findings`, a list of {"id", "where",
 "what", "status"}; loc-qa gives each its outcome (`tested` with `test`,
-`untested` or `false` with `note`, `left`), and `journal` and `done` refuse one
-still `open`. A run of 2.38 or older fixed within the review and has no
+`untested` or `false` with `note`, `left`, `waiting for question` with `question`,
+its file), and `journal` and `done` refuse one still `open`, or one that waits
+for a question that is incomplete (leftover.py) or not in `questions`. A run of 2.38 or older fixed within the review and has no
 findings file. loc-qa follows the golden rule, as that older review did:
 at most 6 rounds (3 alone, 3 with the architect); what is left goes to the
 file `leftover.py` wrote (a `U` file, or a stuck file in a course), named in
@@ -103,7 +104,9 @@ GATE = re.compile(r"^(M\d+)/(proof|search|design)$|^(review|qa)$")
 SEARCH_LOG = re.compile(r"^loc/state/\d{3,}/search-M\d+\.md$")
 LEFT = re.compile(r"^loc/inbox/(done/)?(\d{3,})-(?:U-)?(user|stuck)-[^/]+\.md$")
 FINDINGS = re.compile(r"^loc/state/(\d{3,})/findings\.json$")
-OUTCOMES = {"open": None, "tested": "test", "untested": "note", "false": "note", "left": None}
+OUTCOMES = {"open": None, "tested": "test", "untested": "note", "false": "note", "left": None,
+            "waiting for question": "question"}
+WAITING = re.compile(r"^loc/inbox/(done/)?(\d{3,})-(?:U-)?question-[^/]+\.md$")
 STUCK = re.compile(r"^loc/inbox/(done/)?(\d{3,})-(U-)?stuck-[^/]+\.md$")
 NOTES = "Review notes"
 NOTE = re.compile(r"^- (non-blocking|suggestion|unrealistic|enough|let go) \((M\d+ (?:code-review|design)|review|qa|final-review|planning|architect)\): (.+)$")
@@ -113,7 +116,7 @@ QUESTION = re.compile(r"^loc/inbox/(done/)?\d{3,}-(U-)?(question|user)-[^/]+\.md
 RULING = re.compile(r"\((?:architect|architect and judge|found), \d{4}-\d{2}-\d{2}\)")
 HASH = re.compile(r"^[0-9a-f]{7,40}$")
 STATUS = re.compile(r"^\*\*Status:\*\*\s*(.*?)\s*$", re.MULTILINE)
-COMMIT = re.compile(r"^([0-9a-f]{7,64}|none|skipped: \S.*)$")
+COMMIT = re.compile(r"^([0-9a-f]{7,64}|none|(?:skipped|failed): \S.*)\Z")
 CLOSED = re.compile(r"^(done\b|open — QA failed)")
 ASKED = re.compile(r"^loc/inbox/\d{3,}-((?:U-)?(question|user)-[^/]+\.md|U-checks\.html)$")
 
@@ -386,6 +389,32 @@ def check_findings(data: dict, project: Path, problems: list) -> None:
                 problems.append(f"{rel} {name}: still open; loc-qa gives every finding its outcome (references/qa.md)")
             elif status == "left" and not any(isinstance(g, dict) and g.get("left") for g in gates.values()):
                 problems.append(f"{rel} {name}: left, but no gate names the file leftover.py wrote in 'left'")
+            elif status == "waiting for question" and item.get(key):
+                problems.extend(f"{rel} {name}: {problem}" for problem in waiting_problems(data, project, item[key]))
+
+
+def waiting_problems(data: dict, project: Path, question) -> list:
+    """A finding that waits for the user's answer needs a complete question file that is still asked."""
+    match = WAITING.match(str(question))
+    if not match:
+        return [f"question {question!r}: expected loc/inbox/NNN-[U-]question-....md"]
+    number = match.group(2)
+    active = active_handoff_files(project, number, "question")
+    if not active:  # answered and used since: its file is history
+        return [] if handoff_files(project, number, "question") else [f"question {question} does not exist"]
+    path, plan = active[0], PLAN.match(str(data.get("plan")))
+    where = path.relative_to(project).as_posix()
+    problems = [f"{where}: {problem}" for problem in leftover.validate_handoff(path)]
+    if problems:
+        return problems
+    source = leftover.SOURCE.search(path.read_text(encoding="utf-8")).group(1)
+    if plan and not re.search(rf"\b{plan.group(2)}-plan-", source):
+        problems.append(f"{where}: **Source:** does not name plan {plan.group(2)}")
+    asked = {found.group(2) for item in data.get("questions") or [] if isinstance(item, dict)
+             and (found := WAITING.match(str(item.get("file"))))}
+    if number not in asked and not leftover.answered(path):
+        problems.append(f"{where} is not in 'questions'")
+    return problems
 
 
 def check_verdicts(name: str, verdicts, problems: list) -> None:
@@ -565,7 +594,7 @@ def check(path: Path, data) -> list:
             problems.append(f"phase done but milestones still open: {open_}")
         if not COMMIT.match(str(data.get("commit"))):
             problems.append("commit: phase done needs the commit_plan.py result "
-                            "(a hash, 'none' or 'skipped: <reason>')")
+                            "(a hash, 'none', 'skipped: <reason>' or 'failed: <reason>')")
 
     # loc/state/NNN.json -> the project root is two levels up.
     project = path.resolve().parent.parent.parent

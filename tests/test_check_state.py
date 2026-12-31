@@ -69,6 +69,29 @@ COMPLETE_STUCK = """# 008 — Plan 007: left after round 6
 <what closed it>
 """
 
+COMPLETE_QUESTION = """# 009 — Which separator?
+
+**Type:** question
+**Source:** loc/inbox/007-plan-powitania.md
+**Next action:** set the separator in `export.py:4` and test it
+
+## Question
+Which separator does the export use?
+
+## Context
+`export.py:4` writes commas; the criterion names none.
+
+## Options
+- **A (recommended)** — a semicolon; costs one line
+- **B** — a comma, as today
+
+## Where it came up
+- 2026-12-31 — plan 007, `export.py:4`
+
+## Resolution
+<empty until answered: the answer (word for word, when short) and where it was applied>
+"""
+
 
 class CheckStateTest(unittest.TestCase):
     def run_check(self, data: dict, plan: str = None, files: tuple = (), contents: dict = None) -> tuple:
@@ -304,6 +327,44 @@ class CheckStateTest(unittest.TestCase):
         self.assertIn("no gate names the file", self.findings_check("journal", [item("left")]))
         self.assertEqual(self.findings_check("journal", [item("left")], qa={"left": "loc/inbox/008-U-x.md"}), "")
 
+    def waiting_check(self, phase: str, listed: bool = True, body: str = COMPLETE_QUESTION,
+                      folder: str = "loc/inbox", question: str = "loc/inbox/009-U-question-separator.md") -> str:
+        """The problems of a run with one finding that waits for a question, whose file holds `body`."""
+        rel = "loc/state/007/findings.json"
+        item = {"id": "F1", "where": "export.py:4", "what": "no separator", "status": "waiting for question"}
+        if question:
+            item["question"] = question
+        data = self.finished(phase, {"review": {"rounds": 1, "passed": True, "findings": rel},
+                                     "qa": {"rounds": 1, "passed": False}})
+        if listed:
+            data["questions"] = [{"file": "loc/inbox/009-U-question-separator.md", "ask": "Which separator?"}]
+        files = {rel: json.dumps([item])}
+        if body:
+            files[f"{folder}/009-U-question-separator.md"] = body
+        code, out = self.run_check(data, PLAN, tuple(files), files)
+        self.assertEqual(code, 1 if out["problems"] else 0)
+        return "\n".join(out["problems"])
+
+    def test_a_finding_may_wait_for_a_question_with_a_complete_file(self):  # 035 B-12, PRD 4.4.16
+        for phase in ("journal", "done"):
+            self.assertEqual(self.waiting_check(phase), "", phase)
+            self.assertIn("F1: waiting for question needs 'question'", self.waiting_check(phase, question=""))
+            self.assertIn("not in 'questions'", self.waiting_check(phase, listed=False))
+            self.assertIn("does not exist", self.waiting_check(phase, body=""))
+            incomplete = COMPLETE_QUESTION.replace("**Next action:** set the separator in `export.py:4` and test it\n", "")
+            self.assertIn("Next action", self.waiting_check(phase, body=incomplete))
+            other_plan = COMPLETE_QUESTION.replace("007-plan-powitania", "006-plan-other")
+            self.assertIn("**Source:** does not name plan 007", self.waiting_check(phase, body=other_plan))
+            self.assertIn("expected loc/inbox/NNN-[U-]question", self.waiting_check(
+                phase, question="loc/inbox/008-U-user-plan-007.md"))
+        # Before the end the question may still be written.
+        self.assertEqual(self.waiting_check("qa", listed=False, body=""), "")
+
+    def test_an_answered_question_no_longer_has_to_be_listed(self):  # loc-orchestrate §4 takes it out of `questions`
+        answered = COMPLETE_QUESTION.split("## Resolution")[0] + "## Resolution\nA, 2026-12-31.\n"
+        self.assertEqual(self.waiting_check("done", listed=False, body=answered), "")
+        self.assertEqual(self.waiting_check("done", listed=False, body=answered, folder="loc/inbox/done"), "")
+
     def test_a_malformed_findings_file_is_refused(self):  # 033 B-70
         good = {"id": "F1", "where": "app.py:3", "what": "x", "status": "open"}
         self.assertIn("F1 is there twice", self.findings_check("qa", [good, good]))
@@ -408,7 +469,9 @@ class CheckStateTest(unittest.TestCase):
     def test_done_needs_the_commit(self):
         data = self.finished("done", {"qa": {"rounds": 1, "passed": True, "stuck": None}})
         for commit, expected in ((None, 1), ("", 1), ("skipped: ", 1), ("0123abc", 0), ("none", 0),
-                                 ("skipped: CLAUDE.md: the user commits", 0)):
+                                 ("skipped: CLAUDE.md: the user commits", 0),
+                                 ("failed: ", 1), ("failed", 1), ("failed: one\ntwo", 1),
+                                 ("failed: the pre-commit hook refused it", 0)):  # 035 B-12
             if commit is None:
                 data.pop("commit", None)
             else:

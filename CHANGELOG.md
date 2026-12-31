@@ -2,6 +2,14 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.16 — 2026-12-31
+
+- **A plan that QA did not approve is committed as what it is.** The subject starts with `NOT APPROVED:`, the body names every unmet criterion and, new, the inbox files that hold what is unresolved (`commit_plan.py --hot`). `commit_plan.py` refuses a subject that contradicts the verdict in the state file. The report says that this is a checkpoint, not release-ready.
+- **A refused or failed commit is told, not hidden.** `commit_plan.py` records `failed: <reason>` instead of leaving the run unfinished, lists the uncommitted files and never tries again. The plan stays closed and gets no new inbox file.
+- **A finding may wait for your answer.** Its outcome `waiting for question` names a `question` file. The plan closes only when that file is complete and listed in `questions`; what depends on it waits.
+- **`question` files have a `**Next action:**`**: what is done once you answer as recommended.
+- **Work that waits for you waits whole**: nothing is chosen for you meanwhile, and no milestone that depends on it is started.
+
 ## 2.39.15 — 2026-12-31
 
 - **Your answer to a failed plan gate goes on with the same plan.** `loc-planning <number of the user file>` corrects that plan, with its note, its used rounds and its lost-report counters, through the new `planning_resume.py`. A second plan is never made. With all six rounds used the gate runs once more, without a new round of fixes.

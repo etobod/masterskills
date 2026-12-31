@@ -189,6 +189,51 @@ class OrchestrateSkillTest(unittest.TestCase):
         self.assertIn("`documents`", read("skills/loc-orchestrate/references/state.md"))
         self.assertIn("same state", read("skills/loc-orchestrate/SKILL.md").split("## 3. Questions", 1)[1])
 
+    def test_dependent_work_waits_and_independent_work_goes_on(self):  # 035 B-12, PRD 4.3.4
+        run = read("skills/loc-orchestrate/references/run.md")
+        deviations = run.split("## 3. Deviations", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("never choose for them meanwhile", deviations)
+        self.assertIn("never start a milestone that depends on it", deviations)
+        stuck = run.split("**Stuck gate**", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("the next milestone that does not depend on it", stuck)
+        self.assertIn("a course does only independent work", read("skills/loc-orchestrate/SKILL.md"))
+
+    def test_the_plan_closes_with_every_outcome_and_hot_file(self):  # 035 B-12, PRD 4.3.7, 4.4.16
+        end = read("skills/loc-orchestrate/references/run.md").split("## 5. At the end", 1)[1].split("\n## ", 1)[0]
+        for part in ("**Close the plan**, always, also after NOT APPROVED", "every criterion `not met`",
+                     "every hot file", "unblocks nothing"):
+            self.assertIn(part, end)
+        qa = read("skills/loc-orchestrate/references/qa.md")
+        self.assertIn("run `loc-qa` again, once", qa)
+        self.assertIn("`waiting for question`", qa)
+        self.assertIn("add its file to the state's `questions`", qa)
+        self.assertIn("`waiting for question`, with its `question`", read("skills/loc-orchestrate/references/state.md"))
+
+    def test_the_checkpoint_and_a_failed_commit_are_reported_as_they_are(self):  # 035 B-12, PRD 4.3.9
+        run = read("skills/loc-orchestrate/references/run.md")
+        commit = run.split("6. **Commit**", 1)[1].split("\n## ", 1)[0]
+        for part in ('--message "NOT APPROVED: <type(scope): summary>"', "`--hot <file>` for each hot file", "never push",
+                     "`uncommitted`", "never tried again", "no new inbox file", "Then `phase: done`"):
+            self.assertIn(part, commit)
+        report = run.split("## 6. Report", 1)[1]
+        checkpoint = ("Checkpoint committed on the working branch. QA verdict: NOT APPROVED. This is not release-ready; "
+                      "unresolved work remains in the listed hot files.")
+        self.assertIn(checkpoint, report)
+        failure = report.split("**No commit**", 1)[1]
+        for part in ("the reason", "the archived plan", "the uncommitted changes", "never the checkpoint sentence"):
+            self.assertIn(part, failure)
+        skill = read("skills/loc-orchestrate/SKILL.md").split("## 4. Report", 1)[1]
+        self.assertIn("the checkpoint sentence", skill)
+        self.assertIn("the changes stay uncommitted", skill)
+        self.assertIn("never commit it yourself", skill)
+        self.assertIn("`failed: <reason>`", read("skills/loc-orchestrate/references/state.md"))
+
+    def test_the_readme_says_how_a_plan_closes(self):  # 035 B-12
+        closing = read("README.md").split("**A plan always closes, and says how.**", 1)[1].split("\n", 1)[0]
+        for part in ("complete file in `loc/inbox/`", "`NOT APPROVED:`", "not a release", "stay uncommitted",
+                     "is not tried again"):
+            self.assertIn(part, closing)
+
     def test_explicit_resume_preserves_answer_paths_for_continued_and_fresh_agents(self):
         # plan93 M2 finding 2: neither SendMessage nor the fresh fallback may drop consumed answer identities.
         skill = read("skills/loc-orchestrate/SKILL.md")

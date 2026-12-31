@@ -1,6 +1,6 @@
 # The end of a plan: the review, then loc-qa
 
-Nothing has checked the milestones yet. First the review, once: gate `review`, `phase: review`. It fixes nothing. Then `loc-qa`: gate `qa`, `phase: qa`.
+First the review, once: gate `review`, `phase: review`. It fixes nothing. Then `loc-qa`: gate `qa`, `phase: qa`.
 
 ## The golden rule
 
@@ -12,7 +12,7 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --plan <plan path> 
 
 A failing test: `--record loc/tmp/failure.json` instead of `--text`, its keys from `scripts/failure_signature.py --keys`. `"known": true`: the named file already has this failure.
 
-**A question** gets its own file, never two in one: the problem, where it is, the options, the recommended first:
+**A question** gets its own file, never two in one: the problem, where it is, the options, the recommended first, and its `**Next action:**`:
 
 ```sh
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type question --slug "<few words>" --title "<the question>" --source "<plan path>" --by "<architect (Decide) or judge>"
@@ -45,7 +45,7 @@ When every review of §2 has reported, give each finding a category and a verdic
 - `challenges D-NN`;
 - `fix` with a new criterion: a real defect that breaks no criterion. Keep it as `"criterion"` in the finding (§4), not in the plan: `loc-qa` adds it there when its own tests miss the defect.
 
-A `question` verdict means no document settles correctness: `pre_user.py` first (core rule 3), the judge's text as the recommendation; `ask_user`: its `question` file. Dependent work waits for its answer; only independent work may continue.
+`question` (no document settles it): `pre_user.py` first (core rule 3), the judge's text as the recommendation; `ask_user`: its `question` file, and the finding goes into the list (§4) as `waiting for question`. Dependent work waits for its answer; only independent work may continue.
 
 ## 4. The findings file
 
@@ -65,7 +65,7 @@ Then the gate `review` gets `rounds: 1`, `passed: true` and `"findings": "loc/st
 
 ## 5. loc-qa
 
-`Skill(skill: "masterskills:loc-qa", args: "plan <NNN>")`, in a clean context:
+`Skill(skill: "masterskills:loc-qa", args: "plan <NNN>")`:
 
 - writes the e2e tests of what the plan changed, then validates them on the findings;
 - fixes the code or the test by the golden rule, and reviews what no test can reach;
@@ -76,8 +76,8 @@ Then the gate `review` gets `rounds: 1`, `passed: true` and `"findings": "loc/st
 
 Its prompt is that line alone: never tell it what the review found, or its tests are written for the bugs instead of the behaviour.
 
-It returns the verdict and each criterion `met`, `not met` or `for a person`. Record the gate `qa` from it: `rounds` its rounds, `passed` true on APPROVED, `left` the file it named. A finding still `open` after its report: run `loc-qa` again, once; it goes on from the list. Still `open`: `leftover.py --part errors` and status `left`. Never run its steps yourself, and never review its changes.
+It returns the verdict and each criterion `met`, `not met` or `for a person`. Record the gate `qa` from it: `rounds` its rounds, `passed` true on APPROVED, `left` the file it named. A finding `waiting for question`: add its file to the state's `questions`. One still `open` after its report: run `loc-qa` again, once; it goes on from the list. Still `open`: `leftover.py --part errors` and status `left`. Never run its steps yourself, and never review its changes.
 
 **What nothing waited for**, once, after `loc-qa`: each thing to look at, a criterion `for a person` included, and each question no work waited on is opened with `pre_user.py open --when end`; then `pre_user.py package` gives them all to the `architect` and the `judge` in one call each. A test or screenshot that can settle one is run first. What stays: a `question` file, or `leftover.py --part look --text "<where> — <what to look at>; evidence: <…>; no test: <why>; suggest: <the steps>"`.
 
-When QA reported `suite review due`, name it in your report with its command, `/masterskills:loc-review tests`; never start it: only the user does.
+`suite review due` from QA: name it in your report with `/masterskills:loc-review tests`; never start it: only the user does.

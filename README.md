@@ -76,6 +76,7 @@ To update later: `/plugin marketplace update masterskills`, then run `/masterski
 - **Your session stays small.** The `planner` and the `orchestrator` do a plan's work in their own context; you see the start, one round of questions and the report.
 - **No work starts without a frame.** `loc/PRD.md` says the goal, the core idea and the scenarios; `CLAUDE.md` gives a test command and the `Invariants`, `Limits` and `User language` the reviewers weigh by; `loc/` is in the current format.
 - **Something missing is repaired, not asked.** An agent drafts it from the project, each line with its source; the `architect` checks the wording, the `judge` whether the source says it. You are asked only what no file can tell, or before the goal, the core idea or a scenario would change.
+- **A plan always closes, and says how.** It closes when every finding has its outcome and every open problem or question has its complete file in `loc/inbox/`; what depends on that file still waits. When QA does not approve, the commit's subject starts with `NOT APPROVED:` and its body names each unmet criterion and those files: a checkpoint on your branch, not a release. When a hook refuses the commit or git fails, the plan closes all the same: the report gives the reason, the changes stay uncommitted, and the commit is not tried again.
 - **You see the cost.** Each plan's journal entry ends with it, e.g. `1.8M tokens: orchestrator 55%, rubber-duck 25%, main 5%`.
 
 ### Build and search milestones, divergent choices

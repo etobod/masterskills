@@ -19,6 +19,7 @@ For each other `open` finding, run the tests that cover its area on the code as 
 | `tested` | its test passes, the code or the test corrected | `test`: its name |
 | `untested` | fixed, seen by the review below | `note`: why no test reaches it |
 | `left` | stuck, or still wrong after round 6 | sent through `leftover.py --part errors` |
+| `waiting for question` | the right behaviour is the user's to decide (`question`, step 9) | `question`: its file |
 
 ## What no test reaches
 
