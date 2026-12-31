@@ -428,6 +428,26 @@ class SessionStartTest(unittest.TestCase):
         self.assertIn("loc/inbox/001-question-a.md", text)
         self.assertIn("mv loc/inbox/<file> loc/inbox/done/", text)
 
+    def test_answered_question_and_user_files_are_work_for_a_consumer(self):
+        project = scratch_dir(self)
+        inbox = project / "loc" / "inbox"
+        (inbox / "done").mkdir(parents=True)
+        for number, kind in (("001", "question"), ("002", "user")):
+            (inbox / f"{number}-{kind}-answered.md").write_text(
+                f"# {number} — Answered\n\n## Resolution\nYes (2026-12-31)\n", encoding="utf-8")
+        (inbox / "003-U-question-waiting.md").write_text(
+            "# 003 — Waiting\n\n## Resolution\n<empty until answered>\n", encoding="utf-8")
+        text = self.context(project)
+        for name in ("001-question-answered.md", "002-user-answered.md"):
+            line = next(line for line in text.splitlines() if name in line)
+            self.assertIn("answered, work for a consumer", line)
+            self.assertNotIn("waits for you", line)
+        waiting = next(line for line in text.splitlines() if "003-U-question-waiting.md" in line)
+        self.assertIn("waits for you", waiting)
+        ownership = next(line for line in text.splitlines() if "inbox_owner.py" in line)
+        self.assertIn("brainstorm/question/user", ownership)
+        self.assertIn("--director", ownership)
+
     def test_runs_on_a_resumed_session(self):
         hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
         matchers = [g["matcher"] for g in hooks["SessionStart"]

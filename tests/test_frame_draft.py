@@ -351,15 +351,37 @@ class FrameDraftTest(unittest.TestCase):
     def test_an_answered_question_about_the_input_is_a_basis(self):  # B-58
         self.accepted("start")
         self.edit("- **Fast.** One second at most.\n", "")
-        self.write("loc/inbox/017-U-question-prd.md", QUESTION.format(answer="<empty until answered>"))
+        active = self.write("loc/inbox/017-U-question-prd.md", QUESTION.format(answer="<empty until answered>"))
         self.basis("017")
         self.refused("not answered yet")
-        (self.inbox / "017-U-question-prd.md").unlink()
+        active.write_text(QUESTION.format(answer="Yes (2026-12-02)"), encoding="utf-8")
+        self.basis("017")
+        self.refused("remove U", "inbox_owner.py")
+        active.rename(self.inbox / "017-question-prd.md")
+        self.accepted("check")
+        (self.inbox / "017-question-prd.md").unlink()
         self.write("loc/inbox/done/017-U-question-prd.md", QUESTION.format(answer="Yes (2026-12-02)"))
         self.accepted("check")
         self.write("loc/inbox/done/017-U-question-prd.md",
                    QUESTION.format(answer="Yes").replace("014-brainstorm-export", "090-brainstorm-other"))
         self.refused("not about the input")
+
+    def test_a_user_input_needs_an_answer_and_ownership(self):
+        user = ("# 019 — Export\n\n**Type:** user\n**Source:** loc/inbox/014-brainstorm-export.md\n\n"
+                "## Interim\nA\n\n## Resolution\n{answer}\n")
+        self.key = "019"
+        active = self.write("loc/inbox/019-U-user-export.md", user.format(answer="<empty until answered>"))
+        self.accepted("start")
+        self.edit("- no network", "- no network\n- CSV uses a comma", "CLAUDE")
+        self.basis("019")
+        self.refused("not answered yet")
+        active.write_text(user.format(answer="Yes (2026-12-31)"), encoding="utf-8")
+        self.basis("019")
+        self.refused("remove U", "inbox_owner.py")
+        active.rename(self.inbox / "019-user-export.md")
+        self.accepted("check")
+        (self.inbox / "019-user-export.md").rename(self.inbox / "done" / "019-U-user-export.md")
+        self.accepted("check")
 
     def test_a_stuck_input_rests_on_the_brainstorm_behind_it(self):  # B-59
         self.write("loc/inbox/018-stuck-export.md", "# 018 — Stuck\n\n**Type:** stuck\n**Status:** open\n"
@@ -479,6 +501,14 @@ class FrameDraftTest(unittest.TestCase):
         self.add_goal()
         self.reviewed()
         path = self.write("loc/inbox/done/017-U-question-prd.md", QUESTION.format(answer="No"))
+        later = path.stat().st_mtime + 60
+        os.utime(path, (later, later))
+        self.refused("answered after the review", command=("apply", "--plan", "016"))
+
+    def test_a_late_answer_in_the_inbox_is_weighed_first(self):
+        self.add_goal()
+        self.reviewed()
+        path = self.write("loc/inbox/017-question-prd.md", QUESTION.format(answer="No"))
         later = path.stat().st_mtime + 60
         os.utime(path, (later, later))
         self.refused("answered after the review", command=("apply", "--plan", "016"))

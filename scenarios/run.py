@@ -11,10 +11,9 @@ A scenario is automated by two optional parts (scenarios/README.md):
   command's output contains the text. `(seeded)` in the line marks a seeded defect.
 
 Both run with `PLUGIN` (the plugin directory under test, POSIX form) in the environment.
-A step that ends with a question waiting for the user (an open `loc/inbox/*-U-question-*.md`, or
-`questions` in an unfinished `loc/state/<NNN>.json`) is answered "as recommended" in the same
-session, up to MAX_ANSWERS times a step, as a user taking every recommendation would; the report
-counts these answers.
+A step that ends with an unanswered question waiting for the user is answered "as recommended" in the same
+session, up to MAX_ANSWERS times a step, as a user taking every recommendation would; the report counts these
+answers. The answer is only recorded: a later scenario step must explicitly consume it and resume the work.
 An item without a check is printed as `MANUAL`. Exit 0 when no automated item failed, 1 when one
 did, 2 when the scenario cannot run. Test projects go to the work directory (default
 `../tmp/masterskills/scenarios`, beside this repository), raw results to
@@ -32,13 +31,16 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "scripts"))
+from inbox_summary import answered  # noqa: E402
+
 SCENARIOS = REPO / "scenarios"
 RESULTS = REPO / "tmp" / "scratch" / "scenario-results"
 WORK = REPO.parent / "tmp" / "masterskills" / "scenarios"
 STEP_TIMEOUT = 3600
 MAX_ANSWERS = 3
 ANSWER = ("The answer to every open question in loc/inbox/: as recommended (the recommended option of each). "
-          "Record the answers and carry on with the work they held up, to its end.")
+          "Record the answers, but do not resume or start the work they held up.")
 
 SECTION = re.compile(r"(?m)^## (.+?)\s*$")
 SETUP_BLOCK = re.compile(r"```sh\n(.*?)```", re.S)
@@ -154,17 +156,40 @@ def tokens(result: dict) -> int:
     return sum(int(usage.get(k) or 0) for k in keys)
 
 
+def has_answer(path: Path) -> bool:
+    try:
+        return answered(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
+def same_question(folder: Path, name: str) -> list:
+    """Active or historical names of one question, with its optional U marker."""
+    match = re.match(r"^(\d+)-(?:U-)?question-", Path(name).name)
+    return sorted(folder.glob(f"{match.group(1)}-*question-*.md")) if match else []
+
+
 def waiting(project: Path) -> list:
-    """What waits for the user: open question files, and the `questions` of an unfinished run."""
+    """Unanswered inbox questions and unfinished states that still have one; answered hot files are not waiting."""
     inbox = project / "loc" / "inbox"
-    found = sorted(path.name for path in inbox.glob("*-U-question-*.md")) if inbox.is_dir() else []
+    found = sorted(path.name for path in inbox.glob("*-question-*.md") if not has_answer(path)) if inbox.is_dir() else []
     state = project / "loc" / "state"
     for path in sorted(state.glob("[0-9][0-9][0-9].json")) if state.is_dir() else []:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if data.get("phase") != "done" and data.get("questions"):
+        pending = False
+        for item in data.get("questions") or []:
+            name = item.get("file", "") if isinstance(item, dict) else ""
+            active = same_question(inbox, name)
+            if active:
+                pending |= any(not has_answer(question) for question in active)
+                continue
+            if same_question(inbox / "done", name):
+                continue  # consumed history is never answered again, even with an old U state path
+            pending = True  # an older state can name a question that is not on disk
+        if data.get("phase") != "done" and pending:
             found.append(path.name)
     return found
 

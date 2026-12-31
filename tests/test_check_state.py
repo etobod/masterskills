@@ -41,9 +41,37 @@ PLAN = """**Status:** done 2026-10-16
 **Proof:** `python -m unittest` → `OK`
 """
 
+COMPLETE_USER = """# 008 — Plan 007: for you
+
+**Type:** user
+**Source:** loc/inbox/done/007-plan-powitania.md
+
+## Errors
+- `app.py:4` — drops the last row; suggest: check the loop bound
+
+## To look at
+
+## Resolution
+<the user's answers and ratings, each with the date>
+"""
+
+COMPLETE_STUCK = """# 008 — Plan 007: left after round 6
+
+**Type:** stuck
+**Source:** loc/inbox/done/007-plan-powitania.md
+
+## Left after round 6
+
+### What remains
+- `app.py:4` — drops the last row; suggest: check the loop bound
+
+## Resolution
+<what closed it>
+"""
+
 
 class CheckStateTest(unittest.TestCase):
-    def run_check(self, data: dict, plan: str = None, files: tuple = ()) -> tuple:
+    def run_check(self, data: dict, plan: str = None, files: tuple = (), contents: dict = None) -> tuple:
         SCRATCH.mkdir(parents=True, exist_ok=True)
         project = Path(tempfile.mkdtemp(dir=SCRATCH))
         self.addCleanup(shutil.rmtree, project, True)
@@ -54,7 +82,8 @@ class CheckStateTest(unittest.TestCase):
             (project / "loc" / "inbox" / "done" / "007-plan-powitania.md").write_text(plan, encoding="utf-8")
         for rel in files:
             (project / rel).parent.mkdir(parents=True, exist_ok=True)
-            (project / rel).write_text("# 008\n", encoding="utf-8")
+            text = (contents or {}).get(rel, "# 008\n")
+            (project / rel).write_text(text, encoding="utf-8")
         path.write_text(json.dumps(data), encoding="utf-8")
         result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "check_state.py"), str(path)],
                                 capture_output=True, text=True, encoding="utf-8")
@@ -189,7 +218,8 @@ class CheckStateTest(unittest.TestCase):
             ({"review": {"rounds": 4, "passed": False}}, "review", ()),
         )
         for gates, phase, files in good:
-            code, out = self.run_check(self.finished(phase, gates), PLAN, files)
+            contents = {f: COMPLETE_STUCK if "-stuck-" in f else COMPLETE_USER for f in files}
+            code, out = self.run_check(self.finished(phase, gates), PLAN, files, contents)
             self.assertEqual(code, 0, (gates, out))
         bad = (
             ({"review": {"rounds": 7, "passed": True}, "qa": {"rounds": 1, "passed": True}}, "done", (),
@@ -198,7 +228,7 @@ class CheckStateTest(unittest.TestCase):
             ({"review": {"rounds": 6, "passed": False, "left": left}}, "qa", (), "does not exist"),
             ({"review": {"rounds": 3, "passed": False, "stuck": "plan"}}, "review", (), "no stuck"),
             ({"review": {"rounds": 6, "passed": False, "left": "loc/inbox/008-deferred-x.md"}}, "qa", (),
-             "expected loc/inbox/NNN-U-user"),
+             "expected loc/inbox/NNN-[U-]user"),
             ({"review": {"rounds": 2, "passed": True}}, "journal", (), "loc-qa's verdict"),
             ({"qa": {"rounds": 1, "passed": True}, "review": {"rounds": 2, "passed": False}}, "journal", (),
              "review that passed or was left"),
@@ -300,7 +330,7 @@ class CheckStateTest(unittest.TestCase):
         self.assertIn("gates.qa.triage", "\n".join(out["problems"]))
         for verdict in ("ask", "plan", "let go", "search"):
             data["gates"]["qa"]["triage"] = [verdict]
-            code, out = self.run_check(data, PLAN, files=(stuck,))
+            code, out = self.run_check(data, PLAN, files=(stuck,), contents={stuck: COMPLETE_STUCK})
             self.assertEqual(code, 0, (verdict, out))
 
     def test_qa_triage(self):
@@ -309,7 +339,7 @@ class CheckStateTest(unittest.TestCase):
         def check(gate: dict, phase: str = "qa", name: str = "qa") -> tuple:
             data = self.finished(phase, {})
             data["gates"][name] = gate
-            return self.run_check(data, PLAN, files=(stuck,))
+            return self.run_check(data, PLAN, files=(stuck,), contents={stuck: COMPLETE_STUCK})
 
         for rounds in (4, 5, 6):
             code, out = check({"rounds": rounds, "passed": False, "stuck": stuck, "triage": ["retry"]})
@@ -423,6 +453,119 @@ class CheckStateTest(unittest.TestCase):
             code, out = self.run_check(self.finished("done", gates), self.with_notes(note))
             self.assertEqual(code, 1, note)
             self.assertIn("Review notes", "\n".join(out["problems"]))
+
+    def test_non_u_user_file_is_accepted_in_left(self):
+        left = "loc/inbox/008-user-plan-007-powitania.md"
+        complete = (
+            "# 008 — Plan 007: for you\n\n"
+            "**Type:** user\n"
+            "**Source:** loc/inbox/done/007-plan-powitania.md\n\n"
+            "## Errors\n"
+            "- `app.py:4` — drops the last row; suggest: check the loop bound\n\n"
+            "## To look at\n\n"
+            "## Resolution\nAnswered.\n"
+        )
+        gates = {"review": {"rounds": 6, "passed": False, "left": left},
+                 "qa": {"rounds": 1, "passed": True}}
+        code, out = self.run_check(self.finished("done", gates), PLAN, (left,), {left: complete})
+        self.assertEqual(code, 0, out)
+
+    def test_incomplete_active_handoff_blocks_closing(self):
+        left_u = "loc/inbox/008-U-user-plan-007-powitania.md"
+        left_non_u = "loc/inbox/008-user-plan-007-powitania.md"
+        stuck = "loc/inbox/008-stuck-plan-007-powitania.md"
+        empty_user = (ROOT / "templates" / "loc" / "inbox" / "user.md").read_text(encoding="utf-8")
+        incomplete_user = (
+            "# 008 — Plan 007: for you\n\n"
+            "**Type:** user\n"
+            "**Source:** loc/inbox/done/007-plan-powitania.md\n\n"
+            "## Errors\n"
+            "- `app.py:4` — drops the last row\n"
+        )
+        incomplete_stuck = (
+            "# 008 — Plan 007: left after round 6\n\n"
+            "**Type:** stuck\n"
+            "**Source:** loc/inbox/done/007-plan-powitania.md\n\n"
+            "## Left after round 6\n\n"
+            "### What remains\n\n"
+        )
+        for path, body, expected in (
+            (left_u, empty_user, "Source"),
+            (left_u, incomplete_user, "suggest:"),
+            (left_non_u, incomplete_user, "suggest:"),
+            (stuck, incomplete_stuck, "What remains"),
+        ):
+            for phase in ("journal", "done"):
+                gates = {"review": {"rounds": 6, "passed": False, "left": path},
+                         "qa": {"rounds": 1, "passed": True}}
+                code, out = self.run_check(self.finished(phase, gates), PLAN, (path,), {path: body})
+                self.assertEqual(code, 1, (phase, path, out))
+                self.assertIn(expected, "\n".join(out["problems"]), (phase, path, out))
+
+    def test_historical_done_handoff_is_not_revalidated_on_close(self):
+        done_left = "loc/inbox/done/008-U-user-plan-007-powitania.md"
+        gates = {"review": {"rounds": 6, "passed": False, "left": done_left},
+                 "qa": {"rounds": 1, "passed": True}}
+        code, out = self.run_check(
+            self.finished("done", gates),
+            PLAN,
+            (done_left,),
+            {done_left: "# 008 — historical record without suggest\n"},
+        )
+        self.assertEqual(code, 0, out)
+
+    def test_answered_question_and_user_in_paused_state_and_deviations(self):
+        for rel in (
+            "loc/inbox/009-question-cache.md",
+            "loc/inbox/009-U-question-cache.md",
+            "loc/inbox/009-user-plan-007-cache.md",
+            "loc/inbox/009-U-user-plan-007-cache.md",
+        ):
+            paused = {**state({}), "questions": [{"file": rel, "ask": "Which cache?"}],
+                      "deviations": [{"milestone": "M1", "rule": 4, "note": "cache", "question": rel}]}
+            code, out = self.run_check(paused)
+            self.assertEqual(code, 0, (rel, out))
+        for bad in (
+            [{"file": "loc/inbox/done/009-question-cache.md", "ask": "Which cache?"}],
+            [{"file": "loc/inbox/009-question-cache.md", "ask": ""}],
+            [{}],
+            [{"file": "", "ask": ""}],
+        ):
+            paused = {**state({}), "questions": bad}
+            code, out = self.run_check(paused)
+            self.assertEqual(code, 1, (bad, out))
+            self.assertTrue(any(p.startswith("questions:") for p in out["problems"]), (bad, out))
+
+    def test_no_empty_questions_entries_after_consumption(self):
+        for questions in ([], None):
+            code, out = self.run_check({**state({}), "questions": questions})
+            self.assertEqual(code, 0, (questions, out))
+        for bad in ([{}], [{"file": "loc/inbox/009-question-cache.md"}], [{"ask": "only ask"}]):
+            code, out = self.run_check({**state({}), "questions": bad})
+            self.assertEqual(code, 1, (bad, out))
+            self.assertTrue(any(p.startswith("questions:") for p in out["problems"]), (bad, out))
+
+    def test_falsy_non_list_questions_are_rejected(self):
+        for bad in ({}, "", False, 0):
+            code, out = self.run_check({**state({}), "questions": bad})
+            self.assertEqual(code, 1, (bad, out))
+            self.assertIn("questions: expected a list", out["problems"], (bad, out))
+
+    def test_left_and_stuck_existence_match_exact_handoff_kind(self):
+        left = "loc/inbox/008-U-user-plan-007-powitania.md"
+        wrong_kind = "loc/inbox/008-deferred-other.md"
+        gates = {"review": {"rounds": 6, "passed": False, "left": left},
+                 "qa": {"rounds": 1, "passed": True}}
+        code, out = self.run_check(self.finished("done", gates), PLAN, (wrong_kind,), {wrong_kind: COMPLETE_USER})
+        self.assertEqual(code, 1, out)
+        self.assertTrue(any("does not exist" in p for p in out["problems"]), out)
+
+        stuck = "loc/inbox/008-stuck-plan-007-powitania.md"
+        wrong_stuck = "loc/inbox/008-plan-not-stuck-x.md"
+        old_gates = {"qa": {"rounds": 3, "passed": False, "stuck": stuck, "triage": ["plan"]}}
+        code, out = self.run_check(self.finished("journal", old_gates), PLAN, (wrong_stuck,), {wrong_stuck: COMPLETE_STUCK})
+        self.assertEqual(code, 1, out)
+        self.assertTrue(any("does not exist" in p for p in out["problems"]), out)
 
 
 class JudgeReportTest(unittest.TestCase):

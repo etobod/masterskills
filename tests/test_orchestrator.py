@@ -143,7 +143,7 @@ class OrchestratorAgentTest(unittest.TestCase):
         self.assertIn('Agent(subagent_type: "masterskills:orchestrator"', skill)
         self.assertIn("Procedure: ${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/run.md", skill)
         for part in ("check_plan.py --ready", "test_baseline.py", '"mode": "agent"',
-                     "Ask them all in one `AskUserQuestion` round", "set `questions` to `[]`",
+                     "Ask them all in one `AskUserQuestion` round", "clears `questions` only on that explicit resume",
                      "asked for again from the same agent", "never start a second orchestrator",
                      "`phase` `done`: the plan is finished", "the plan is done, so never back to §2"):
             self.assertIn(part, skill)
@@ -154,13 +154,93 @@ class OrchestratorAgentTest(unittest.TestCase):
 
 
 class OrchestrateSkillTest(unittest.TestCase):
-    def test_resume_the_same_agent(self):
-        # After the answers the same orchestrator goes on (D-02); a fresh one only when the resume fails.
-        questions = read("skills/loc-orchestrate/SKILL.md").split("## 3. Questions", 1)[1].split("\n## ", 1)[0]
+    def test_answer_waits_for_explicit_consumption(self):
+        skill = read("skills/loc-orchestrate/SKILL.md")
+        questions = skill.split("## 3. Questions", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("inbox_owner.py --number <NNN> --director", questions)
+        self.assertIn("leaves `questions` and `next_action` unchanged", questions)
+        self.assertIn("creates no `deferred` merely for rejecting the recommendation", questions)
+        stop = questions.index("Recording an answer never resumes the plan")
+        explicit = questions.index("Only a later explicit `/masterskills:loc-orchestrate <NNN>` resumes it")
+        archived = questions.index("moves every answered file to `loc/inbox/done/`")
+        durable = questions.index("records their done paths in the plan's `## Resolution`")
+        self.assertLess(stop, explicit)
+        self.assertLess(explicit, durable)
+        self.assertIn("clears `questions`", questions)
         self.assertIn("resume the same `orchestrator` with `SendMessage`", questions)
         self.assertIn("Only a `SendMessage` that fails (the agent is gone) starts one fresh orchestrator as in §2,"
                       " from the state file", questions)
-        self.assertLess(questions.index("set `questions` to `[]`"), questions.index("`SendMessage`"))
+        self.assertLess(durable, archived)
+        self.assertLess(archived, questions.index("clears `questions`"))
+        self.assertLess(questions.index("clears `questions`"), questions.index("`SendMessage`"))
+        self.assertIn("an unanswered question means no resume", questions)
+        run = read("skills/loc-orchestrate/references/run.md")
+        self.assertIn("reads the recorded answer paths from the plan's `## Resolution`", run)
+        state = read("skills/loc-orchestrate/references/state.md")
+        self.assertIn("only after the plan holds their done paths", state)
+
+    def test_explicit_resume_preserves_answer_paths_for_continued_and_fresh_agents(self):
+        # plan93 M2 finding 2: neither SendMessage nor the fresh fallback may drop consumed answer identities.
+        skill = read("skills/loc-orchestrate/SKILL.md")
+        run_agent = skill.split("## 2. Run the agent", 1)[1].split("\n## ", 1)[0]
+        questions = skill.split("## 3. Questions", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("Answers: <done paths, or none>", run_agent)
+        self.assertLess(run_agent.index("Answers: <done paths, or none>"),
+                        run_agent.index("Procedure: ${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/run.md"))
+
+        durable_plan = questions.index("records their done paths in the plan's `## Resolution`")
+        durable_state = questions.index("appends them to `next_action`")
+        archived = questions.index("moves every answered file to `loc/inbox/done/`")
+        cleared = questions.index("clears `questions`")
+        continued = questions.index("`SendMessage`: `Answers: <done paths>`")
+        fresh_prompt = questions.index("Pass `Answers: <done paths>` in that fresh prompt too")
+
+        self.assertIn("preserving its existing text", questions)
+        self.assertLess(durable_plan, archived)
+        self.assertLess(durable_state, archived)
+        self.assertLess(durable_state, cleared)
+        self.assertLess(cleared, continued)
+        self.assertLess(continued, fresh_prompt)
+
+        run = read("skills/loc-orchestrate/references/run.md")
+        self.assertIn("appends them to `next_action` (preserving its existing text) before archiving them or clearing `questions`", run)
+        self.assertIn("reads the recorded answer paths from the plan's `## Resolution`, `next_action` and the prompt's `Answers:`", run)
+        self.assertIn("starts you again with `Answers: <done paths>`", run)
+
+        state = read("skills/loc-orchestrate/references/state.md")
+        self.assertIn("only after the plan holds their done paths and `next_action` appends them (keeping its text)", state)
+
+        agent = read("agents/orchestrator.md")
+        self.assertIn("**Answers**", agent)
+
+    def test_final_questions_route_new_work_and_genuine_no_work(self):
+        report = read("skills/loc-orchestrate/SKILL.md").split("## 4. Report", 1)[1]
+        self.assertIn("Once answered, remove that entry from `questions` in `loc/state/<NNN>.json`", report)
+        self.assertNotIn("keeps its `questions` entry", report)
+        self.assertIn("requires a new plan stays non-U in `loc/inbox/`", report)
+        self.assertIn("(sole hot input)", report)
+        self.assertIn("explicit `/masterskills:loc-planning <NNN>`", report)
+        self.assertIn("only a genuine no-further-work answer", report)
+        self.assertIn("moves that answered file to `loc/inbox/done/`", report)
+        self.assertIn("leaves no hot work item", report)
+        self.assertIn("the plan is done, so never back to §2", report)
+        removed = report.index("remove that entry from `questions` in `loc/state/<NNN>.json`")
+        self.assertLess(removed, report.index("requires a new plan stays non-U in `loc/inbox/`"))
+        self.assertLess(removed, report.index("only a genuine no-further-work answer"))
+
+    def test_done_phase_handles_saved_final_questions_first(self):
+        skill = read("skills/loc-orchestrate/SKILL.md")
+        start = skill.split("## 1. Start", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("whose `phase` is not `done` or which still has `questions`", start)
+        done_with_q = start.index("`phase` `done` with `questions` left → §4 final-question handling, stop (no agent resume/§2)")
+        plain_done = start.index("`phase` `done`: the plan is finished")
+        open_q = start.index("`questions` left → §3")
+        self.assertLess(done_with_q, plain_done)
+        self.assertLess(plain_done, open_q)
+        report = skill.split("## 4. Report", 1)[1]
+        self.assertIn("skipped or interrupted final questions stay saved", report)
+        self.assertIn("handled on later explicit invocation in §4 (no agent resume/§2)", report)
+        self.assertNotIn("handles them in §3", report)
 
 
 class QuestionsInStateTest(unittest.TestCase):

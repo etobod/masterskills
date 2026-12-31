@@ -41,8 +41,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import frame  # noqa: E402
 from check_plan import source_numbers  # noqa: E402
-from frame_draft import ANY_NUMBER, FACT_HELP, answered, fact_problems, hidden_problems, inbox_file, kind_of  # noqa: E402
-from inbox_summary import is_hidden, open_prd_questions  # noqa: E402
+from frame_draft import ANY_NUMBER, FACT_HELP, fact_problems, hidden_problems, inbox_file, kind_of, ownership_problem  # noqa: E402
+from inbox_summary import answered, is_hidden, open_prd_questions  # noqa: E402
 from migrate import FORMAT, read_format  # noqa: E402
 
 GATED = ("masterskills:planner", "masterskills:orchestrator")
@@ -97,9 +97,13 @@ def input_problem(project: Path, key):
     if not path:
         return f"no file {key} in loc/inbox/ or loc/inbox/done/; start the planner with the number of the input."
     text = path.read_text(encoding="utf-8", errors="replace")
-    if kind_of(path) == "question" and not answered(text):
-        return f"{path.name} has no answer yet: ask the user, record it (core rule 8), then start the planner."
-    if kind_of(path) == "plan" and not frame.REWORK.search(text):
+    kind = kind_of(path)
+    if kind in ("question", "user"):
+        if not answered(text):
+            return f"{path.name} has no answer yet: ask the user, record it (core rule 8), then start the planner."
+        if problem := ownership_problem(path):
+            return problem
+    if kind == "plan" and not frame.REWORK.search(text):
         return (f"{path.name} is a plan already: masterskills:loc-orchestrate builds it. Only one marked "
                 "`**Status:** needs rework` is planned again.")
     if kind_of(path) != "brainstorm":

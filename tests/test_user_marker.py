@@ -162,6 +162,28 @@ class OwnerTest(unittest.TestCase):
         path.with_name("093-brainstorm-x.md").write_text("# 093\n\n## Decisions\n- B-01 — x\n", encoding="utf-8")
         self.assertEqual(run(*args, "--user", cwd=cwd).returncode, 0)  # back to the user: always
 
+    def test_answered_question_and_user_drop_u_but_unanswered_cannot(self):
+        for kind in ("question", "user"):
+            with self.subTest(kind=kind):
+                cwd = project(self)
+                path = cwd / "loc" / "inbox" / f"092-U-{kind}-x.md"
+                path.write_text(f"# 092\n\n**Type:** {kind}\n\n## Resolution\n<empty until answered>\n",
+                                encoding="utf-8")
+                args = ("scripts/inbox_owner.py", "--project", str(cwd), "--number", "092", "--director")
+                refused = run(*args, cwd=cwd)
+                self.assertEqual(refused.returncode, 1, refused.stdout)
+                self.assertIn("no answer", json.loads(refused.stdout)["error"])
+                path.write_text(f"# 092\n\n**Type:** {kind}\n\n## Resolution\nYes (2026-12-31)\n",
+                                encoding="utf-8")
+                result = run(*args, cwd=cwd)
+                self.assertEqual(result.returncode, 0, result.stdout)
+                answered = path.with_name(f"092-{kind}-x.md")
+                self.assertTrue(answered.is_file())
+                self.assertFalse(path.exists())
+                again = run(*args, cwd=cwd)
+                self.assertEqual(again.returncode, 0, again.stdout)
+                self.assertFalse(json.loads(again.stdout)["changed"])
+
     def test_missing_file_fails(self):
         cwd = project(self)
         result = run("scripts/inbox_owner.py", "--project", str(cwd), "--number", "092", "--user", cwd=cwd)
@@ -183,6 +205,28 @@ class SummaryTest(unittest.TestCase):
         text = json.loads(hook.stdout)["hookSpecificOutput"]["additionalContext"]
         self.assertLess(text.index("002-U-question-b.md"), text.index("001-deferred-a.md"))
         self.assertIn("waits for you", text.split("002-U-question-b.md")[1].splitlines()[0])
+
+    def test_question_and_user_ownership_uses_u_and_resolution(self):
+        cwd = project(self)
+        inbox = cwd / "loc" / "inbox"
+        expected = {}
+        number = 0
+        for kind in ("question", "user"):
+            for marked in (False, True):
+                for answered in (False, True):
+                    number += 1
+                    key = f"{number:03d}"
+                    marker = "U-" if marked else ""
+                    name = f"{key}-{marker}{kind}-x.md"
+                    resolution = "Yes (2026-12-31)" if answered else "<empty until answered>\n<!-- still waiting -->"
+                    (inbox / name).write_text(f"# {key} — X\n\n## Resolution\n{resolution}\n", encoding="utf-8")
+                    expected[key] = marked or not answered
+        (inbox / "done" / "009-U-question-old.md").write_text(
+            "# 009 — Old\n\n## Interim\nA\n\n## Resolution\nB (2026-01-01)\n", encoding="utf-8")
+        summary = json.loads(run("scripts/inbox_summary.py", "--project", str(cwd), cwd=cwd).stdout)
+        items = {item["number"]: item for item in summary["inbox"]}
+        self.assertEqual({key: items[key]["user"] for key in expected}, expected)
+        self.assertNotIn("009", items)
 
     def test_checks_sheet_is_listed_with_its_title(self):
         cwd = project(self)

@@ -43,10 +43,81 @@ import course  # noqa: E402
 
 PARTS = {"errors": "## Errors", "old": "## Errors", "look": "## To look at"}
 STUCK_PART = "### What remains"
-SOURCE = re.compile(r"^\*\*Source:\*\*\s*(.*)$", re.M)
+SOURCE = re.compile(r"^\*\*Source:\*\*[ \t]*(.*)$", re.M)
 STUCK_NAME = re.compile(r"\d{3,}-(?:U-)?stuck-[^\s`/\\)]+\.md")
+USER_NAME = re.compile(r"\d{3,}-(?:U-)?user-")
 PLAN_NAME = re.compile(r"^(\d{3,})-plan-(.+)\.md$")
+COMMENT = re.compile(r"<!--.*?-->", re.S)
+PLACEHOLDER = re.compile(r"^<(?!!--)[^\n]*>$|^\{[A-Z_]+\}$")
+SUGGEST = re.compile(r"\bsuggest:\s*([^\n]+)", re.I)
 NEXT_NUMBER = Path(__file__).resolve().parent / "next_number.py"
+
+
+def _section_text(text: str, heading: str) -> str:
+    lines = text.splitlines()
+    start = next((i for i, line in enumerate(lines) if line.strip() == heading), None)
+    if start is None:
+        return ""
+    is_sub = heading.startswith("### ")
+    end = next(
+        (i for i in range(start + 1, len(lines))
+         if lines[i].startswith("## ") or (is_sub and lines[i].startswith("### "))),
+        len(lines),
+    )
+    return "\n".join(lines[start + 1:end])
+
+
+def _clean_entries(text: str) -> list:
+    stripped = COMMENT.sub("", text)
+    entries = []
+    for raw in stripped.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if PLACEHOLDER.match(line):
+            continue
+        item = line[2:].strip() if line.startswith("- ") else line
+        if not item or item.lower() == "none" or PLACEHOLDER.match(item):
+            continue
+        entries.append(item)
+    return entries
+
+
+def validate_handoff(path: Path) -> list:
+    """Validate an active `user` or `stuck` handoff file; historical `done/` files are never re-validated."""
+    if path.parent.name == "done":
+        return []
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        return [f"cannot be read: {error}"]
+    problems = []
+    source = SOURCE.search(text)
+    source_val = COMMENT.sub("", source.group(1)).strip() if source else ""
+    if not source_val or PLACEHOLDER.match(source_val):
+        problems.append("missing non-empty **Source:**")
+    is_stuck = bool(STUCK_NAME.match(path.name))
+    if is_stuck:
+        entries = _clean_entries(_section_text(text, STUCK_PART))
+        has_problem = any(SUGGEST.sub("", e).strip(" -—–;:,.") for e in entries)
+        if not has_problem:
+            problems.append("missing non-empty ### What remains")
+    else:
+        entries = _clean_entries(_section_text(text, "## Errors")) + _clean_entries(_section_text(text, "## To look at"))
+        has_problem = any(SUGGEST.sub("", e).strip(" -—–;:,.") for e in entries)
+        if not has_problem:
+            problems.append("missing problem/evidence under ## Errors or ## To look at")
+    has_suggest = False
+    for entry in entries:
+        match = SUGGEST.search(entry)
+        if match:
+            action = match.group(1).strip()
+            if action and action.lower() != "none" and not PLACEHOLDER.match(action):
+                has_suggest = True
+                break
+    if not has_suggest:
+        problems.append("missing 'suggest:' with a recommended action")
+    return problems
 
 
 def plan_file(project: Path, plan: str):
@@ -74,7 +145,7 @@ def from_stuck(plan_text: str) -> bool:
 
 def find(project: Path, kind: str, plan_name: str = "", source_text: str = ""):
     """The open file of a plan (its name in `**Source:**`), or of work outside one (the whole `**Source:**`)."""
-    name = re.compile(r"\d{3,}-U-user-" if kind == "user" else r"\d{3,}-(?:U-)?stuck-")
+    name = USER_NAME if kind == "user" else re.compile(r"\d{3,}-(?:U-)?stuck-")
     for path in sorted((project / "loc" / "inbox").glob("*.md")):
         if not name.match(path.name):
             continue
@@ -142,8 +213,8 @@ def main() -> int:
             return 1
     if args.file:
         path = project / "loc" / "inbox" / Path(args.file).name
-        if "-U-user-" not in path.name or not path.is_file():
-            print(json.dumps({"error": f"{args.file} is no open U file in loc/inbox/"}))
+        if not USER_NAME.match(path.name) or not path.is_file():
+            print(json.dumps({"error": f"{args.file} is no open user file (U or non-U) in loc/inbox/"}))
             return 1
         stuck, kind, created = False, "user", False
     else:

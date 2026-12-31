@@ -25,6 +25,7 @@ import sys
 from pathlib import Path
 
 from frame_draft import FACT_HELP, fact_problems
+from inbox_summary import answered
 from next_number import open_brainstorms
 
 NAME = re.compile(r"^(\d{3,})-(?:U-)?(.+)$")
@@ -65,6 +66,11 @@ def main() -> int:
                   if Path(name).name != old.name]
         if others:
             print(json.dumps({"error": f"{others[-1]} is open: the new decision goes there"}))
+            return 1
+    if args.director and rest.startswith(("question-", "user-")):
+        if not answered(old.read_text(encoding="utf-8", errors="replace")):
+            print(json.dumps({"error": f"{old.name}: no answer under ## Resolution; record the user's answer before "
+                                       "handing it to the director"}))
             return 1
     if args.director and rest.startswith("brainstorm-"):
         facts = fact_problems(args.project.resolve(), old.read_text(encoding="utf-8", errors="replace"))

@@ -136,6 +136,9 @@ class OptionLabelTest(unittest.TestCase):
         rule = read("rules/core.md").split("8. ")[1].split("\n9. ")[0]
         self.assertIn("as the architect recommends", rule)
         self.assertIn("088 A:", rule)
+        self.assertIn("inbox_owner.py --number <NNN> --director", rule)
+        self.assertIn("remains in `loc/inbox/` as hot input", rule)
+        self.assertIn("Rejecting the recommendation alone creates no `deferred`", rule)
 
     def test_architect_names_options_by_verb(self):
         report = read("agents/architect.md").split("## Report")[1]
@@ -220,8 +223,14 @@ class PlanGateTriageTest(unittest.TestCase):
 
     def test_pm_orders_inbox_work_with_plans(self):
         pm = read("agents/pm.md")
-        for marker in ("`deferred`", "`stuck`", "`review`", "`U`"):
+        for marker in ("`deferred`", "`stuck`", "`review`", "`question`", "`user`", "`## Resolution`", "`U`"):
             self.assertIn(marker, pm)
+    def test_pm_routes_answers_by_source_and_active_state(self):
+        pm = read("agents/pm.md")
+        self.assertIn("an answered file whose `**Source:**` plan has active state (`phase` other than `done`)", pm)
+        self.assertIn("merges into `loc-orchestrate <plan NNN>`", pm)
+        self.assertIn("a closed plan or no active plan goes to `loc-planning <NNN>`", pm)
+        self.assertIn("never emits both items for one answer", pm)
 
 
 class PmTest(unittest.TestCase):

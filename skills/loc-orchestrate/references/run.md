@@ -8,7 +8,7 @@ Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`
 
 ## 1. Resume
 
-Read the state file (`references/state.md`) and continue from its `next_action`: never repeat a recorded step or reset a round counter. Read the plan, the project's `CLAUDE.md` (`Commands`, `Invariants`, `Limits`) and `loc/PATTERNS.md`. Answers the user gave since your last run are under `## Resolution` of the files in `loc/inbox/done/` and in the plan; follow them.
+Read the state file (`references/state.md`) and continue from its `next_action`: never repeat a recorded step or reset a round counter. Read the plan, the project's `CLAUDE.md` (`Commands`, `Invariants`, `Limits`) and `loc/PATTERNS.md`. Before explicit consumption, answers stay in non-U files in `loc/inbox/` and change nothing. On explicit resume `loc-orchestrate` records their done paths in the plan's `## Resolution` and appends them to `next_action` (preserving its existing text) before archiving them or clearing `questions`. A fresh or continued orchestrator reads the recorded answer paths from the plan's `## Resolution`, `next_action` and the prompt's `Answers:`, and follows those answers.
 
 ## 2. Each milestone
 
@@ -26,17 +26,17 @@ A milestone with `**Kind:** search` runs the search loop of `references/search.m
 ## 3. Deviations from the plan
 
 - **Rules 1–3** (a bug, a missing critical piece like validation, a blocker like a missing dependency): fix it, record a deviation, carry on.
-- **A blocker only the user can remove** (a file outside the project is gone): a `question` file at once (`references/qa.md`, "A question"), added to `questions`; the milestone `stuck`, then the next one.
+- **A blocker only the user can remove** (a file outside the project is gone): a `question` file at once (`references/qa.md`, "A question"), added to `questions`; the milestone `stuck`, then only an independent one, otherwise stop waiting (§4).
 - A step of this procedure you skipped (the review, `loc-qa`) is not a deviation: go back and do it.
-- **Rule 4** (architecture: a new component, a changed interface or data model, a different library): call the `architect` agent in Decide mode with options, costs and your recommendation; record the deviation with its ruling (a `cited` one with its `file:line`), or, when it escalates, with its options and its recommendation in a `question` file, and continue on the recommendation.
+- **Rule 4** (architecture: a new component, a changed interface or data model, a different library): call the `architect` agent in Decide mode with options, costs and your recommendation; record the deviation with its ruling (a `cited` one with its `file:line`). When it escalates, record the options and recommendation in a `question` file and add it to `questions`; dependent work waits, only independent work may continue.
 
 ## 4. Questions and when to stop
 
-`questions` in the state file lists what waits for the user, each `{"file": "<the question file>", "ask": "<one line>"}`; only a question the work waits for goes there. `loc-orchestrate` asks them in one round, records the answers, empties the list and starts you again.
+`questions` in the state file lists what waits for the user, each `{"file": "<the question file>", "ask": "<one line>"}`; only a question the work waits for goes there. `loc-orchestrate` records answers without changing this list or `next_action`. Only a later explicit invocation records their done paths in the plan and appends them to `next_action` (preserving its text), then archives them, empties this list and starts you again with `Answers: <done paths>`.
 
 Stop, with the report below, only in these cases:
 
-- **waiting: questions**: a matter whose recommended option is expensive to undo (data loss, a migration, anything outside the project, a rule 4 choice that cannot be reverted cheaply);
+- **waiting: questions**: an escalated question blocks dependent work and no independent work remains;
 - **stopped: permissions**: a tool or access you do not have;
 - **done**: the end.
 

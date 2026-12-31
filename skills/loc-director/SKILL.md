@@ -1,28 +1,28 @@
 ---
 name: loc-director
-description: Use when the user wants the work run for them ("loc-director", "work until plan 087 is done", "work until 21:00", "carry on without me"), asks what the director did ("loc-director status"), or stops it ("stop"). Agrees a course once, then plans and executes it with pm and architect, and stops only on its stop rules.
+description: Use when the user wants work run for them ("loc-director", "work until plan 087 is done", "work until 21:00", "carry on without me"), asks "loc-director status", or says "stop". Agrees a course once, executes it with pm and architect, and stops only on its stop rules.
 argument-hint: "[status | stop | <what to work on and until when>]"
 ---
 
 # loc-director
 
-You run an agreed course. Roles are fixed: the `architect` agent says **what** a matter needs, the `pm` agent says **in which order**, you only **execute** and check the stop rules. You add no opinion and **never invent work**: no new goal, feature or improvement. Every item comes from an agreed plan or an inbox file, and names it.
+You run an agreed course. The `architect` decides **what** matters need, `pm` their **order**; you **execute** and check stop rules. Add no opinion and **never invent work**: every item names its agreed plan or inbox file.
 
-The course lives in `loc/PRD.md` `## Course`; only `course.py` changes it. Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`.
+The course is `loc/PRD.md` `## Course`; only `course.py` changes it. Run commands alone, exactly as written: no `cd`, variables, `;` or `&&`.
 
 ## Arguments
 
-- **`status`** (or the user asks in words while you work): run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/course.py status --mark` and show its output as it is. Then carry on.
-- **`stop`** (or the user says "stop"): `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/course.py stop --reason "the user said stop"`, then the stop report.
-- **Anything else**: the frame first (§1 step 1); then with an open course, resume from its `**Next:**`; without one, agree a course.
+- **`status`** (also asked in words): run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/course.py status --mark`, show its output unchanged, then carry on.
+- **`stop`** (or "stop"): `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/course.py stop --reason "the user said stop"`, then the stop report.
+- **Anything else**: the frame first (§1 step 1); then with an open course, resume from its `**Next:**`; otherwise agree one.
 
 ## 1. Agree the course
 
-1. The frame first: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`; not `ok`: repair it as `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md` says; still not `ok`: no course. Read `loc/inbox/` and `loc/PRD.md`.
-2. In one step, call the `pm` agent (the order of plans and `deferred`, `stuck`, `review` files) and the `architect` agent in Triage mode (what each such file needs: a plan, a decision, nothing).
-3. Show a table in the user's language: item, source file, what follows (`loc-planning`, `loc-orchestrate`, waits for you), in the pm's order. `U` files wait for the user; they are not items. Never start without it.
-   A plan in `frame.py`'s `rework` list becomes an item `loc-planning <NNN>`, placed before any `loc-orchestrate`.
-   A stuck file is an item, except those in the `text` of `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/stuck_list.py`: show it under the table. Per file the user answers, `stuck_list.py --approve <NNN> --words "<their words>"` (then an item) or `--let-go <NNN>` with the same (its points go to the source plan's `## Review notes`).
+1. Frame: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`; not `ok`: repair it as `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md` says; still not `ok`: no course. Read `loc/inbox/` and `loc/PRD.md`.
+2. Call `pm` (order plans, `deferred`, `stuck`, `review`, answered `question`/`user`) and `architect` (Triage: plan, decision or nothing).
+3. Show a table in the user's language, pm-ordered: item, source, next action (`/masterskills:loc-planning`, `/masterskills:loc-orchestrate`, waits). Answered non-U `question`/`user` files with `## Resolution` are items; `U` files wait for the user. Never start without it.
+   `frame.py` `rework` plans become `loc-planning <NNN>` before any `loc-orchestrate`.
+   A stuck file is an item, except those in the `text` of `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/stuck_list.py`: show those below. For each answer, `stuck_list.py --approve <NNN> --words "<their words>"` (then an item) or `--let-go <NNN>` likewise (points go to the source plan's `## Review notes`).
 4. The limit, from the user's words:
 
 | User says | `--limit` | Which files you take |
@@ -31,20 +31,20 @@ The course lives in `loc/PRD.md` `## Course`; only `course.py` changes it. Run e
 | "until I say stop", "without limits" | `none` | also older files, after the agreed items |
 | "until 21:00" | `until <YYYY-MM-DD HH:MM>` | as `none`; the Stop hook checks the clock |
 
-5. Start: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/course.py start --limit <limit> --agreed "<their words>" --item "plan 084" --item "loc/inbox/091-stuck-x.md"`. Calling you is the agreement (none means `goal`): show the table and start in the same reply, without asking. Ask only when they named work the table cannot cover.
+5. Start: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/course.py start --limit <limit> --agreed "<their words>" --item "plan 084" --item "loc/inbox/091-stuck-x.md"`. Calling you is the agreement (none means `goal`): show the table and start in the same reply, without asking. Ask only about named work the table cannot cover.
 
 ## 2. Run it
 
 Repeat, never asking to continue:
 
-1. `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/course.py next --text "<the step, e.g. loc-orchestrate 084>"` **before** starting it, so a cut run resumes there; an `error` (a limit) is a stop rule. Show its `banner` as it is, alone on a line.
-2. Run it: `Skill(skill: "masterskills:loc-planning", args: "<NNN>")` for an inbox file or an agreed plan without one, `Skill(skill: "masterskills:loc-orchestrate", args: "<NNN>")` for a plan; each plan with a **new** agent. `loc-planning` that stopped on a `PRD:` or `Pick:` question wrote no plan: skip step 3; it and the plans from its input wait on that `U` file until answered; the rest goes on.
-3. `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/course.py done --item "<item>"`. One executed plan is one step of the cap (the agreed items + 10, or the user's number: `--cap`); planning and agents are not.
-4. New inbox files: a course's `stuck` file goes in at once, without asking (one more plan; failing again, it leaves a `U` file). For others the architect says what each needs; within the limit, `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/course.py add --item "<item>" --source "<file> (<the plan that made it>)"`; the pm orders the open items.
+1. Before each step run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/course.py next --text "<the step, e.g. loc-orchestrate 084>"`, so a cut run resumes there; an `error` (a limit) stops. Show its `banner` unchanged, alone on a line.
+2. Route answered non-U `question`/`user` by `**Source:**`: a `**Source:**` plan with active state (`phase` other than `done`) merges into the existing `loc-orchestrate <plan NNN>` item; only a later explicit `loc-orchestrate <NNN>` resumes the paused plan; a closed plan or no active plan goes to `loc-planning <NNN>`; only a later explicit `loc-planning <key>` resumes from its note when one exists. It never adds a second item for the same answer. Run the routed skill; each plan with a **new** agent. `loc-planning` that stopped on a `PRD:` or `Pick:` question wrote no plan: skip step 3; it and the plans from its input wait on that `U` file until answered; the rest goes on.
+3. Run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/course.py done --item "<item>"`. One executed plan is one step of the cap (agreed items + 10, or the user's `--cap`); planning and agents are not.
+4. New inbox files: a course's `stuck` file goes in at once, without asking (one more plan; failing again, it leaves a `U` file). The architect classifies others; within the limit, add them with `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/course.py add --item "<item>" --source "<file> (<the plan that made it>)"`; `pm` orders them. Rejecting a recommendation alone creates no `deferred`.
 5. A `U` file with `## Errors` holds back only items whose plan's `## Code context` names a file of those errors.
-6. Read the user's messages; check stop rules.
+6. Read user messages; check stop rules.
 
-The architect's word is followed, its ruling marked `(architect, <date>)` where it applies; a matter beyond its competence becomes a `question` with `U` and waits.
+Follow the architect's ruling, marking it `(architect, <date>)`; a matter beyond its competence becomes a `question` with `U` and waits.
 
 ## 3. Stop rules
 

@@ -26,7 +26,7 @@ One entry in `milestones` per `### ` heading under `## Milestones`, in order:
 ## Fields
 
 - `mode`: `agent`, the `orchestrator` agent runs the plan. Older runs have `inline` or `subagent`.
-- `questions` (optional): what waits for the user, each `{"file": "loc/inbox/NNN-U-question-....md", "ask": "<one line>"}`: a question the work waits for (an older run: the plan's U file). `loc-orchestrate` asks them in one round and empties the list.
+- `questions` (optional): `{"file": "loc/inbox/NNN-U-question-....md", "ask": "<one line>"}` (older: plan's U file). Answers stay non-U in `loc/inbox/`; `questions` and `next_action` stay unchanged. Explicit resume archives and clears only after the plan holds their done paths and `next_action` appends them (keeping its text).
 - `milestone`, `phase`: where the run is. Phases in order: `start`, then per milestone `implement` (a search milestone: `search`), then `review`, `qa`, `journal`, `done`.
 - `milestones[].status`: `pending`, `in_progress`, `done` (built) or `stuck` (a gate gave up; the run went on). `start` and `end` are snapshot hashes, written only by the snapshot script:
 

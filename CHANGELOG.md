@@ -2,6 +2,12 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.7 — 2026-12-31
+
+- **A recommendation is not an answer.** Planning and building wait before doing work that depends on an unanswered question; only independent work may continue. Rejecting a recommendation does not create a `deferred` item by itself.
+- **An answer stays in the inbox until it is used.** A `question` or `user` file with a `Resolution` loses its `U` marker but stays active. Explicitly run `loc-planning` or `loc-orchestrate` to take up the answer and archive it; recording the answer alone does not resume an agent. A final answer with nothing left can be archived without a resume, and historical answers stay readable.
+- **An incomplete handoff blocks closure.** An active `user` or `stuck` file needs its source, problem and evidence, and a `suggest:` action. A `stuck` file must say what remains.
+
 ## 2.39.6 — 2026-12-27
 
 - **One file per question.** Every question for you, from planning, building or testing, gets its own `question` file with its options. The plan's `U` file no longer has a `Questions` part: it holds errors and what only you can look at, each with a suggestion.

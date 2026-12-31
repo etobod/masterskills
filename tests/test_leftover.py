@@ -149,6 +149,28 @@ class LeftoverTest(unittest.TestCase):
         cwd = project(self, course=True)
         self.assertEqual(leftover(cwd, "errors", "x", PLAN, "--source", "loc-debug: y")["kind"], "stuck")
 
+    def test_non_u_user_files_are_reused_but_done_history_is_not_reopened(self):
+        cwd = project(self)
+        first = leftover(cwd, "errors", "first failure")
+        old = cwd / first["file"]
+        path = old.with_name(old.name.replace("-U-user-", "-user-"))
+        old.rename(path)
+        relative = path.relative_to(cwd).as_posix()
+        second = leftover(cwd, "errors", "second failure")
+        self.assertEqual((second["code"], second["file"], second["created"]), (0, relative, False))
+        (cwd / "loc" / "inbox" / "007-plan-3-easy-next.md").write_text("# 007\n\n**Source:** conversation\n",
+                                                                      encoding="utf-8")
+        explicit = leftover(cwd, "look", "check it", "loc/inbox/007-plan-3-easy-next.md", "--file", relative)
+        self.assertEqual((explicit["code"], explicit["file"], explicit["created"]), (0, relative, False))
+        self.assertIn("check it", section(path, "## To look at"))
+        path.rename(cwd / "loc" / "inbox" / "done" / path.name)
+        reopened = leftover(cwd, "errors", "must not reopen", PLAN, "--file", relative)
+        self.assertEqual(reopened["code"], 1)
+        fresh = leftover(cwd, "errors", "new active work")
+        self.assertEqual((fresh["code"], fresh["created"]), (0, True))
+        self.assertNotEqual(fresh["file"], relative)
+        self.assertTrue((cwd / fresh["file"]).is_file())
+
     def test_the_same_failure_goes_to_the_earlier_user_file(self):
         # 024 B-49: the same failure found by a later plan adds to the file that already holds it.
         cwd = project(self)
@@ -162,6 +184,184 @@ class LeftoverTest(unittest.TestCase):
         self.assertEqual(len(list((cwd / "loc" / "inbox").glob("*-U-user-*.md"))), 1)
         wrong = leftover(cwd, "errors", "x", PLAN, "--file", "loc/inbox/005-plan-2-medium-export.md")
         self.assertEqual(wrong["code"], 1)
+
+
+class HandoffValidationTest(unittest.TestCase):
+    def sys_leftover(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import leftover as leftover_mod
+        return leftover_mod
+
+    def write(self, cwd: Path, rel: str, content: str) -> Path:
+        path = cwd / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+        return path
+
+    def test_complete_user_handoff_passes(self):
+        mod = self.sys_leftover()
+        cwd = project(self)
+        path = self.write(
+            cwd,
+            "loc/inbox/006-U-user-plan-005.md",
+            "# 006 — Plan 005: for you\n\n"
+            "**Type:** user\n"
+            "**Status:** open\n"
+            "**Source:** loc/inbox/005-plan-2-medium-export.md\n\n"
+            "## Errors\n"
+            "- `app.py:4` — drops the last row; judge: fix; suggest: check the loop bound\n\n"
+            "## To look at\n\n"
+            "## Resolution\n<the user's answers and ratings, each with the date>\n",
+        )
+        self.assertEqual(mod.validate_handoff(path), [])
+
+    def test_incomplete_user_handoff_reports_missing_fields(self):
+        mod = self.sys_leftover()
+        cwd = project(self)
+        cases = {
+            "missing_source": (
+                "# 006 — x\n\n## Errors\n- `app.py:4` — drops row; suggest: fix loop\n\n## To look at\n",
+                "Source",
+            ),
+            "placeholder_source": (
+                "# 006 — x\n\n**Source:** {SOURCE}\n\n## Errors\n- `app.py:4` — drops row; suggest: fix loop\n",
+                "Source",
+            ),
+            "missing_problem": (
+                "# 006 — x\n\n**Source:** loc/inbox/005-plan-2-medium-export.md\n\n## Errors\n- none\n\n## To look at\n",
+                "problem",
+            ),
+            "missing_suggest": (
+                "# 006 — x\n\n**Source:** loc/inbox/005-plan-2-medium-export.md\n\n## Errors\n- `app.py:4` — drops row\n",
+                "suggest:",
+            ),
+            "empty_suggest": (
+                "# 006 — x\n\n**Source:** loc/inbox/005-plan-2-medium-export.md\n\n## Errors\n- `app.py:4` — drops row; suggest:   \n",
+                "suggest:",
+            ),
+            "placeholder_suggest": (
+                "# 006 — x\n\n**Source:** loc/inbox/005-plan-2-medium-export.md\n\n## Errors\n- `app.py:4` — drops row; suggest: <what to do>\n",
+                "suggest:",
+            ),
+        }
+        for name, (content, expected) in cases.items():
+            path = self.write(cwd, f"loc/inbox/006-U-user-{name}.md", content)
+            problems = mod.validate_handoff(path)
+            self.assertTrue(any(expected in p for p in problems), (name, problems))
+
+    def test_empty_templates_are_not_valid_handoffs(self):
+        mod = self.sys_leftover()
+        cwd = project(self)
+        for kind, name in (("user", "006-U-user-empty.md"), ("stuck", "006-stuck-empty.md")):
+            template = (ROOT / "templates" / "loc" / "inbox" / f"{kind}.md").read_text(encoding="utf-8")
+            path = self.write(cwd, f"loc/inbox/{name}", template)
+            problems = mod.validate_handoff(path)
+            self.assertTrue(problems, (kind, problems))
+
+    def test_stuck_handoff_requires_what_remains(self):
+        mod = self.sys_leftover()
+        cwd = project(self)
+        complete = self.write(
+            cwd,
+            "loc/inbox/006-stuck-plan-005.md",
+            "# 006 — Plan 005: left after round 6\n\n"
+            "**Type:** stuck\n"
+            "**Source:** loc/inbox/005-plan-2-medium-export.md\n\n"
+            "## Left after round 6\n\n"
+            "### What remains\n"
+            "- `app.py:4` — drops the last row; suggest: fix the loop bound\n\n"
+            "## Resolution\n<what closed it>\n",
+        )
+        self.assertEqual(mod.validate_handoff(complete), [])
+        missing = self.write(
+            cwd,
+            "loc/inbox/007-stuck-plan-005.md",
+            "# 007 — Plan 005: left after round 6\n\n"
+            "**Type:** stuck\n"
+            "**Source:** loc/inbox/005-plan-2-medium-export.md\n\n"
+            "## Left after round 6\n\n"
+            "### What remains\n"
+            "<!-- empty -->\n\n"
+            "## Resolution\n<what closed it>\n",
+        )
+        problems = mod.validate_handoff(missing)
+        self.assertTrue(any("What remains" in p for p in problems), problems)
+
+    def test_historical_done_handoff_is_not_revalidated(self):
+        mod = self.sys_leftover()
+        cwd = project(self)
+        path = self.write(cwd, "loc/inbox/done/006-U-user-old.md", "# 006 — old history\n")
+        self.assertEqual(mod.validate_handoff(path), [])
+
+    def test_source_does_not_cross_newline_or_accept_html_comment(self):
+        mod = self.sys_leftover()
+        cwd = project(self)
+        cases = {
+            "empty_source_next_line": (
+                "# 006 — x\n\n**Source:**\n**Created by:** leftover.py\n\n"
+                "## Errors\n- `app.py:4` — drops row; suggest: fix loop\n",
+            ),
+            "comment_source": (
+                "# 006 — x\n\n**Source:** <!-- todo -->\n\n"
+                "## Errors\n- `app.py:4` — drops row; suggest: fix loop\n",
+            ),
+        }
+        for name, (content,) in cases.items():
+            path = self.write(cwd, f"loc/inbox/006-U-user-{name}.md", content)
+            problems = mod.validate_handoff(path)
+            self.assertTrue(any("Source" in p for p in problems), (name, problems))
+
+    def test_user_file_with_stuck_in_slug_is_validated_as_user(self):
+        mod = self.sys_leftover()
+        cwd = project(self)
+        path = self.write(
+            cwd,
+            "loc/inbox/006-user-plan-004-stuck-export.md",
+            "# 006 — Plan 004: for you\n\n"
+            "**Type:** user\n"
+            "**Source:** loc/inbox/004-stuck-export.md\n\n"
+            "## Errors\n"
+            "- `app.py:4` — drops the last row; suggest: fix the loop bound\n\n"
+            "## To look at\n",
+        )
+        self.assertEqual(mod.validate_handoff(path), [])
+
+    def test_suggest_only_and_suggest_none_are_rejected(self):
+        mod = self.sys_leftover()
+        cwd = project(self)
+        suggest_only = self.write(
+            cwd,
+            "loc/inbox/006-U-user-suggest-only.md",
+            "# 006 — x\n\n"
+            "**Source:** loc/inbox/005-plan-2-medium-export.md\n\n"
+            "## Errors\n"
+            "- suggest: check the loop bound\n",
+        )
+        problems = mod.validate_handoff(suggest_only)
+        self.assertTrue(any("problem" in p for p in problems), problems)
+
+        suggest_only_stuck = self.write(
+            cwd,
+            "loc/inbox/006-stuck-suggest-only.md",
+            "# 006 — x\n\n"
+            "**Source:** loc/inbox/005-plan-2-medium-export.md\n\n"
+            "## Left after round 6\n\n"
+            "### What remains\n"
+            "- suggest: check the loop bound\n",
+        )
+        problems = mod.validate_handoff(suggest_only_stuck)
+        self.assertTrue(any("What remains" in p for p in problems), problems)
+
+        suggest_none = self.write(
+            cwd,
+            "loc/inbox/006-U-user-suggest-none.md",
+            "# 006 — x\n\n"
+            "**Source:** loc/inbox/005-plan-2-medium-export.md\n\n"
+            "## Errors\n"
+            "- `app.py:4` — drops row; suggest: none\n",
+        )
+        problems = mod.validate_handoff(suggest_none)
+        self.assertTrue(any("suggest:" in p for p in problems), problems)
 
 
 if __name__ == "__main__":

@@ -65,6 +65,8 @@ def inbox_section(summary: dict, project: Path) -> str:
                     "Not the active brainstorm")
         elif item["type"] == "brainstorm" and not item.get("user"):
             user = " — approved, waits for `/masterskills:loc-planning`; a new topic gets a new brainstorm"
+        elif item["type"] in ("question", "user") and not item.get("user"):
+            user = " — answered, work for a consumer"
         lines.append(f"- `{item['path']}` ({kind}) {item['title']}".rstrip() + user + empty)
     if not summary["inbox"]:
         lines.append("Nothing open.")
@@ -81,8 +83,8 @@ def inbox_commands() -> str:
         f'- New file from its template, time from the clock: `{script_command("scripts/next_number.py")} '
         '--type <question|deferred|...> --slug "<few words>" --title "<title>" --source "<where it came from>" '
         '--by "<who created it; for a question who recommends, e.g. architect (Triage)>"`\n'
-        f'- A brainstorm the user approved (drops its `U`): `{script_command("scripts/inbox_owner.py")} '
-        '--number <NNN> --director`; open again: `--user`\n'
+        f'- A brainstorm/question/user ready for its consumer (drops its `U`): `{script_command("scripts/inbox_owner.py")} '
+        '--number <NNN> --director`; a brainstorm open again: `--user`\n'
         "- Close a file: `mv loc/inbox/<file> loc/inbox/done/`"
     )
 

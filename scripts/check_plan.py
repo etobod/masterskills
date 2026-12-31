@@ -46,7 +46,8 @@ Checks, in order:
     and the plan has at most 24 (`easy`), 16 (`medium`) or 12 (`hard`) milestones
     (neither with `--ready`: plans written before the rule still run);
   - every `D-NN` the plan names is in `loc/PRD.md` or the plan's `## PRD fragment`,
-    or the plan points to the `NNN-question-…` file that asks the user about it;
+    or has an answered `NNN-question-…` as its basis; an unanswered question blocks
+    the dependent plan;
   - no expanded path of this plugin: a plan names plugin files as
     `${CLAUDE_PLUGIN_ROOT}/...`, so it still works on another machine.
 
@@ -64,6 +65,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import frame  # noqa: E402
+from inbox_summary import answered  # noqa: E402
 
 REQUIRED = ["Goal", "Acceptance criteria", "Out of scope", "Not defended against", "Code context", "Milestones", "Risks and decisions"]
 DEFENCE = "Not defended against"
@@ -393,14 +395,13 @@ def check_stuck(text: str, issues: list) -> None:
 
 
 DECISION = re.compile(r"\bD-\d{2,}\b")
-QUESTION = re.compile(r"\b\d{3,}-(?:U-)?question-")
 
 
 def check_decisions(text: str, issues: list, drafts: bool = True) -> None:
-    """A decision the plan cites is in the PRD, in the draft of the planning run (`frame_draft.py`; not when the
-    plan is about to be built: then the draft must be in the PRD already), or waits for the user in a question."""
-    if QUESTION.search(text):
-        return
+    """A cited decision is in the PRD or planning draft, or an answered question accepts it.
+
+    A question's filename alone is no answer: while its Resolution is empty, dependent work is blocked.
+    """
     try:
         prd = (project_dir() / "loc" / "PRD.md").read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -413,9 +414,33 @@ def check_decisions(text: str, issues: list, drafts: bool = True) -> None:
         if draft.is_file():
             known |= set(DECISION.findall(draft.read_text(encoding="utf-8", errors="replace")))
     new = sorted(set(DECISION.findall(text)) - known)
-    if new:
-        issues.append({"line": 0, "problem": f"{', '.join(new)} not in loc/PRD.md ## Decisions: a decision that "
-                       "follows from the input goes into the draft of loc/PRD.md (scripts/frame_draft.py, "
+    if not new:
+        return
+    proposed = set(new)
+    supported, blocked, reported = set(), set(), set()
+    for line in text.splitlines():
+        decisions = proposed & set(DECISION.findall(line))
+        if not decisions:
+            continue
+        questions = [match for match in INPUT.finditer(line) if match.group(1) == "question"]
+        if not questions:
+            continue
+        unresolved = False
+        for match in questions:
+            path = find_input(match.group(0))
+            body = path.read_text(encoding="utf-8", errors="replace") if path else ""
+            if not path or not answered(body):
+                name = path.name if path else match.group(0)
+                if name not in reported:
+                    issues.append({"line": 0, "problem": f"{name} has no answered ## Resolution: dependent work "
+                                   "stays blocked; answer it and resume loc-planning explicitly"})
+                    reported.add(name)
+                unresolved = True
+        (blocked if unresolved else supported).update(decisions)
+    unsupported = sorted(proposed - supported - blocked)
+    if unsupported:
+        issues.append({"line": 0, "problem": f"{', '.join(unsupported)} not in loc/PRD.md ## Decisions: a decision "
+                       "that follows from the input goes into the draft of loc/PRD.md (scripts/frame_draft.py, "
                        "references/prd.md); one the user never accepted stays out of the plan"})
 
 

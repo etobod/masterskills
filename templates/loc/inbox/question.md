@@ -6,8 +6,8 @@
 **Source:** {SOURCE}
 **Recommended by:** {BY}
 
-<!-- The headings stay in English. Write the text under Question, Context, Options
-and Interim in the `User language` of `CLAUDE.md` (English when it is empty).
+<!-- The headings stay in English. Write the text under Question, Context and
+Options in the `User language` of `CLAUDE.md` (English when it is empty).
 Only options get letters; points inside one option are not lettered (use `-`).
 One question per file, never two. Say what the problem is, where it is and what
 you suggest doing about it. -->
@@ -21,9 +21,6 @@ you suggest doing about it. -->
 ## Options
 - **A (recommended)** — <what it changes for the user, cost>
 - **B** — <what it changes for the user, cost>
-
-## Interim
-<which option the work continues on until the answer comes>
 
 ## Where it came up
 - {DATE} — <plan and milestone, file:line or conversation topic>
