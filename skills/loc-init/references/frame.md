@@ -24,7 +24,9 @@ User language: <the language the user writes in>
 Procedure: ${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/draft.md")
 ```
 
-It translates the listed files at once: only their language changes. Its drafts go into `loc/tmp/frame-drafts.md`; nothing else in the project changes yet. A lost report (empty, no `End of report.`) is asked for again from the same agent, up to 3 times (core rule 6a). `Missing: none`, or only `patterns` and no drafts: go to §5, step 3. Something missing but nothing to change (a clean review): §5, step 1, all the same, since it records the review.
+It translates the listed files at once: only their language changes. Its drafts go into `loc/tmp/frame-drafts.md`; nothing else in the project changes yet. `Missing: none`, or only `patterns` and no drafts: go to §5, step 3. Something missing but nothing to change (a clean review): §5, step 1, all the same, since it records the review.
+
+A lost report (core rule 6a): `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/lost_report.py report --store loc/tmp/frame-lost.md --task framer --role framer --agent <its id> [--report <file>]`, then its `next_action`; never a second framer. `failed_round`: `Status: stopped: technical — <summary>` to the user, no inbox file; the `architect` and `judge` of §3 count there too.
 
 ## 3. Check
 

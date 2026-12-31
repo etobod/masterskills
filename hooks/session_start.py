@@ -85,7 +85,8 @@ def inbox_commands() -> str:
         '--by "<who created it; for a question who recommends, e.g. architect (Triage)>"`\n'
         f'- A brainstorm/question/user ready for its consumer (drops its `U`): `{script_command("scripts/inbox_owner.py")} '
         '--number <NNN> --director`; a brainstorm open again: `--user`\n'
-        "- Close a file: `mv loc/inbox/<file> loc/inbox/done/`"
+        "- Close a file: `mv loc/inbox/<file> loc/inbox/done/`\n"
+        f'- A lost agent report (core rule 6a): `{script_command("scripts/lost_report.py")} --help`'
     )
 
 

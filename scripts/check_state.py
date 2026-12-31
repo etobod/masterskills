@@ -22,7 +22,8 @@
                       "question": "loc/inbox/NNN-U-question-....md"}],   # rule 4: question or ruling
       "next_action": "exactly what to do next",
       "updated": "YYYY-MM-DD HH:MM",
-      "questions": [{"file": "loc/inbox/NNN-U-question-....md", "ask": "one line"}]  # optional
+      "questions": [{"file": "loc/inbox/NNN-U-question-....md", "ask": "one line"}],  # optional
+      "lost": [...]                              # optional: attempts at lost agent reports, written by lost_report.py
     }
 
 The current flow: no checks inside a milestone; the plan's end is the
@@ -79,10 +80,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import leftover  # noqa: E402
+import lost_report  # noqa: E402
 
 KEYS = {"plan", "mode", "milestone", "phase", "milestones", "gates", "deviations",
         "next_action", "updated"}
-OPTIONAL = {"commit", "questions"}
+OPTIONAL = {"commit", "questions", "lost"}
 MODES = {"agent", "inline", "subagent"}
 PHASES = {"start", "implement", "proof", "search", "review", "qa", "journal", "done"}
 STATUSES = {"pending", "in_progress", "done", "stuck"}
@@ -125,6 +127,27 @@ def check_questions(data: dict, problems: list) -> None:
                 and isinstance(item.get("ask"), str) and item["ask"].strip()):
             problems.append(f'questions: {item!r}: expected {{"file": "loc/inbox/NNN-[U-]question-....md" '
                             '(or "NNN-[U-]user-....md" / "NNN-U-checks.html"), "ask": "<one line>"}')
+
+
+def check_lost(data: dict, problems: list) -> None:
+    """The attempts at lost agent reports (lost_report.py): a sound history, and none unfinished at the end."""
+    records = data.get("lost")
+    if records is None:
+        return
+    found = lost_report.validate(records)
+    problems.extend(f"lost{problem}" for problem in found)
+    if found or data.get("phase") not in ("journal", "done"):
+        return
+    gates = data.get("gates")
+    left = isinstance(gates, dict) and any(isinstance(g, dict) and g.get("left") for g in gates.values())
+    latest = {record["task"]: record for record in records if record["role"] != "orchestrator"}
+    for task, record in latest.items():
+        # The journal writes its entry in this very phase, so its report may still be on its way.
+        if record["status"] == "open" and not (record["role"] == "journal" and data["phase"] == "journal"):
+            problems.append(f"lost: the {record['role']} report of \"{task}\" is still asked for: {record['next_action']}")
+        elif record["status"] == "failed" and not left:
+            problems.append(f"lost: the {record['role']} report of \"{task}\" is lost, but no gate names the file "
+                            "leftover.py wrote in 'left' (references/qa.md)")
 
 
 def is_int(value) -> bool:
@@ -494,6 +517,7 @@ def check(path: Path, data) -> list:
         problems.append(f"phase: expected one of {sorted(PHASES)}")
 
     check_questions(data, problems)
+    check_lost(data, problems)
     ids = check_milestones(data, problems)
     switched = any(isinstance(item, dict) and item.get("rule") == 3 for item in data.get("deviations") or [])
     if data.get("mode") == "inline" and len(ids) > INLINE_MAX and not switched:

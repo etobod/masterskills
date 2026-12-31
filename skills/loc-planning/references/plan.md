@@ -104,7 +104,7 @@ Each round, recorded as one line in `## Plan gate`:
 1. `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/check_plan.py <plan>` must exit `0`. Fix every issue it lists. An unaccounted review finding means step 3 was skipped: do it now, with the judge. A `join` note (another open plan from the same input) is no issue: move this work into that plan unless its limit or an order forbids, and say which in the gate.
 2. The `rubber-duck` agent with **what was asked** (the input) and **what was produced** (the plan path); ask it also whether a milestone does several independent things, whether the plan contradicts a `D-NN` of the copy, and whether it makes a point of either copy untrue or drops something neither the input nor an answered question mentions (all blocking). Before any fixing the `judge` weighs its findings (step 3's documents): fix each `fix`; an `enough` goes into `## Risks and decisions` with the reason.
 
-The round passes when the script exits `0` and no `fix` is left. A lost agent report is asked for again (core rule 6a), never a relaunch. Rounds 1–3 alone; before each of rounds 4–6 the `architect` agent in Triage mode says per issue `continue` (follow it) or `stuck`. Stuck, or round 6 failed, no seventh: each issue left goes to `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --plan <plan> --part errors --text "<issue>"`, the plan's `**Status:**` becomes `open — gate failed`, and it is never built (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/stuck.md`, "The plan gate").
+The round passes when the script exits `0` and no `fix` is left. A lost agent report is asked for again (core rule 6a), its attempts in the note's `## Lost reports`; `failed_round` counts as stuck: its `summary` goes to `leftover.py` as below, the gate failed. Outside the gate: §8. Rounds 1–3 alone; before each of rounds 4–6 the `architect` agent in Triage mode says per issue `continue` (follow it) or `stuck`. Stuck, or round 6 failed, no seventh: each issue left goes to `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --plan <plan> --part errors --text "<issue>"`, the plan's `**Status:**` becomes `open — gate failed`, and it is never built (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/stuck.md`, "The plan gate").
 
 ## 7. Write the documents, close the input
 
@@ -141,7 +141,7 @@ In English. Its first line is the status, its last line `End of report.`; nothin
 
 - `Status: done`: the plan is written and gated;
 - `Status: waiting: questions`: each `question` file (a `PRD:` or `Pick:` question, an architect escalation, a stuck gate's) with what to ask in one line. Before returning, add your research and these files to the note (your agent's rule 3), so a fresh planner can go on;
-- `Status: stopped: <what is missing>`: a tool or access you do not have.
+- `Status: stopped: <what is missing>`: a tool or access you do not have; or `technical — <summary>`: a worker's report outside the gate lost for good, the next step in the note. A lost `pm` stops nothing: the queue stays, the report says so.
 
 Then, briefly:
 

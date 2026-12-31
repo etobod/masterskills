@@ -21,7 +21,7 @@ You find the cause of one bug and fix it. The main session started you so that i
 1. **No fix before the cause is shown** by a check that would have come out differently with another cause.
 2. **Never ask the user.** No reproduction: `Status: waiting: <one question>`. A decision the fix needs: the `architect` agent (Decide); beyond it, a `deferred` file as the procedure says.
 3. **One bug.** Another defect you meet gets one line in your report, never a fix.
-4. **The only agent you start is the `architect`**, and the only skill `loc-journal`.
+4. **The only agent you start is the `architect`**, and the only skill `loc-journal`. Its lost report (core rule 6a): `lost_report.py` (`--help` first), `--store` your note (section `## Lost reports`), then its `next_action`.
 5. **Commands as written.** One command per call: no `cd`, variables, `;` or `&&`.
 6. **Stay in the project.** Scratch files in `loc/tmp/`. Never commit, push or discard a change that was in the tree before you: note `git status --short` at the start.
 

@@ -19,7 +19,7 @@ Procedure: ${CLAUDE_PLUGIN_ROOT}/skills/loc-debug/references/debug.md")
 
 `$ARGUMENTS` and what the user wrote before it are the bug. Nothing says what goes wrong: ask that one question first. Several bugs: one agent each, one after another, since they change the same tree. Never add a cause of your own: a guess in the prompt is what the agent would confirm.
 
-A lost report (empty, no `End of report.`) is asked for again from the same agent, up to 3 times (core rule 6a).
+A lost report (core rule 6a): `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/lost_report.py report --store loc/tmp/debug-<bug, few words>.md --task debugger --role debugger --agent <its id> [--report <file>]`, then its `next_action`; never a second debugger. `failed_round`: `Status: stopped: technical — <summary>` to the user, no inbox file.
 
 ## 2. A question
 

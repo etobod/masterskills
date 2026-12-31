@@ -28,7 +28,7 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/review_diff.py --from <mileston
 
 ## 2. The review, once
 
-Start them in the same step. A lost report is asked for again (core rule 6a).
+Start them in the same step. A lost report is asked for again (core rule 6a), its attempts in the state file's `lost`. `failed_round`, for any worker of the run: `leftover.py --part errors --text "<summary>"`, its file in the `left` of the gate it belongs to (a milestone's worker: `qa`), that gate's `passed` `false`, and the work goes on. The `journal`: `left` of `qa`, its verdict kept.
 
 - **`rubber-duck` agent**. What was asked: the plan path. What was produced: the diff file and the changed files. Add: "Check the `Invariants` and `Limits` of `CLAUDE.md` and the `❌` entries of `loc/PATTERNS.md`."
 - **`Skill(skill: "code-review", args: "<changed files> medium — also flag new code the project, its standard library, platform or dependencies already provide; do not run the test suite, it runs elsewhere")`**: always the explicit files and level, **never `ultra`** (it leaves the machine).
@@ -57,7 +57,7 @@ Fix nothing here. Write every `fix` into `loc/state/<NNN>/findings.json`, a list
 
 Each `enough` becomes a review note, gate `review` (`references/gates.md`).
 
-Then the gate `review` gets `rounds: 1`, `passed: true` and `"findings": "loc/state/<NNN>/findings.json"`. A reviewer whose report stays lost (core rule 6a): `leftover.py --part errors` says which review is missing, its file goes into the gate's `left`, `passed` is `false`, and the work goes on.
+Then the gate `review` gets `rounds: 1`, `passed: true` and `"findings": "loc/state/<NNN>/findings.json"`. A report lost for good (§2): `passed` is `false`, with `left`; a finding the `judge` never weighed goes into the list as `open`.
 
 `loc-qa` gives each finding its outcome, and `check_state.py` refuses `journal` and `done` while one is `open`.
 

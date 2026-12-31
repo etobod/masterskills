@@ -56,7 +56,7 @@ Note: loc/state/plan-<key>.md
 Procedure: ${CLAUDE_PLUGIN_ROOT}/skills/loc-planning/references/plan.md")
 ```
 
-A lost report (empty, no `End of report.`) is asked for again from the same agent, up to 3 times (core rule 6a); still lost: stop, the note kept; never a second planner.
+A lost report (core rule 6a): `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/lost_report.py report --store loc/state/plan-<key>.md --task planner --role planner --agent <its id> [--report <file>]`, then its `next_action`; never a second planner. `failed_round`: `Status: stopped: technical — <summary>` to the user, no inbox file.
 
 - `Status: done` → §5; a question file it names → §4 first.
 - `Status: waiting: questions` → §4.
