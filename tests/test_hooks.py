@@ -40,6 +40,10 @@ class PluginCommandsTest(unittest.TestCase):
         for command in (
             f"{PY_SH} scripts/next_number.py --type question --slug \"a b\" --title \"T\" --source \"x\"",
             f"{PY_SH} scripts/mutate.py backup app.py",
+            f"{PY_SH} scripts/director_work.py status --item \"plan 084\"",
+            f"{PY_SH} scripts/director_work.py wait --quick 075",
+            f"{PY_SH} scripts/director_work.py file-only --question 090 --item \"plan 084\"",
+            f"{PY_SH} scripts/quick_debug.py block --quick 075 --question 090",
             f"{PY_SH} scripts/mutate.py restore",
             f"{PY_SH} scripts/test_baseline.py --plan 007",
             f"{PY_SH} scripts/leftover.py --plan loc/inbox/007-plan-x.md --part look --text \"the shadow\"",

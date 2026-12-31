@@ -158,16 +158,18 @@ class CapTest(unittest.TestCase):
 
 
 class StopHookTest(unittest.TestCase):
-    def test_open_course_blocks_and_an_executed_plan_counts_a_step(self):
+    def test_open_course_blocks_and_a_finished_item_counts_a_step(self):
         cwd = project(self)
-        course(cwd, "start", "--limit", "goal", "--agreed", "x", "--item", "plan 084", "--item", "plan 087")
-        first = json.loads(course(cwd, "next", "--text", "loc-planning 084").stdout)
-        self.assertEqual(first["banner"], "-------- starting: loc-planning 084 | plans 0 of 12 --------")
-        self.assertIn("**Steps:** 0 of 12", section(cwd))
+        course(cwd, "start", "--limit", "goal", "--agreed", "x", "--item", "loc/inbox/070-deferred-x.md", "--item", "plan 084",
+               "--item", "loc/inbox/075-quick-x.md", "--item", "plan 087", "--item", "plan 088")
+        first = json.loads(course(cwd, "next", "--text", "loc-planning 070").stdout)
+        self.assertEqual(first["banner"], "-------- starting: loc-planning 070 | steps 0 of 15 --------")
+        self.assertIn("**Steps:** 0 of 15", section(cwd), "a started item is no finished one")
+        course(cwd, "done", "--item", "loc/inbox/070-deferred-x.md")
+        self.assertIn("**Steps:** 1 of 15", section(cwd), "planning is a step")
         second = json.loads(course(cwd, "next", "--text", "loc-orchestrate 084").stdout)
-        self.assertEqual(second["banner"],
-                         "-------- ended: loc-planning 084 | starting: loc-orchestrate 084 | plans 1 of 12 --------")
-        self.assertIn("**Steps:** 1 of 12", section(cwd))
+        self.assertEqual(second["banner"], "-------- ended: loc/inbox/070-deferred-x.md | starting: loc-orchestrate 084 "
+                                           "| steps 1 of 15 --------")
         for _ in range(3):
             result = stop_hook(cwd)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -176,16 +178,18 @@ class StopHookTest(unittest.TestCase):
             self.assertIn("loc-orchestrate 084", out["reason"])
             self.assertIn("never ask", out["reason"])
         course(cwd, "next", "--text", "loc-orchestrate 084 (resumed)")
+        self.assertIn("**Steps:** 1 of 15", section(cwd), "a resumed item counts once")
         course(cwd, "done", "--item", "plan 084")
-        self.assertIn("**Next:** the first open item: plan 087", section(cwd),
+        self.assertEqual(course(cwd, "done", "--item", "plan 084").returncode, 1)
+        self.assertIn("**Steps:** 2 of 15", section(cwd))
+        self.assertIn("**Next:** the first open item: loc/inbox/075-quick-x.md", section(cwd),
                       "a finished step is never shown as next")
-        self.assertIn("plan 087", json.loads(stop_hook(cwd).stdout)["reason"])
-        third = json.loads(course(cwd, "next", "--text", "loc-planning 087").stdout)
-        self.assertEqual(third["banner"],
-                         "-------- ended: plan 084 | starting: loc-planning 087 | plans 1 of 12 --------")
-        self.assertIn("**Steps:** 1 of 12", section(cwd))
-        course(cwd, "next", "--text", "loc-orchestrate 087")
-        self.assertIn("**Steps:** 2 of 12", section(cwd))
+        self.assertIn("075-quick-x", json.loads(stop_hook(cwd).stdout)["reason"])
+        course(cwd, "next", "--text", "loc-debug 075")
+        course(cwd, "done", "--item", "loc/inbox/075-quick-x.md")
+        self.assertIn("**Steps:** 3 of 15", section(cwd), "a quick is a step")
+        course(cwd, "done", "--item", "plan 087")
+        self.assertIn("**Steps:** 3 of 15", section(cwd), "an item nobody worked on is no step")
 
     def test_a_second_stop_after_the_hook_waits(self):
         cwd = project(self)
@@ -195,7 +199,7 @@ class StopHookTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "")
         self.assertIn("**State:** open", section(cwd))
-        self.assertIn("**Steps:** 1 of 11", section(cwd))
+        self.assertIn("**Steps:** 0 of 11", section(cwd))
 
     def test_a_second_stop_with_no_step_started_blocks_again_a_few_times(self):
         # 029 #8: two stops in a row ended the turn with the queue unfinished and no stop report.
@@ -277,36 +281,58 @@ class StopHookTest(unittest.TestCase):
         self.assertIn("**State:** stopping — step cap", section(cwd))
         self.assertEqual(stop_hook(cwd).stdout.strip(), "")
 
-    def test_step_cap_lets_the_last_plan_finish(self):
-        # `next` counts a plan when it starts, so the cap-th plan is still running at the cap.
-        cwd = project(self)
-        course(cwd, "start", "--limit", "none", "--agreed", "x", "--item", "plan 084")
-        prd = cwd / "loc" / "PRD.md"
-        prd.write_text(prd.read_text(encoding="utf-8").replace("**Steps:** 0 of 11", "**Steps:** 10 of 11"),
-                       encoding="utf-8")
-        course(cwd, "next", "--text", "loc-orchestrate 084")
-        self.assertIn("**Steps:** 11 of 11", section(cwd))
-        self.assertEqual(json.loads(stop_hook(cwd).stdout)["decision"], "block")
-        self.assertIn("**State:** open", section(cwd))
-        course(cwd, "done", "--item", "plan 084")
-        course(cwd, "next", "--text", "loc-planning loc/inbox/092-stuck-x.md")  # any step that is no plan
-        stop_hook(cwd)
-        self.assertIn("**State:** stopping — step cap", section(cwd))
+    def test_step_cap_lets_the_last_step_finish(self):
+        for item, text in (("plan 084", "loc-orchestrate 084"), ("loc/inbox/070-deferred-x.md", "loc-planning 070"),
+                           ("loc/inbox/075-quick-x.md", "loc-debug 075")):
+            with self.subTest(text):
+                cwd = project(self)
+                course(cwd, "start", "--limit", "none", "--agreed", "x", "--cap", "1", "--item", item)
+                course(cwd, "next", "--text", text)
+                course(cwd, "add", "--item", "plan 093", "--source", item)
+                self.assertIn("**Steps:** 0 of 1", section(cwd), "a new file raises no cap")
+                self.assertEqual(json.loads(stop_hook(cwd).stdout)["decision"], "block")
+                self.assertIn("**State:** open", section(cwd))
+                course(cwd, "done", "--item", item)
+                self.assertIn("**Steps:** 1 of 1", section(cwd))
+                stop_hook(cwd)
+                self.assertIn("**State:** stopping — step cap", section(cwd))
 
-    def test_no_new_plan_starts_past_the_cap(self):
-        # Plan cap+1 started after the last one would be stopped by the Stop hook mid-run.
+    def test_no_new_step_starts_past_the_cap(self):
         cwd = project(self)
         course(cwd, "start", "--limit", "none", "--agreed", "x", "--item", "plan 084")
         prd = cwd / "loc" / "PRD.md"
         prd.write_text(prd.read_text(encoding="utf-8").replace("**Steps:** 0 of 11", "**Steps:** 11 of 11"),
                        encoding="utf-8")
         before = prd.read_text(encoding="utf-8")
-        result = course(cwd, "next", "--text", "loc-orchestrate 085")
-        self.assertEqual(result.returncode, 1, result.stdout)
-        self.assertIn("step cap reached", json.loads(result.stdout)["error"])
-        self.assertEqual(prd.read_text(encoding="utf-8"), before)
-        course(cwd, "next", "--text", "loc-planning loc/inbox/092-stuck-x.md")  # planning is no step
-        self.assertIn("**Steps:** 11 of 11", section(cwd))
+        for text in ("loc-orchestrate 085", "loc-planning loc/inbox/092-stuck-x.md", "loc-debug 093"):
+            result = course(cwd, "next", "--text", text)
+            self.assertEqual(result.returncode, 1, result.stdout)
+            self.assertIn("step cap reached", json.loads(result.stdout)["error"])
+            self.assertEqual(prd.read_text(encoding="utf-8"), before)
+
+    def test_the_users_stop_lets_the_running_step_finish(self):
+        cwd = project(self)
+        course(cwd, "start", "--limit", "none", "--agreed", "x", "--item", "plan 084", "--item", "plan 085")
+        course(cwd, "next", "--text", "loc-orchestrate 084")
+        course(cwd, "stop", "--reason", "the user said stop", "--user")
+        self.assertIn("**State:** stopping — the user said stop", section(cwd))
+        self.assertIn("loc-orchestrate 084 still goes on", json.loads(stop_hook(cwd).stdout)["reason"])
+        self.assertEqual(stop_hook(cwd, active=True).stdout.strip(), "", "it waits for a background agent")
+        self.assertIn("**State:** stopping", section(cwd))
+        self.assertEqual(course(cwd, "next", "--text", "loc-orchestrate 084 (resumed)").returncode, 0)
+        course(cwd, "done", "--item", "plan 084")
+        refused = course(cwd, "next", "--text", "loc-orchestrate 085")
+        self.assertIn("the course is stopping", json.loads(refused.stdout)["error"])
+        course(cwd, "stop", "--reason", "the user said stop", "--user")
+        self.assertRegex(section(cwd), r"\*\*State:\*\* closed .* — the user said stop")
+
+    def test_a_step_that_waits_for_the_user_does_not_keep_the_course_open(self):
+        cwd = project(self)
+        course(cwd, "start", "--limit", "none", "--agreed", "x", "--item", "plan 084")
+        course(cwd, "next", "--text", "loc-orchestrate 084")
+        course(cwd, "stop", "--reason", "the rest waits for the user", "--ended")
+        self.assertIn("**State:** closed", section(cwd))
+        self.assertIn("**Steps:** 0 of 11", section(cwd))
 
     def test_nothing_to_do_without_an_open_course(self):
         for prd in (None, PRD, PRD + "\n## Course\n**State:** closed 2026-10-22 10:00 — done\n",
@@ -325,7 +351,7 @@ class StopHookTest(unittest.TestCase):
 class SkillTest(unittest.TestCase):
     def test_skill_runs_the_course(self):
         skill = (ROOT / "skills" / "loc-director" / "SKILL.md").read_text(encoding="utf-8")
-        for marker in ("name: loc-director", "`banner`", "Never start without it", "One executed plan is one step", "`status`", "`stop`", "`pm`", "`architect`", "course.py start",
+        for marker in ("name: loc-director", "`banner`", "Never start without it", "One finished item is one step", "`status`", "`stop`", "`pm`", "`architect`", "course.py start",
                        "course.py next", "--source", "goal", "none", "until", "masterskills:loc-planning",
                        "masterskills:loc-orchestrate"):
             self.assertIn(marker, skill)
@@ -345,9 +371,9 @@ class SkillTest(unittest.TestCase):
     def test_a_user_file_or_a_question_holds_back_only_what_depends_on_it(self):
         # 024 B-49, B-57, B-61; 029 #7: one U file or one PRD question stopped the whole course.
         skill = (ROOT / "skills" / "loc-director" / "SKILL.md").read_text(encoding="utf-8")
-        run = skill.split("## 2. Run it", 1)[1].split("\n## ", 1)[0]
+        run = skill.split("## 3. Run it", 1)[1].split("\n## ", 1)[0]
         for part in ("a course's `stuck` file goes in at once, without asking", "failing again, it leaves a `U` file",
-                     "holds back only items whose plan's `## Code context` names one of its `related files` or touches its `overlap scope`",
+                     "A line of `## Code context` alone holds nothing back",
                      "the plans from its input wait on that `U` file until answered; the rest goes on"):
             self.assertIn(part, run)
         self.assertIn("an open `PRD:` question named as the cause", skill)
@@ -359,9 +385,44 @@ class SkillTest(unittest.TestCase):
         self.assertIn("an open file already has this failure", qa)
         orchestrate = (ROOT / "skills" / "loc-orchestrate" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("an open `PRD:` `question` names this plan or its input in its `**Source:**`", orchestrate)
+
+    def test_a_quick_comes_before_the_table_and_any_other_work(self):
+        # 035 B-09: a course planned and built beside an unfinished quick.
+        skill = (ROOT / "skills" / "loc-director" / "SKILL.md").read_text(encoding="utf-8")
+        first = skill.split("## 1. Quick first", 1)[1].split("\n## ", 1)[0]
+        for part in ("director_work.py status", "director_work.py wait --quick <NNN>", "no planning, no building",
+                     "`loc-debug <NNN>` before any other work", "references/quick.md", "never moved to `done/` unfinished"):
+            self.assertIn(part, first)
+        crash = (ROOT / "skills" / "loc-director" / "references" / "quick.md").read_text(encoding="utf-8")
+        for part in ("quick_debug.py block --quick <NNN>", "the raw error unchanged", "Ask it at once", "the next action you recommend"):
+            self.assertIn(part, crash)
+        self.assertLess(skill.index("director_work.py status"), skill.index("Call `pm`"))
+
+    def test_a_file_only_question_is_never_asked_later(self):
+        skill = (ROOT / "skills" / "loc-director" / "SKILL.md").read_text(encoding="utf-8")
+        run = skill.split("## 3. Run it", 1)[1].split("\n## ", 1)[0]
+        for part in ("director_work.py file-only --question <NNN>", "never asked in the chat during this course",
+                     "ask it now", "never carried out as an interim"):
+            self.assertIn(part, run)
+        self.assertIn("name it, never ask it", skill.split("Stop report", 1)[1])
+
+    def test_a_stop_finishes_what_runs(self):
+        skill = (ROOT / "skills" / "loc-director" / "SKILL.md").read_text(encoding="utf-8")
+        for part in ('--reason "the user said stop" --user', "finish the started step first", "--ended",
+                     "first in the next course", "the hot file"):
+            self.assertIn(part, skill)
+
+    def test_the_readers_docs_say_the_same(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        course_text = (ROOT / "scripts" / "course.py").read_text(encoding="utf-8")
+        for part in ("an unfinished `loc-debug` run comes first", "one finished item is one step", "`Delivery: file-only`"):
+            self.assertIn(part, readme)
+        for old in ("plans executed", "plans to execute", "counts a step)"):
+            self.assertNotIn(old, course_text)
+
     def test_answered_files_route_by_source_without_duplicates(self):
         skill = (ROOT / "skills" / "loc-director" / "SKILL.md").read_text(encoding="utf-8")
-        run = skill.split("## 2. Run it", 1)[1].split("\n## ", 1)[0]
+        run = skill.split("## 3. Run it", 1)[1].split("\n## ", 1)[0]
         self.assertIn("a `**Source:**` plan with active state (`phase` other than `done`)", run)
         self.assertIn("merges into the existing `loc-orchestrate <plan NNN>` item", run)
         self.assertIn("a closed plan or no active plan goes to `loc-planning <NNN>`", run)

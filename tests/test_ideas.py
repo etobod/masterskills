@@ -499,7 +499,7 @@ class ProjectFrameTest(unittest.TestCase):
         self.assertLess(orchestrate.index("scripts/frame.py", start), orchestrate.index("1. `$ARGUMENTS`", start))
         self.assertIn("Still not `ok`: stop, no state file, no agent.", orchestrate)
         director = read("skills/loc-director/SKILL.md")
-        self.assertIn("the frame first (§1 step 1); then with an open course", director)
+        self.assertIn("the frame first (§2 step 1), then §1; then with an open course", director)
         self.assertLess(director.index("scripts/frame.py"), director.index("Show a table"))
         self.assertIn("still not `ok`: no course", director)
 

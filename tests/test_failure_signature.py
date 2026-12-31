@@ -291,7 +291,7 @@ class WorkflowTest(unittest.TestCase):
         self.assertNotIn("leftover.py", tests)  # the review only reports
 
     def test_the_director_compares_files_and_scope_and_a_new_signature_is_new_work(self):
-        run = self.read("skills/loc-director/SKILL.md").split("## 2. Run it", 1)[1].split("\n## ", 1)[0]
+        run = self.read("skills/loc-director/SKILL.md").split("## 3. Run it", 1)[1].split("\n## ", 1)[0]
         for part in ("`related files`", "`overlap scope`", "another `signature` is a new problem", "`seen again` line is no work"):
             self.assertIn(part, run)
 
