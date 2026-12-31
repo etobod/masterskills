@@ -282,9 +282,10 @@ def save(path: Path, records: list, key: str = "lost", heading: str = HEADING) -
 
 def store_path(project: Path, given: str) -> Path:
     path = (project / given).resolve()
-    if path.suffix not in (".json", ".md") or not any(
-            path.is_relative_to((project / "loc" / folder).resolve()) for folder in ("state", "tmp")):
-        raise Refused(f"--store {given}: a .json or .md file in loc/state/ or loc/tmp/")
+    quick = path.parent == (project / "loc" / "inbox").resolve() and re.match(r"\d{3,}-quick-.+\.md$", path.name)
+    if not quick and (path.suffix not in (".json", ".md") or not any(
+            path.is_relative_to((project / "loc" / folder).resolve()) for folder in ("state", "tmp"))):
+        raise Refused(f"--store {given}: a .json or .md file in loc/state/ or loc/tmp/, or the open quick of loc/inbox/")
     return path
 
 

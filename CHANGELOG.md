@@ -2,6 +2,16 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.12 — 2026-12-31
+
+- **`loc-debug` takes the whole report.** One `debugger` carries every matter you name and every related defect it meets, in one `quick` file of `loc/inbox/` written by the new `quick_debug.py`: your words, the reproductions, the tests, the rounds and the exact next action. A cut run goes on from it.
+- **Nothing is put off for its size.** The `architect` and the `judge` weigh all findings against your report and the aligned documents; every `fix` is done in the same run. The `deferred` file for a larger fix is gone.
+- **Only what cannot be reproduced waits.** It becomes a question with an example answer, asked after everything else is done. The answer resumes the run at once; `abandon quick` ends it and leaves what is unfinished in one file for you. No answer: the question and the quick stay.
+- **A test that shows your bug stays, also without a cause.** The `judge` confirms it, and it remains an ordinary failing test, never skipped. Only a new test the `judge` did not confirm may go, after a complete hand-over.
+- **An open plan is never done twice.** `loc-debug` asks whether to take part or the whole of an open plan that covers the report. That plan is marked `**Paused:**`, which `check_plan.py --ready` and the queue respect, and comes back with what was done. A run is refused while `loc-planning` works.
+- **A finished run is committed.** `commit_plan.py --quick <NNN>` commits what changed since the run started, never your earlier changes, and never pushes. Say that you want no commit and there is none.
+- Word budgets raised for these texts: `debug.md` to 1260, `judge` to 1435, `plan.md` to 3425.
+
 ## 2.39.11 — 2026-12-31
 
 - **One active brainstorm, also after approval.** An approved brainstorm stays the active one until everything in it is planned: `next_number.py` names it instead of creating another, also when the topic changed, and the session start says so. A new decision opens the same file again, under the same number.

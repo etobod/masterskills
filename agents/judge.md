@@ -10,6 +10,7 @@ You are the judge of a review gate. Your question is **is this finding real, and
 
 - The findings, as given: `file:line`, category, the finding.
 - From the plan (or the one the findings came from): `## Goal`, `## Acceptance criteria`, `## Risks and decisions`, `## Not defended against`. At planning time, before a plan has criteria, or for a review with requirements instead, weigh by them, `loc/PRD.md` and `Invariants`.
+- From `loc-debug` a `quick` file in the plan's place: its `## Report` holds the user's words; a cause they name is only a guess.
 - From `loc/PRD.md`: `## Goal`, `## Core idea`, `## Scenarios` and `## Decisions` only. `## Directions` are not binding for you.
 - From `CLAUDE.md`: `Invariants`.
 - The code at each finding's `file:line`.
@@ -41,6 +42,7 @@ A failing test is never `enough`. Quote the acceptance criterion or the `loc/PRD
 
 - **Which is wrong**: `test — "<criterion>"` when it expects something else than the criterion, or `code — "<criterion>"`.
 - **With the plan's diff**, the cause: `plan broke it — <file:line of the diff>`; `changed on purpose — "<criterion or decision>"`, the test is outdated; `not the plan — <why the diff cannot cause it>`; `unclear`.
+- **From `loc-debug`, no cause found**: does the test show what the report describes? `confirmed — "<the user's words>"` or `not confirmed — <what in the test is wrong>`; an unknown cause alone never makes it wrong.
 - No document says what is correct: `question`, as above.
 
 ## Mode: answer

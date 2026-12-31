@@ -52,7 +52,7 @@ To update later: `/plugin marketplace update masterskills`, then run `/masterski
 /masterskills:loc-planning                 or straight from what you just talked over, no file needed
 /masterskills:loc-orchestrate 002          build plan 002, review it, test it, commit
 /masterskills:loc-director until 21:00     or let the team run a course on its own
-/masterskills:loc-debug <what fails>       fix a bug outside a plan, cause first
+/masterskills:loc-debug <what fails>       fix everything you report outside a plan, cause first, and commit it
 ```
 
 ## 3. How it works
@@ -103,7 +103,7 @@ Everything the workflow writes stays in `loc/`, ignored by git with one line:
 
 | Path | What it holds |
 |---|---|
-| `loc/inbox/` | open work: brainstorms, plans, reviews, deferred and stuck items, `U` files that wait for you, and answered files awaiting explicit use |
+| `loc/inbox/` | open work: brainstorms, plans, unfinished `loc-debug` runs (`quick`), reviews, deferred and stuck items, `U` files that wait for you, and answered files awaiting explicit use |
 | `loc/PRD.md` | what the project is for, its decisions (`D-01`…) and directions |
 | `loc/TEST-PLAN.md` | the project's test contract: layers, commands, the e2e test plan that grows with every plan, and the parts map (one test file per part of the product, so no behaviour is tested twice) |
 | `loc/PATTERNS.md` | commands that failed and what worked instead |
@@ -135,11 +135,13 @@ A failing test is handed over as a complete record: the test, its command, the f
 - **One file for you.** What a plan leaves for a person (errors, things only you can judge by looking) is one `U` file in the inbox; each question has its own. Nothing left: no file.
 - **Less code.** Before writing code, the team checks whether it needs to exist: already in the project, the standard library, the platform or an installed dependency. Validation, error handling, security and accessibility are never cut.
 - **Search when there is no pass/fail.** A milestone can improve a number toward a target instead (a prompt's pass rate, a run time): a fresh agent tries one idea at a time, only a better score is kept, and the search stops at the target, at its budget or when ideas run out. Missing the target is an accepted result, not a failure.
-- **Bugs fixed at the cause.** The `debugger` agent of `loc-debug` reproduces a bug with a command, pins it with a failing test and tests hypotheses before changing any code.
+- **Bugs fixed at the cause.** The `debugger` agent of `loc-debug` takes your whole report at once. It reproduces every matter with a command, pins it with a failing test and tests hypotheses before changing any code; nothing is put off for its size.
+- **A cut bug run goes on where it stopped.** `quick_debug.py` keeps the run of `loc-debug` in one `quick` file: your words, every matter, what was tried. What cannot be reproduced becomes a question, asked once everything else is done; your answer resumes the run, and `abandon quick` ends it and hands you what is left.
+- **A bug run commits only its own files.** `loc-debug` commits them without asking, never the changes you had before it, and never pushes. Say that you want no commit and there is none.
 - **Your session stays small.** Planning, building, debugging, a review and the reading of an existing project run in agents; your session keeps the questions and the results.
 - **Your own rules stay yours.** Mark a `## ` section of `CLAUDE.md` with `READ-ONLY FOR AI`: a hook refuses the edit tools there, and where it differs from a skill, it wins.
 - **Memory that survives `/clear`.** Ideas, decisions, plans, open questions and lessons live in `loc/` inside your project, and every session starts with what is open.
-- **Small by contract.** 773 words of rules are always loaded; each skill loads only when it is used. Word budgets are enforced by the test suite, not promised.
+- **Small by contract.** 774 words of rules are always loaded; each skill loads only when it is used. Word budgets are enforced by the test suite, not promised.
 - **Answers with a picture.** Ask "how does saving an entry work?" and get a simple diagram drawn from the code: plain words in the boxes, `?` on what was inferred, the `file:line` of every box kept in the file. Drawn only when you ask.
 
 ## The team
@@ -155,7 +157,7 @@ Agents are spawned with a clean context and narrow tools, so each one judges onl
 | 📋 | **PM** | `pm` | Orders open plans and deferred, stuck and review work into one queue, so a plan is not first only because it is new | read-only |
 | 🦆 | **Rubber duck** | `rubber-duck` | Independent critic of a plan, and once of its finished change: are all requirements covered, can every check really fail | read-only |
 | 🧪 | **QA** | `qa` | Writes the e2e tests of what the plan changed, checks them on what the review found, fixes the test or the code by the golden rule, reviews what no test can reach, runs the project's `qa-*` checks that match the change, puts back a test weakened since the plan's starting copy, gives the verdict, then runs only the older tests the change can break, sets up a suite where there is none, keeps the parts map (one test file per part, one end-to-end test per working PRD scenario), says whether each criterion is met; says when the suite has grown enough for a whole-suite review | never weakens a test; leaves a failure the plan did not cause to you |
-| 🐞 | **Debugger** | `debugger` | Finds and fixes one bug you report: reproduction, failing test, hypotheses, cause | changes nothing before the cause is shown; without a reproduction it returns one question |
+| 🐞 | **Debugger** | `debugger` | Finds and fixes everything you report outside a plan: reproduction, failing test, hypotheses, cause | changes nothing before the cause is shown; without a reproduction it leaves a question and goes on with the rest |
 | 🧾 | **Reviewer** | `reviewer` | Runs a review you ask for: starts the critics, checks each finding against the code, merges them, has the `judge` weigh them, writes the review file | changes no code |
 | 🖼️ | **Framer** | `framer` | Reads an existing project for `loc-init`: drafts the missing parts of `loc/PRD.md` and `CLAUDE.md`, finds what is out of date in them, translates old files | writes nothing in them before the `judge` accepts |
 | 📓 | **Journal** | `journal` | Writes the plan's entry in `loc/MEMORY.md`: what was done, why, what did not work out | one entry, at most 3 sentences |
@@ -180,7 +182,7 @@ In Claude Code the code reviewer is its built-in `code-review` skill; the OpenCo
 | `loc-review` | review everything (recommended), a diff at the level you choose, the whole product or test suite, the patterns (wrong and outdated entries of `loc/PATTERNS.md` are corrected or removed), a run of all tests, e2e included (the only full run), or walkthroughs: numbered stories of what the product does in realistic situations, checked for whether they hang together; an agent does the work and, the patterns aside, reports only, with the judge's verdict on each finding |
 | `loc-journal` | record what was done after work outside a plan |
 | `loc-diagram` | see how something works, drawn from the code, only when you ask |
-| `loc-debug` | fix a reported bug in an agent of its own: reproduce it, pin it with a failing test, find the cause before changing code; runs only the tests the fix can break; the new test stays in the e2e set |
+| `loc-debug` | fix a whole report in one agent: reproduce every matter, pin it with a failing test, find the cause before changing code; runs only the tests the fix can break; the new test stays in the e2e set, also failing when it shows your bug and no cause was found; commits its own files. Refused while `loc-planning` runs; an open plan that covers the report waits meanwhile |
 | `loc-eval` | fetch an evaluation from an address or a path you give, into an empty directory, and start it as its `EVAL.md` says; only when you type it |
 | `loc-director` | run an agreed course ("until plan 087 is done", "until 21:00") without you |
 
@@ -202,7 +204,7 @@ Both cover the road from an idea through a plan and test-driven development to r
 
 | | masterskills |
 |---|---|
-| **Context** | 773 words of rules always loaded; a skill loads only when used. Budgets are checked by the test suite: a skill core ≤ 800 words, an agent ≤ 600 |
+| **Context** | 774 words of rules always loaded; a skill loads only when used. Budgets are checked by the test suite: a skill core ≤ 800 words, an agent ≤ 600 |
 | **Interruptions** | The `architect` and the `judge` settle what you need not decide; your questions wait in files with a recommended option, and only independent work may continue before you answer; `loc-director` runs a course overnight |
 | **Review loops** | One review per plan, its findings fixed on tests; at most six rounds, three alone and three on the `architect`'s word, then the work closes and the rest waits in one file; the `judge` stops fixes the project does not need |
 | **Tests you can trust** | Every plan has acceptance criteria you accepted; QA tests each with expected values from the criterion, never from the code, and compares the final tests with the plan's starting copy |

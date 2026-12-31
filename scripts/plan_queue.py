@@ -9,7 +9,7 @@ without a group (written before groups) comes first. Within a group, by number.
 Without options, prints the queue:
     {"queue": [{"path", "number", "group", "running", "blocked"}, ...]}
 `blocked` is the plan's `**Status:**` when it cannot run as it is (`open — gate failed`,
-`open — QA failed`: it waits for `loc-planning`), else null; blocked plans come last.
+`open — QA failed`: it waits for `loc-planning`; `paused: quick NNN — …`: a loc-debug run has it), else null; blocked plans come last.
 
 `--make-room G --keep NNN` raises by one the group of every open plan whose group is
 G or higher, except plan NNN and a plan with a state file not yet `done` (it is
@@ -30,13 +30,17 @@ import sys
 from pathlib import Path
 
 PLAN = re.compile(r"^(?P<number>\d{3,})-plan-(?:(?P<group>\d+)-)?(?P<rest>.+\.md)$")
+PAUSED = re.compile(r"^\*\*Paused:\*\*\s*(.+?)\s*$", re.MULTILINE)
 BLOCKED = re.compile(r"^\*\*Status:\*\*\s*(open — .+?)\s*$", re.MULTILINE)
 
 
 def blocked(path: Path):
     """The plan's status when it waits for planning (`open — gate failed`), else None."""
     try:
-        match = BLOCKED.search(path.read_text(encoding="utf-8-sig"))
+        text = path.read_text(encoding="utf-8-sig")
+        if paused := PAUSED.search(text):
+            return f"paused: {paused.group(1)}"
+        match = BLOCKED.search(text)
     except (OSError, UnicodeDecodeError):
         return None
     return match.group(1) if match else None

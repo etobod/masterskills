@@ -3,7 +3,7 @@
 
     leftover.py --plan <plan path> --part errors|old --record loc/tmp/failure.json
     leftover.py --plan <plan path> --part errors|look --text "<the entry>"
-    leftover.py --source "loc-debug: <bug>" --part errors --record loc/tmp/failure.json
+    leftover.py --quick <NNN> --part errors --record loc/tmp/failure.json
     leftover.py --ci-run <databaseId>
 
 Every loop that fixes in rounds (the plan check, the review, loc-qa's tests, loc-debug)
@@ -27,8 +27,9 @@ test or screenshot that can be run here settles it>`: one that can is run first.
 is refused, `problems` names what lacks: complete it and run again. An entry an open file already
 has gets one `seen again` line there, `"known": true`, and nothing is written twice.
 
-Work outside a plan (`loc-debug`) names itself with `--source` in place of `--plan`; its file
-is found by that `**Source:**`.
+Work outside a plan names itself with `--source` in place of `--plan`; its file is found by that
+`**Source:**`. A `loc-debug` run gives the number of its open quick, `--quick`: the Source is then
+`quick <NNN> — <its title>`.
 
 A failing test is a record (`--record`, always for `old`): a JSON file with the keys that
 `failure_signature.py --keys` prints. Its signature is worked out here, and an open file of any
@@ -60,6 +61,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import course  # noqa: E402
 import failure_signature  # noqa: E402
+from inbox_summary import read_title  # noqa: E402
 
 PARTS = {"errors": "## Errors", "old": "## Errors", "look": "## To look at"}
 STUCK_PART = "### What remains"
@@ -180,6 +182,12 @@ def find(project: Path, kind: str, plan_name: str = "", source_text: str = ""):
         if source and (plan_name in source.group(1) if plan_name else source.group(1).strip() == source_text.strip()):
             return path
     return None
+
+
+def quick_source(path: Path) -> str:
+    """The `**Source:**` of what a quick leaves: its number and title, readable once the quick is in `done/`."""
+    title = re.sub(r"^\d+\s*—\s*", "", read_title(path))
+    return f"quick {path.name.split('-', 1)[0]} — {title}"
 
 
 def slug_of(text: str) -> str:
@@ -326,7 +334,8 @@ def main() -> int:
                         default=Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()))
     whose = parser.add_mutually_exclusive_group(required=True)
     whose.add_argument("--plan", help="the plan's path, in loc/inbox/ or loc/inbox/done/")
-    whose.add_argument("--source", help="work outside a plan, e.g. 'loc-debug: <bug>'")
+    whose.add_argument("--source", help="work outside a plan, in a few words")
+    whose.add_argument("--quick", metavar="NNN", help="the number of the open quick of a loc-debug run")
     whose.add_argument("--ci-run", metavar="ID", help="the databaseId of a failed GitHub Actions run")
     parser.add_argument("--part", choices=sorted(PARTS))
     what = parser.add_mutually_exclusive_group()
@@ -347,6 +356,12 @@ def main() -> int:
         parser.error("a failing test is never `look`")
     project = args.project.resolve()
     plan_path = None
+    if args.quick:
+        found = sorted((project / "loc" / "inbox").glob(f"{args.quick}-quick-*.md"))
+        if not found:
+            print(json.dumps({"error": f"no open quick {args.quick} in loc/inbox/"}))
+            return 1
+        args.source = quick_source(found[0])
     if args.plan:
         plan_path = plan_file(project, args.plan)
         if plan_path is None:

@@ -143,6 +143,7 @@ In English. Its first line is the status, its last line `End of report.`; nothin
 
 - `Status: done`: the plan is written and gated;
 - `Status: waiting: questions`: each `question` file (a `PRD:` or `Pick:` question, an architect escalation, a stuck gate's) with what to ask in one line. Before returning, add your research and these files to the note (your agent's rule 3), so a fresh planner can go on;
+- Told to stop: `**Stopped:** <next action>` in the note, removed when you go on; without it `loc-debug` may not start.
 - `Status: stopped: <what is missing>`: a tool or access you do not have; or `technical — <summary>`: a worker's report outside the gate lost for good, the next step in the note. A lost `pm` stops nothing: the queue stays, the report says so.
 
 Then, briefly:

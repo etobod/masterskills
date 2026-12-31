@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Commit what a plan changed, once, at the end of the plan. Never pushes.
+"""Commit what a plan or a `loc-debug` run changed, once, at its end. Never pushes.
 
 The files are those changed between the plan's first snapshot
 (`milestones[0].start` in the state file) and the working tree now, `loc/`
@@ -17,10 +17,15 @@ directory is named with `--add <dir>` (the plan's own work) or `--leave <dir>`
     commit_plan.py --state loc/state/018.json --skip "CLAUDE.md: the user commits"
     commit_plan.py --state loc/state/018.json --message "feat(export): add CSV export" --unmet "AC-03,AC-05"
 
+    commit_plan.py --quick 031 --message "fix(export): keep the last row"
+
+`--quick`, after `quick_debug.py close`: the same for one `loc-debug` run, from the snapshot its quick took at the
+start (`**Start:**`); refused when the user declined the commit or the quick is not finished.
+
 `--unmet` names the acceptance criteria the plan closed without meeting: the commit's
 body gets the line `Unmet: AC-03, AC-05`, so `git log` shows them.
 
-Records `commit` in the state file: the new hash (HEAD, with "already": true, when
+Records `commit` in the state file (`**Commit:**` in a quick): the new hash (HEAD, with "already": true, when
 the plan's changes were committed during the plan), "none" when the plan changed
 no file outside `loc/`, or "skipped: <reason>".
 
@@ -43,8 +48,23 @@ CONVENTIONAL = re.compile(r"^(feat|fix|docs|style|refactor|perf|test|build|ci|ch
 AI_MENTION = re.compile(r"co-authored-by|\bclaude\b|anthropic|\bai\b|\bllm\b|generated (by|with)", re.IGNORECASE)
 
 
+def load_quick(path: Path) -> dict:
+    """What a closed quick says, in the shape of a state file."""
+    head = dict(re.findall(r"(?m)^\*\*(Start|Commit|Status):\*\*[ \t]*(.*)$", path.read_text(encoding="utf-8")))
+    if not head.get("Status", "").startswith(("done", "abandoned")):
+        raise ValueError(f"{path.name} is not closed yet (quick_debug.py close)")
+    if head.get("Commit") != "yes":
+        raise ValueError(f"{path.name}: **Commit:** {head.get('Commit')}: no commit")
+    start = head.get("Start", "none")
+    return {"milestones": [{"start": None if start == "none" else start}]}
+
+
 def record(state_path: Path, data: dict, value: str) -> None:
     data["commit"] = value
+    if state_path.suffix == ".md":
+        text = re.sub(r"(?m)^\*\*Commit:\*\*.*$", lambda _: f"**Commit:** {value}", state_path.read_text(encoding="utf-8"), count=1)
+        state_path.write_bytes(text.encode("utf-8"))
+        return
     state_path.write_bytes((json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
 
 
@@ -62,7 +82,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--project", type=Path,
                         default=Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()))
-    parser.add_argument("--state", type=Path, required=True, help="state file, e.g. loc/state/018.json")
+    whose = parser.add_mutually_exclusive_group(required=True)
+    whose.add_argument("--state", type=Path, help="state file, e.g. loc/state/018.json")
+    whose.add_argument("--quick", metavar="NNN", help="the number of a closed quick of loc-debug")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--message", help="Conventional Commits message in English")
     group.add_argument("--skip", help="why the plan is not committed (the project's CLAUDE.md says so)")
@@ -75,11 +97,18 @@ def main() -> int:
     args = parser.parse_args()
 
     project = args.project.resolve()
-    state_path = args.state if args.state.is_absolute() else project / args.state
     try:
-        data = json.loads(state_path.read_text(encoding="utf-8-sig"))
+        if args.quick:
+            found = [path for folder in ("inbox", "inbox/done") for path in (project / "loc" / folder).glob(f"{args.quick}-quick-*.md")]
+            if not found:
+                raise ValueError(f"no quick {args.quick} in loc/inbox/ or loc/inbox/done/")
+            state_path = found[0]
+            data = load_quick(state_path)
+        else:
+            state_path = args.state if args.state.is_absolute() else project / args.state
+            data = json.loads(state_path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as error:
-        print(json.dumps({"ok": False, "error": f"state file: {error}"}))
+        print(json.dumps({"ok": False, "error": f"{'quick' if args.quick else 'state file'}: {error}"}))
         return 2
 
     if args.skip is not None:
@@ -101,7 +130,7 @@ def main() -> int:
 
     start = (data.get("milestones") or [{}])[0].get("start")
     if not start:
-        print(json.dumps({"ok": False, "error": "milestones[0].start: no first snapshot in the state file"}))
+        print(json.dumps({"ok": False, "error": "no snapshot from the start is recorded (milestones[0].start, or **Start:** in a quick)"}))
         return 2
     try:
         # --no-renames: a renamed file lists its old path too, so its deletion is committed.
