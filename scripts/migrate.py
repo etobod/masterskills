@@ -26,12 +26,12 @@ Step 3 -> 4 (plan priorities):
     `NNN-plan-x.md` -> `NNN-deferred-x.md`, `**Type:** deferred` and a
     `**Deferred:**` line with the first problem; the rest of the text is kept.
 
-Step 4 -> 5 (one manual checks sheet):
+Step 4 -> 5 (manual checks in one file for the user):
   - every open `deferred` file that holds a manual check (`## Why not now` says
-    `user (deferrable)`, or the name says `manual-check`) becomes a point of the sheet
-    `loc/inbox/NNN-U-checks.html` (`checks.py`): its title, the lines of
-    `## What was deferred` as what to look at, the plan from `**Source:**`;
-  - the file moves to `loc/inbox/done/` with `## Resolution` naming the sheet and point.
+    `user (deferrable)`, or the name says `manual-check`) becomes an entry under
+    `## To look at` of one `U` file, `loc/inbox/NNN-U-user-….md`: its title and the lines of
+    `## What was deferred` as what to look at;
+  - the file moves to `loc/inbox/done/` with `## Resolution` naming that file.
 
 Step 5 -> 6 (lighter plan runs: acceptance criteria, one QA step at the end):
   - every open plan (`loc/inbox/NNN-plan-*.md` not done or closed) gets
@@ -65,7 +65,7 @@ Step 7 -> 8 (`format_check.py` P8-01): `loc/PRD.md` and `CLAUDE.md` hold only wh
 the `pm` agent to order the queue.
 
 Prints JSON: {"project", "from", "to", "renamed": [[old, new], ...], "changed": [...], "translate": [...],
-"harvest": bool, "deferred": [[old, new], ...], "checks": [[file, point], ...], "rework": [...],
+"harvest": bool, "deferred": [[old, new], ...], "checks": [[file, U file], ...], "rework": [...],
 "stopped": [[old, new], ...], "regroup": bool, "unmapped": [...], "failed": [...]}
 `from` is null when the project has no `loc/`.
 """
@@ -344,7 +344,9 @@ def step_3_to_4(project: Path, report: dict) -> None:
 
 
 DEFERRED_FILE = re.compile(r"^\d{3,}-(?:U-)?deferred-.*\.md$")
-PLAN_NUMBER = re.compile(r"(?:\bplan[ -]?|^\s*|loc/inbox/)(\d{3,})\b")
+
+
+MANUAL_CHECKS = "migration: manual checks of older plans"
 
 
 def section_text(text: str, heading: str) -> str:
@@ -353,7 +355,7 @@ def section_text(text: str, heading: str) -> str:
 
 
 def step_4_to_5(project: Path, report: dict) -> None:
-    import checks
+    import leftover
     inbox = project / "loc" / "inbox"
     if not inbox.is_dir():
         return
@@ -368,11 +370,11 @@ def step_4_to_5(project: Path, report: dict) -> None:
         what = section_text(text, "What was deferred")
         look = [re.sub(r"^\s*(?:[-*]|\d+[.)])\s+", "", line).strip() for line in what.splitlines()]
         look = [line for line in look if line and not line.startswith("<")] or [f"see {path.name}"]
-        source = re.search(r"(?m)^\*\*Source:\*\*(.*)$", text)
-        plan = PLAN_NUMBER.search(source.group(1)) if source else None
-        result = checks.add_point(project, title, look, plan=plan.group(1) if plan else None)
+        user = (leftover.find(project, "user", source_text=MANUAL_CHECKS)
+                or leftover.create(project, "user", source=MANUAL_CHECKS))
+        leftover.add(user, leftover.PARTS["look"], f"- {title}: {'; '.join(look)}")
         nl = "\r\n" if "\r\n" in text else "\n"
-        resolution = f"{date.today().isoformat()}: moved to the checks sheet `{result['sheet']}`, point {result['point']}."
+        resolution = f"{date.today().isoformat()}: moved to `loc/inbox/{user.name}`, `## To look at`."
         if re.search(r"(?m)^## Resolution[ \t]*\r?$", text):
             text = re.sub(r"(?ms)^## Resolution[ \t]*\r?\n.*?(?=^## |\Z)",
                           lambda _: "## Resolution" + nl + resolution + nl, text, count=1)
@@ -382,7 +384,7 @@ def step_4_to_5(project: Path, report: dict) -> None:
         (inbox / "done").mkdir(exist_ok=True)
         (inbox / "done" / path.name).write_bytes(text.encode("utf-8", errors="surrogateescape"))
         path.unlink()
-        report["checks"].append([path.name, result["point"]])
+        report["checks"].append([path.name, user.name])
 
 
 REWORK = "needs rework (format 6)"

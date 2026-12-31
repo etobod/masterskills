@@ -687,23 +687,27 @@ class ChecksSheetMigrationTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
 
-    def test_manual_checks_become_one_sheet(self):
+    def test_manual_checks_become_one_user_file(self):
         out = self.migrate()
         self.assertEqual((out["from"], out["to"]), (4, 6))
-        self.assertEqual(out["checks"], [["011-deferred-manual-checks.md", 1], ["013-U-deferred-manual-check-sound.md", 2]])
+        self.assertEqual([name for name, _ in out["checks"]],
+                         ["011-deferred-manual-checks.md", "013-U-deferred-manual-check-sound.md"])
         inbox = sorted(p.name for p in (self.project / "loc/inbox").iterdir() if p.is_file())
-        self.assertEqual(inbox, ["012-deferred-faster-import.md", "014-U-checks.html"])
-        sheet = (self.project / "loc/inbox/014-U-checks.html").read_text(encoding="utf-8")
-        for part in ('data-point="1"', 'data-plan="009"', "Manual checks of plan 009",
-                     "M2: the greeting is readable on a phone", "M3: the dark theme has no white flash",
-                     'data-point="2"', "the beep is quiet"):
-            self.assertIn(part, sheet)
-        done = (self.project / "loc/inbox/done/011-deferred-manual-checks.md").read_text(encoding="utf-8")
-        self.assertIn("**Status:** closed", done)
-        self.assertIn("## Resolution\n", done)
-        self.assertIn("moved to the checks sheet `loc/inbox/014-U-checks.html`, point 1.", done)
-        self.assertNotIn("<empty until handled>", done)
-        self.assertIn("point 2.", (self.project / "loc/inbox/done/013-U-deferred-manual-check-sound.md").read_text(encoding="utf-8"))
+        self.assertEqual(len(inbox), 2, inbox)
+        self.assertEqual(inbox[0], "012-deferred-faster-import.md")
+        self.assertRegex(inbox[1], r"^014-U-user-.*\.md$")
+        self.assertEqual({name for _, name in out["checks"]}, {inbox[1]})
+        look = (self.project / "loc/inbox" / inbox[1]).read_text(encoding="utf-8").split("## To look at\n")[1]
+        for part in ("Manual checks of plan 009", "M2: the greeting is readable on a phone",
+                     "M3: the dark theme has no white flash", "the beep is quiet"):
+            self.assertIn(part, look)
+        for name in ("011-deferred-manual-checks.md", "013-U-deferred-manual-check-sound.md"):
+            done = (self.project / "loc/inbox/done" / name).read_text(encoding="utf-8")
+            if name.startswith("011"):  # the other never had a status line
+                self.assertIn("**Status:** closed", done)
+            self.assertIn("## Resolution\n", done)
+            self.assertIn(f"moved to `loc/inbox/{inbox[1]}`, `## To look at`.", done)
+            self.assertNotIn("<empty until handled>", done)
 
         before = {p: p.read_bytes() for p in self.project.rglob("*") if p.is_file()}
         again = self.migrate()

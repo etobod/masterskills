@@ -1,6 +1,6 @@
 ---
 name: loc-qa
-description: Use when the user asks for a QA verdict on a plan or a change ("loc-qa", "loc-qa 018", "is plan 018 tested enough?"), and once at a plan's end, after its review (loc-orchestrate). Writes the e2e tests of what the plan changed, checks that they catch what the review found, fixes tests or code by the golden rule, reviews what no test can reach, runs of the other tests only those the change can break, and ends with APPROVED or NOT APPROVED.
+description: Use when the user asks for a QA verdict on a plan or a change ("loc-qa", "loc-qa 018", "is plan 018 tested enough?"), and once at a plan's end, after its review (loc-orchestrate). Writes the e2e tests of what the plan changed, checks that they catch what the review found, fixes tests or code by the golden rule, reviews what no test can reach, runs the project's qa-* skills the change touches, gives APPROVED or NOT APPROVED, then runs of the other tests only those the change can break.
 argument-hint: "[plan <NNN> | <NNN>] [model]"
 context: fork
 agent: masterskills:qa
@@ -18,7 +18,7 @@ Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`
 
 - **`plan <NNN>` or `<NNN>`**: the plan in `loc/inbox/` or `loc/inbox/done/`, its state `loc/state/<NNN>.json`, its copy of the tests `loc/state/<NNN>/baseline/`.
 - **Nothing**: the plan whose state file has `phase: qa`; if none, the uncommitted changes, without plan checks; what is left goes into your report, not a file.
-- **`model`** anywhere: also run the model-behaviour layer (step 7).
+- **`model`** anywhere: also run the model-behaviour layer (step 8).
 
 Changed files, from the plan's first snapshot (`milestones[0].start`) or, without a plan, from `HEAD`:
 
@@ -40,7 +40,7 @@ For every line `- AC-NN: …` of the plan's `## Acceptance criteria`, `(added in
 
 1. A test of the project's that proves it → keep it, with its name.
 2. None → an e2e test of what the plan changed: expected values from the criterion and `loc/PRD.md`, never copied from the code, whole values matched, following TEST-PLAN (e). A part already has a test file: extend it, never a second one (`references/parts.md`). Every new test enters the e2e plan of `loc/TEST-PLAN.md`.
-3. A criterion no test can check (a look, a feel, a real device) → `for a person`: `leftover.py --part look` (step 8), with the steps and what to look at.
+3. A criterion no test can check (a look, a feel, a real device) → `for a person`: `leftover.py --part look` (step 9), with the steps and what to look at.
 
 Something new in the product: extend section (b) of `loc/TEST-PLAN.md`.
 
@@ -48,7 +48,7 @@ Something new in the product: extend section (b) of `loc/TEST-PLAN.md`.
 
 Before any code is fixed. When `loc/state/<NNN>/findings.json` is there, follow `references/findings.md`: for each finding it runs the tests that cover it on the code as it is and corrects the tests, never the code. No code is broken on purpose, no older code is brought back.
 
-**A passed test counts only for the code it ran on.** That code changed since: run it again (step 7 does that, once). Otherwise never.
+**A passed test counts only for the code it ran on.** That code changed since: run it again (step 8 does that, once). Otherwise never.
 
 ## 4. Run the tests of the change, fix by the golden rule
 
@@ -57,11 +57,11 @@ Run the tests of step 2 not run yet. One round: fix, then run, by name, only the
 **Which one is wrong**, before anything is changed:
 
 - A test validated in step 3: the code. Fix the code, no second verdict.
-- Any other failing test: the `judge` agent, with the test, its output, the plan path, `loc/PRD.md` and `CLAUDE.md`, names `test` or `code` and quotes the criterion. Fix only that one. `question`: `--part questions` (step 8), unfixed, its criterion `not met`.
+- Any other failing test: the `judge` agent, with the test, its output, the plan path, `loc/PRD.md` and `CLAUDE.md`, names `test` or `code` and quotes the criterion. Fix only that one. `question`: its own file (step 9), unfixed, its criterion `not met`.
 
 A failing test is never "enough".
 
-**Rounds.** 1–3 alone. Before each of rounds 4–6 the `architect` agent in Triage mode gets the failures left, the plan path and the rounds so far, and says per error `continue` (it says how to fix it) or `stuck`. Stuck, or still failing after round 6: step 8, its criterion `not met`, its finding `left`. No round 7.
+**Rounds.** 1–3 alone. Before each of rounds 4–6 the `architect` agent in Triage mode gets the failures left, the plan path and the rounds so far, and says per error `continue` (it says how to fix it) or `stuck`. Stuck, or still failing after round 6: step 9, its criterion `not met`, its finding `left`. No round 7.
 
 A finding whose test passes now: status `tested`. Never weaken, skip or delete a test, nor move an expected value toward the code, to make it pass.
 
@@ -69,7 +69,17 @@ A finding whose test passes now: status `tested`. Never weaken, skip or delete a
 
 The findings step 3 moved here, and the plan's changes no test can cover: `references/findings.md`, "What no test reaches". Neither: skip. Then no finding is `open`.
 
-## 6. Checks of the tests, then the verdict
+## 6. The project's `qa-*` skills
+
+Each `.claude/skills/qa-*/SKILL.md` whose `qa-paths:` globs match a changed file → `Skill(skill: "<name>")` with those files. It must end with a clear **PASS** or **FAIL**; neither: FAIL. A FAIL goes to the `judge` with the plan's diff (step 1's command again), which names the cause:
+
+- `plan broke it`, or `unclear`: fix the code by the golden rule (step 4).
+- `changed on purpose`: update the check in the skill to the plan. That does not weaken it.
+- `not the plan`: an old error (`--part old`, step 9).
+
+Nothing matches → **INFO** "no matching changes". No `qa-paths:` → never run, **INFO** "available, not run", plus once: "add `qa-paths:` to its header". A check that a parts map test already makes → **OVERLAP**, with the skill's `file:line` and the test: remove the check from the skill, keep the test.
+
+## 7. Checks of the tests, then the verdict
 
 **Against the copy**, with a plan and a copy:
 
@@ -77,13 +87,13 @@ The findings step 3 moved here, and the plan's changes no test can cover: `refer
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/test_baseline.py --plan <NNN> --compare
 ```
 
-For each `changed` or `removed` file, compare it with `loc/state/<NNN>/baseline/files/<path>`: a removed or loosened assertion, a new skip or expected-failure marker, or a deleted test is **FAIL** unless the plan's `## Resolution`, a deviation or the judge's word gives the reason. No copy: **INFO** "no baseline".
+For each `changed` or `removed` file, compare it with `loc/state/<NNN>/baseline/files/<path>`: a removed or loosened assertion, a new skip or expected-failure marker, or a deleted test is put back from there (that test, never the whole file) and run, unless the plan's `## Resolution`, a deviation or the judge's word gives the reason. It fails: fix the code by the golden rule (step 4). No copy: **INFO** "no baseline".
 
 **Tests run the real code**: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/test_copies.py` lists test functions that copy a function of the code. A copy in a test this plan wrote or changed: rewrite it to import the real code (a script inside a page: read the page, run its `<script>` text, e.g. Node `vm.runInContext`). A deliberate mock or untouched copy → **INFO**.
 
-**The verdict is decided here** and step 7 never changes it: **APPROVED** only when nothing is FAIL or went to `--part errors`, no failing test waits on a question and every test of the change could run.
+**The verdict is decided here** and step 8 never changes it. **NOT APPROVED** only when steps 1–7 left an entry in `--part errors`, a failing test that waits on a question, a weakened test not put back, or a test of the change that could not run; otherwise **APPROVED**. Old errors, challenged decisions and what a person must look at do not count.
 
-## 7. The other tests the change can break
+## 8. The other tests the change can break
 
 **Never the whole set**, also when TEST-PLAN says "full", unless the change reaches every test (say why). From the files changed since the plan's start, your fixes included, choose **single tests, by name, never a whole file**: those that check behaviour the change touches (grep; parts map rows, `e2e:` too), and `ui_check.py` on changed pages. Cannot tell: leave it out. A test that passed in steps 3–4 is chosen only when the code it ran on changed since.
 
@@ -94,15 +104,13 @@ Run them by layer (TEST-PLAN (a)); a command without selection runs when one of 
 - **CI only**: do not run; **INFO** "CI only".
 - **Model behaviour**: only with `model`; otherwise **SKIPPED** "not requested". Compare it with the last line of `loc/state/qa-history.log`, append one: `<date> <plan or -> <layer> <result summary>`. Result: **INFO**.
 
-Each failing test goes to the `judge` with its output, the plan path and the plan's diff (step 1's command again). It names the cause:
+Each failing test goes to the `judge` with its output, the plan path and the plan's diff. It names the cause:
 
 - `plan broke it`, or `unclear`: fix the code by the golden rule (step 4). Run again the failed tests, and a passed one only when the fix changed its code.
 - `changed on purpose`: update the test to the plan; name the criterion in the report. That does not weaken it.
-- `not the plan`: unfixed, `--part old` (step 8), and in the report `old error, not caused by this plan: <test>`.
+- `not the plan`: unfixed, `--part old` (step 9), and in the report `old error, not caused by this plan: <test>`.
 
-A test changed here: step 6's comparison again; one loosened without the judge's word is put back.
-
-**Project `qa-*` skills**: each `.claude/skills/qa-*/SKILL.md` whose `qa-paths:` globs match a changed file → `Skill(skill: "<name>")` with them; its report decides **PASS** or **FAIL**, a FAIL goes to the `judge` as above. Nothing matches → **INFO** "no matching changes"; no `qa-paths:` → **INFO** "available, not run", plus once: "add `qa-paths:` to its header". A check that a parts map test already makes → **OVERLAP**, with the skill's `file:line` and the test (`CLAUDE.md` `## Tests`), fixed by removing the check from the skill, never the test.
+A test changed here: step 7's comparison again.
 
 Then measure the suite (`--tests`: its paths):
 
@@ -112,18 +120,24 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/suite_size.py --record <NNN or 
 
 `due: true` → row **INFO** `suite review due` with its `reason`, also in the report.
 
-## 8. What is left
+## 9. What is left
 
 With a plan, each point goes to its file; never pick the file yourself:
 
 ```sh
-sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --plan <plan path> --part errors --text "<test> — <failure line>; judge: <its word and reason>"
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --plan <plan path> --part errors --text "<test> — <failure line>; judge: <its word and reason>; suggest: <what to do>"
 ```
 
-`--part old` for an old error (always the `U` file), `--part look` for what a person must see, `--part questions` for a `question` with the judge's recommended text. A failure an open `loc/inbox/*-U-user-*.md` already lists (the same test): add `--file <that file>`, so it stays in one file.
+`--part old` for an old error (always the `U` file), `--part look` for what a person must see. A failure an open `loc/inbox/*-U-user-*.md` already lists (the same test): add `--file <that file>`, so it stays in one file.
+
+Each `question` gets its own file, never two in one, filled with the problem, where it is and the options, the judge's recommended first:
+
+```sh
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type question --slug "<few words>" --title "<the question>" --source "<plan path>" --by judge
+```
 
 Then `loc/PATTERNS.md`: each command that failed and worked another way, each lesson, `✅` and `❌` with **When to use**; correct an entry proved wrong. No limit on entries.
 
-## 9. Report
+## 10. Report
 
-Return: step 6's verdict; your rounds (the most any one error took); each criterion `met`, `not met` or `for a person`; each FAIL, SKIPPED and OVERLAP with its reason; tests written; the tests run in step 7, how many test files were left out; the findings by outcome (`3 tested, 1 untested, 1 left`); the file `leftover.py` named. The caller records the `qa` gate; do not edit the state file.
+Return: step 7's verdict; your rounds (the most any one error took); each criterion `met`, `not met` or `for a person`; each FAIL, SKIPPED and OVERLAP with its reason; tests written; the tests run in step 8, how many test files were left out; the findings by outcome (`3 tested, 1 untested, 1 left`); the file `leftover.py` named, each `question` file. The caller records the `qa` gate; do not edit the state file.

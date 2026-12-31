@@ -5,8 +5,8 @@ The number is max(NNN in `loc/inbox/` and `loc/inbox/done/`) + 1, zero-padded to
 digits; an empty inbox gives `001`. Never count files by hand: counting gives
 repeated numbers once files move to `loc/inbox/done/`.
 
-A file that waits for the user carries `U` after its number: `question`, `brainstorm` and `user`
-always, `deferred`, `review` and `stuck` with `--user`, a `plan` never.
+A file that waits for the user carries `U` after its number: `question` (one per question),
+`brainstorm` and `user` (one per plan), no other type.
 
 With `--type` and `--title` (and `--slug`, else made from the title) the file
 `loc/inbox/NNN-[U-]<type>-<slug>.md` is
@@ -15,9 +15,8 @@ current time filled in. An existing file is never overwritten. `--what`, `--why`
 `--when` fill the sections of a `deferred` file in the same step, so it is never
 left as the empty template; for a type without that section they are an error.
 
-One brainstorm is active at a time, an approved one too until it is planned: while `loc/inbox/`
-holds one, `--type brainstorm` creates nothing, names it in `path` and exits 1. `--separate`
-with the user's words asking for another one creates it, and keeps the words in Source.
+One brainstorm waits for the user's approval at a time: while `loc/inbox/` holds an open one,
+`--type brainstorm` creates nothing, names it in `path` and exits 1. An approved one is work to plan.
 
 `--hidden` makes the brainstorm `loc-planning` writes from a text or a talk: approved from the start, without
 `U`, never the active one, whatever other brainstorm is open. While an earlier hidden one is not planned yet
@@ -47,6 +46,7 @@ TYPES = ["brainstorm", "plan", "question", "deferred", "review", "stuck", "user"
 USER_TYPES = {"question", "brainstorm", "user"}  # always wait for the user when created
 NUMBER = re.compile(r"^(\d{3,})-")
 BRAINSTORM = re.compile(r"^\d{3,}-(?:U-)?brainstorm-")
+STATUS = re.compile(r"^\*\*Status:\*\*\s*(.*)$", re.M)
 SECTIONS = {"what": "What was deferred", "why": "Why not now", "when": "When to return"}
 
 
@@ -69,10 +69,17 @@ def next_number(project: Path) -> str:
     return f"{max(numbers, default=0) + 1:03d}"
 
 
+def is_open(path: Path) -> bool:
+    """Not approved yet; a file whose status cannot be read counts as open."""
+    status = STATUS.search(path.read_text(encoding="utf-8", errors="replace"))
+    return not (status and status.group(1).lower().startswith(("approved", "closed")))
+
+
 def open_brainstorms(project: Path, hidden: bool) -> list[str]:
+    """The hidden ones not planned yet, or the user's one not approved yet."""
     inbox = project / "loc" / "inbox"
     return sorted(path.relative_to(project).as_posix() for path in inbox.glob("*.md")
-                  if BRAINSTORM.match(path.name) and is_hidden(path) == hidden)
+                  if BRAINSTORM.match(path.name) and is_hidden(path) == hidden and (hidden or is_open(path)))
 
 
 def slugify(text: str) -> str:
@@ -95,10 +102,6 @@ def main() -> int:
     parser.add_argument("--source", default="conversation", help="where it came from (Source)")
     parser.add_argument("--by", help="who created the file (Created by), or for a question who weighed its options "
                         "(Recommended by), e.g. 'loc-orchestrate', 'architect (Triage)'")
-    parser.add_argument("--user", action="store_true",
-                        help="mark a deferred, review or stuck file as waiting for the user (U)")
-    parser.add_argument("--separate", metavar="WORDS",
-                        help="the user's own words asking for another brainstorm while one is active")
     parser.add_argument("--hidden", action="store_true",
                         help="the brainstorm loc-planning makes from the user's words: approved, never the active one")
     parser.add_argument("--new-matter", action="store_true",
@@ -117,32 +120,25 @@ def main() -> int:
             parser.error("--type needs --title")
         if not (args.by and args.by.strip()):
             parser.error("--type needs --by: who created the file, or who recommends for a question")
-        if args.user and args.type == "plan":
-            parser.error("--user: a plan never waits for the user")
-        words = " ".join((args.separate or "").split())
-        if args.separate is not None and (args.type != "brainstorm" or not words):
-            parser.error("--separate: only for a brainstorm, with the user's words asking for it")
-        if (args.hidden and (args.type != "brainstorm" or words)) or (args.new_matter and not args.hidden):
-            parser.error("--hidden: only for a brainstorm, without --separate; --new-matter only with --hidden")
+        if (args.hidden and args.type != "brainstorm") or (args.new_matter and not args.hidden):
+            parser.error("--hidden: only for a brainstorm; --new-matter only with --hidden")
         if args.hidden and not args.new_matter and (waiting := open_brainstorms(project, hidden=True)):
             print(json.dumps({"path": waiting[-1], "title": read_title(project / waiting[-1]), "waiting": waiting,
                               "created": False, "error": "unplanned hidden brainstorm",
                               "message": "The same matter: plan this file, its planning was cut. Another matter: "
                                          "run the command again with --new-matter."}))
             return 1
-        if args.type == "brainstorm" and not words and not args.hidden and (
+        if args.type == "brainstorm" and not args.hidden and (
                 active := open_brainstorms(project, hidden=False)):
             print(json.dumps({"path": active[-1], "active": active, "created": False, "error": "active brainstorm",
-                              "message": "Continue it: a new topic is a `### ` heading under its `## Notes`; an "
-                                         "approved one goes back to open (inbox_owner.py --user). Only when the user "
-                                         "asked for a separate one: --separate \"<their words>\"."}))
+                              "message": "Continue it: a new topic is a `### ` heading under its `## Notes`. "
+                                         "A new one only after the user approves this one."}))
             return 1
-        source = f'{args.source}; separate, the user: "{words}"' if words else args.source
         slug = slugify(args.slug or args.title)
         if not slug:
             parser.error(f"{'--slug' if args.slug else '--title'} has no usable characters for the file name; "
                          "give --slug in ASCII")
-        marker = "U-" if args.user or (args.type in USER_TYPES and not args.hidden) else ""
+        marker = "U-" if args.type in USER_TYPES and not args.hidden else ""
         rel = f"loc/inbox/{number}-{marker}{args.type}-{slug}.md"
         path = project / rel
         if path.exists():
@@ -150,7 +146,7 @@ def main() -> int:
             return 1
         text = (TEMPLATES / f"{args.type}.md").read_text(encoding="utf-8")
         for key, value in (("{NNN}", number), ("{TITLE}", args.title),
-                           ("{DATE}", now), ("{SOURCE}", source),
+                           ("{DATE}", now), ("{SOURCE}", args.source),
                            ("{BY}", (args.by or "").strip())):
             text = text.replace(key, value)
         for option, heading in SECTIONS.items():

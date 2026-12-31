@@ -1,6 +1,6 @@
 ---
 name: loc-planning
-description: Use when the user asks for a plan, or to turn a brainstorm, review, deferred item, stuck gate, answered question, PRD fragment, a text or what was just talked over into one (e.g. "loc-planning 004", "make a plan from what we agreed"). Makes sure the input is something the user accepted, then starts the planner agent that writes a plan with milestones and acceptance criteria to loc/inbox/, gates it and brings loc/PRD.md and CLAUDE.md up to date with it. Never executes the plan.
+description: Use when the user asks for a plan, or to turn a brainstorm, review, deferred item, stuck gate, answered question, a plan's `user` file, PRD fragment, a text or what was just talked over into one (e.g. "loc-planning 004", "make a plan from what we agreed"). Makes sure the input is something the user accepted, then starts the planner agent that writes a plan with milestones and acceptance criteria to loc/inbox/, gates it and brings loc/PRD.md and CLAUDE.md up to date with it. Never executes the plan.
 argument-hint: "<inbox number or file | PRD fragment | task text>"
 ---
 
@@ -18,10 +18,10 @@ Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`
 
 The planner always gets an inbox file, and its number is the **key** of the run. `$ARGUMENTS` is one of:
 
-- **An inbox number or file**: `brainstorm`, `review`, `deferred`, `stuck`, a `question` answered under `## Resolution` (`loc/inbox/done/`), or a plan marked `**Status:** needs rework (format 6)`, which the planner reworks into a new one.
-- **Anything else**: a text, "as we agreed above", a heading of `loc/PRD.md`, `fix N` (the N-th `enough` line of the last report). When it is about the active brainstorm, that file is the input: record there first what was said since. Otherwise make a hidden brainstorm (below).
+- **An inbox number or file**: `brainstorm`, `review`, `deferred`, `stuck`, a `question` answered under `## Resolution` (`loc/inbox/done/`), a plan's `user` file the user answered or whose errors they want fixed (their words go under its `## Resolution` first), or a plan marked `**Status:** needs rework (format 6)`, which the planner reworks into a new one.
+- **Anything else**: a text, "as we agreed above", a heading of `loc/PRD.md`, `fix N` (the N-th `enough` line of the last report). When it is about the open brainstorm, or an approved one not planned yet, that file is the input: record there first what was said since. Otherwise make a hidden brainstorm (below).
 
-An answered `PRD:` or `Pick:` question whose `**Source:**` names another inbox file is planned from that file. No argument: the active brainstorm; else what this conversation settled; else ask what to plan. An open `question` is not an input.
+An answered `PRD:` or `Pick:` question whose `**Source:**` names another inbox file is planned from that file. No argument: the open brainstorm; else an approved one not planned yet; else what this conversation settled; else ask what to plan. An open `question` is not an input.
 
 ### The hidden brainstorm
 
@@ -64,7 +64,7 @@ A lost report (empty, no `End of report.`) is asked for again from the same agen
 
 ## 4. Questions
 
-Read each `question` file the report names and ask every matter in one `AskUserQuestion` round: its `### ` choices with their options, the recommended option first, named by file, letter and content (`088 A: finish the entry`). A `PRD:` matter is asked in the file's own plain sentences, never with the wording of an entry. Record each answer as core rule 8 says: under `## Resolution`, the file moved to `loc/inbox/done/`, an answer other than the interim option also as a `deferred` file (not for a `PRD:` or `Pick:` question: the planner takes the answer itself).
+Read each `question` file the report names and ask them all in one `AskUserQuestion` round: each file is one question with its options, the recommended option first, named by file, letter and content (`088 A: finish the entry`). A `PRD:` question is asked in the file's own plain sentences, never with the wording of an entry. Record each answer as core rule 8 says: under `## Resolution`, the file moved to `loc/inbox/done/`, an answer other than the interim option also as a `deferred` file (not for a `PRD:` or `Pick:` question: the planner takes the answer itself).
 
 A `PRD:` or `Pick:` question left unanswered: no resume; report it. Otherwise resume the same agent with `SendMessage`: `Input: <key>`, the answered files, and "continue from the note". Only a `SendMessage` that fails (the agent is gone) starts one fresh planner with the same prompt as §3: it goes on from the note. Its report goes back to §3's list, a lost one handled there.
 

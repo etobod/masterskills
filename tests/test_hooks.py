@@ -42,7 +42,7 @@ class PluginCommandsTest(unittest.TestCase):
             f"{PY_SH} scripts/mutate.py backup app.py",
             f"{PY_SH} scripts/mutate.py restore",
             f"{PY_SH} scripts/test_baseline.py --plan 007",
-            f"{PY_SH} scripts/checks.py --rate --ok 1 3 --fix 2 \"the shadow is too strong\"",
+            f"{PY_SH} scripts/leftover.py --plan loc/inbox/007-plan-x.md --part look --text \"the shadow\"",
             'date "+%Y-%m-%d %H:%M"',
             "mv loc/inbox/001-question-a.md loc/inbox/done/",
             "mv loc/inbox/001-question-a.md loc/inbox/done/001-question-a.md",

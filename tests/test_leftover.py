@@ -76,11 +76,24 @@ class LeftoverTest(unittest.TestCase):
     def test_parts_land_under_their_own_heading(self):
         cwd = project(self)
         leftover(cwd, "look", "open the page and check the colours")
-        result = leftover(cwd, "questions", "### Which format?\n- **A (recommended)** — CSV\n- **B** — JSON")
-        path = cwd / result["file"]
+        path = cwd / leftover(cwd, "errors", "`app.py:4` — drops a row")["file"]
         self.assertIn("- open the page and check the colours", section(path, "## To look at"))
-        self.assertIn("### Which format?", section(path, "## Questions"))
-        self.assertNotIn("Which format", section(path, "## Errors"))
+        self.assertIn("- `app.py:4`", section(path, "## Errors"))
+        self.assertNotIn("colours", section(path, "## Errors"))
+
+    def test_a_question_never_goes_into_the_user_file(self):
+        cwd = project(self)
+        self.assertNotEqual(leftover(cwd, "questions", "### Which format?")["code"], 0)
+        self.assertFalse(list((cwd / "loc" / "inbox").glob("*-U-*")))
+        self.assertNotIn("## Questions", (ROOT / "templates/loc/inbox/user.md").read_text(encoding="utf-8"))
+        for path in [*ROOT.glob("skills/**/*.md"), *ROOT.glob("agents/*.md"), *ROOT.glob("rules/*.md")]:
+            self.assertNotIn("--part questions", path.read_text(encoding="utf-8"), path.name)
+
+    def test_what_a_person_must_see_goes_there_and_no_work_waits(self):
+        read = lambda name: (ROOT / name).read_text(encoding="utf-8")
+        self.assertIn("leftover.py --part look", read("skills/loc-orchestrate/references/qa.md"))
+        self.assertIn("`## To look at` are never asked", read("skills/loc-orchestrate/SKILL.md"))
+        self.assertIn("-U-user-", read("skills/loc-director/SKILL.md"))
 
     def test_in_a_course_errors_go_to_a_stuck_file(self):
         cwd = project(self, course=True)
@@ -90,10 +103,9 @@ class LeftoverTest(unittest.TestCase):
         self.assertIn("- `app.py:4`", section(cwd / result["file"], "## Left after round 6"))
         self.assertFalse(list((cwd / "loc" / "inbox").glob("*-U-*")))
 
-    def test_in_a_course_look_and_questions_still_go_to_the_user(self):
+    def test_in_a_course_look_still_goes_to_the_user(self):
         cwd = project(self, course=True)
         self.assertEqual(leftover(cwd, "look", "check the colours")["kind"], "user")
-        self.assertEqual(leftover(cwd, "questions", "### Which format?\n- **A (recommended)** — CSV")["kind"], "user")
 
     def test_an_old_error_goes_to_the_user_also_in_a_course(self):
         cwd = project(self, course=True)

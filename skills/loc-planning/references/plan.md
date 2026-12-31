@@ -21,7 +21,7 @@ The key is the number of the input, a file in `loc/inbox/` (an answered `questio
 
 ## 3. The judge decides which findings become work
 
-**Required** when the input holds review findings: a `review`; a `stuck` section `## Left after round 6`, its findings under `### What remains` (older runs: `## qa`, `## M<n> code-review`, `## final-review`); and every `deferred`, whatever it holds (review findings, observations from a manual check, or a `fix` deferred earlier: the PRD may have changed since). A `## plan gate` or `## M<n>` section of a `stuck` is planned as usual. A plan that takes every leftover finding ends in the same stuck gates. The judge decides what is worth a plan, not the user and not you. For a plan from a `review`, `check_plan.py` fails every finding that is neither in a milestone nor in `## Review notes`.
+**Required** when the input holds review findings: a `review`; a `stuck` section `## Left after round 6`, its findings under `### What remains` (older runs: `## qa`, `## M<n> code-review`, `## final-review`); and every `deferred`, whatever it holds (review findings, observations from a manual check, or a `fix` deferred earlier: the PRD may have changed since). The entries of a `user` file need no judge: the user asked for them (`<NNN> #<n>`, in the order of its `## Errors`). Take each one their words cover, of `## To look at` only what they say is wrong; no words but "plan it": every error. A `## plan gate` or `## M<n>` section of a `stuck` is planned as usual. A plan that takes every leftover finding ends in the same stuck gates. The judge decides what is worth a plan, not the user and not you. For a plan from a `review`, `check_plan.py` fails every finding that is neither in a milestone nor in `## Review notes`.
 
 1. Number the findings: `<input NNN> #<n>`, in the order of the lines under the input's `## Findings` (`003 #1`, `003 #2`…). List each with `file:line` and category. Check each against the code as it is now; one already fixed gets one line under the input's `## Resolution` (`- 003 #4 already fixed: app.py:40`), never in the plan.
 2. **Every finding goes to the judge**, Suggestions and Unrealistic ones too (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/gates.md`). An observation from a manual check has no category: it was seen in real use, so it goes as Non-blocking, with the `file:line` it names, if any.
@@ -43,9 +43,9 @@ The last form is an observation from a manual check: no `file:line` when it name
 
 ## 4. Unknowns become questions, not holes
 
-**What works today is cited, never asked.** A matter the code, `loc/PRD.md`, `CLAUDE.md` or a mockup already answers is no question: cite the `file:line` in `## Code context` and go on. Each `###` matter of a `question` file starts with the line `New: <what the input adds that nothing answers, and why the code, the PRD or a mockup does not>`; the architect rejects one without it.
+**What works today is cited, never asked.** A matter the code, `loc/PRD.md`, `CLAUDE.md` or a mockup already answers is no question: cite the `file:line` in `## Code context` and go on. Each `question` file starts its Question with the line `New: <what the input adds that nothing answers, and why the code, the PRD or a mockup does not>`; the architect rejects one without it.
 
-Anything else you would ask the user goes **before** the plan is written to the `architect` agent in Decide mode (context, options with cost, your recommendation). **decide**: its ruling line goes into `## Risks and decisions`. **cited**: its `file:line` goes into `## Code context`. **escalate**: extend a similar open `question` file, or create one with the script (below; `--type question --by "architect (Decide)"`) with its options; the plan proceeds on the recommendation (`→ loc/inbox/NNN-U-question-…`, interim option A), and your report names the file. Stop without a plan, with `Status: waiting: questions`, only if that interim choice would be expensive to undo.
+Anything else you would ask the user goes **before** the plan is written to the `architect` agent in Decide mode (context, options with cost, your recommendation). **decide**: its ruling line goes into `## Risks and decisions`. **cited**: its `file:line` goes into `## Code context`. **escalate**: one `question` file per question, never two in one, made with the script (below; `--type question --by "architect (Decide)"`), with its options; the plan proceeds on the recommendation (`→ loc/inbox/NNN-U-question-…`, interim option A), and your report names the file. Stop without a plan, with `Status: waiting: questions`, only if that interim choice would be expensive to undo.
 
 ## 5. Write the plan
 
@@ -79,6 +79,7 @@ A milestone is a **build** milestone unless the requirement is a number to impro
 
 - **A brainstorm** with `## Acceptance criteria`: copy those of the decisions the plan covers, with the same number and source (`- AC-03 (B-02): …`); `check_plan.py` fails one left out. A brainstorm split into several plans: each takes those of its decisions. An older brainstorm without them: drafted, one per thing its decisions change.
 - **A `review`, `deferred` or `stuck`**: derived from the `fix` findings, one per finding (`- AC-02 (003 #1): …`). A `deferred` the user caused (a rejected criterion, an answer other than the interim option) and its criteria went back to them: name it in your report as a question. A `stuck` replanned: keep the original plan's criteria that are not met yet, with their numbers.
+- **A `user` file**: one per entry taken (`- AC-02 (031 #1): …`), no question.
 - **An answered question**: derived from the answer, no question.
 - **A plan marked `needs rework`**: its criteria: each `K<n>` of its milestones becomes an `AC-NN`, no question.
 
@@ -119,6 +120,8 @@ Then close the input, also after a plan that did not pass the gate. Take the dat
 2. Set `**Status:**` to `closed <date>`.
 3. Move it to `loc/inbox/done/` under the same name.
 4. Point the plan's `**Source:**` to `loc/inbox/done/<name>`.
+
+A `user` file: each entry taken ends with `→ plan <NNN>`; close it only when no entry is left without a plan or an answer.
 
 A `question` with an empty `## Resolution` is not closed: it stays open and the plan only refers to it.
 

@@ -26,13 +26,13 @@ A milestone with `**Kind:** search` runs the search loop of `references/search.m
 ## 3. Deviations from the plan
 
 - **Rules 1–3** (a bug, a missing critical piece like validation, a blocker like a missing dependency): fix it, record a deviation, carry on.
-- **A blocker only the user can remove** (a file outside the project is gone): `leftover.py --part questions` at once (`references/qa.md`, the golden rule), its file added to `questions`; the milestone `stuck`, then the next one.
+- **A blocker only the user can remove** (a file outside the project is gone): a `question` file at once (`references/qa.md`, "A question"), added to `questions`; the milestone `stuck`, then the next one.
 - A step of this procedure you skipped (the review, `loc-qa`) is not a deviation: go back and do it.
-- **Rule 4** (architecture: a new component, a changed interface or data model, a different library): call the `architect` agent in Decide mode with options, costs and your recommendation; record the deviation with its ruling (a `cited` one with its `file:line`), or, when it escalates, with its options and its recommendation through `leftover.py --part questions` (the plan's one U file), and continue on the recommendation.
+- **Rule 4** (architecture: a new component, a changed interface or data model, a different library): call the `architect` agent in Decide mode with options, costs and your recommendation; record the deviation with its ruling (a `cited` one with its `file:line`), or, when it escalates, with its options and its recommendation in a `question` file, and continue on the recommendation.
 
 ## 4. Questions and when to stop
 
-`questions` in the state file lists what waits for the user, each `{"file": "<the plan's U file>", "ask": "<one line>"}`; only a matter in its `## Questions` part that the work waits for goes there. `loc-orchestrate` asks them in one round, records the answers, empties the list and starts you again.
+`questions` in the state file lists what waits for the user, each `{"file": "<the question file>", "ask": "<one line>"}`; only a question the work waits for goes there. `loc-orchestrate` asks them in one round, records the answers, empties the list and starts you again.
 
 Stop, with the report below, only in these cases:
 
@@ -48,7 +48,7 @@ A failed gate ends in `stuck`, not in a stop. Before stopping, `next_action` say
 3. **Close the plan**, always: first close what it resolved (`references/stuck.md`); then `**Status:**` → `done <date>`, moved to `loc/inbox/done/` with `mv`. Under `## Resolution`: `done <date>`, one line per milestone (`M1 ✅`, or `M2 ⚠️ → loc/inbox/NNN-U-user-…`), deviations, every criterion `not met` (`Unmet: AC-03 — <why>`) and the U file of what is left. Update `plan` in the state file, set `phase: journal`.
 4. **Patterns.** Add to `loc/PATTERNS.md` what failed during the plan and worked another way (rule 10), no limit on entries.
 5. **Journal**, in a clean context: `Agent(subagent_type: "masterskills:journal", prompt: "Plan: <plan path in loc/inbox/done/>\nState: loc/state/<NNN>.json\nPlugin: ${CLAUDE_PLUGIN_ROOT}")`. It writes the plan's diary entry, nothing else.
-6. **Commit** the plan's files, never push: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/commit_plan.py --state loc/state/<NNN>.json --message "<type(scope): summary>"`, with `--unmet "AC-03,AC-05"` when a criterion is `not met`, or `--skip "<reason>"` when the project's `CLAUDE.md` says the user commits. A new directory git tracks nothing in stops it: run again with `--add <dir>` for the plan's own work or `--leave <dir>` for files it did not make, then `leftover.py --part questions` asks whether `<dir>` goes into `.gitignore`. Rejected: report it, never bypass. Then `phase: done`.
+6. **Commit** the plan's files, never push: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/commit_plan.py --state loc/state/<NNN>.json --message "<type(scope): summary>"`, with `--unmet "AC-03,AC-05"` when a criterion is `not met`, or `--skip "<reason>"` when the project's `CLAUDE.md` says the user commits. A new directory git tracks nothing in stops it: run again with `--add <dir>` for the plan's own work or `--leave <dir>` for files it did not make, then a `question` file asks whether `<dir>` goes into `.gitignore`. Rejected: report it, never bypass. Then `phase: done`.
 
 ## 6. Report
 
@@ -60,4 +60,4 @@ Status: done | waiting: questions | stopped: permissions — <what is missing>
 End of report.
 ```
 
-The report, briefly: the commit, the milestones built, the review and QA rounds, deviations, new inbox files, the QA verdict with each acceptance criterion met, not met or for a person, each `old error, not caused by this plan: <test>`, every criterion `added in run` (the user may reject one: it becomes a `deferred` file), the plan's U file with what it holds, the cost line. Then **Judge: enough**: every `enough` line, numbered in plan order, grouped by its PRD point. Waiting: what you need and what you do after the answers.
+The report, briefly: the commit, the milestones built, the review and QA rounds, deviations, new inbox files, the QA verdict with each acceptance criterion met, not met or for a person, each `old error, not caused by this plan: <test>`, every criterion `added in run` (the user may reject one: it becomes a `deferred` file), the plan's U file with what it holds, each open `question` file, the cost line. Then **Judge: enough**: every `enough` line, numbered in plan order, grouped by its PRD point. Waiting: what you need and what you do after the answers.

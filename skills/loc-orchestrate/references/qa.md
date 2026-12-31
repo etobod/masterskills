@@ -1,13 +1,19 @@
 # The end of a plan: the review, then loc-qa
 
-The milestones are built and nothing has checked them yet. First the review, once: gate `review`, `phase: review`. It finds and the judge sorts; nothing is fixed. Then `loc-qa`: gate `qa`, `phase: qa`. It writes the tests, checks them against the findings, then fixes.
+Nothing has checked the milestones yet. First the review, once: gate `review`, `phase: review`. It fixes nothing. Then `loc-qa`: gate `qa`, `phase: qa`.
 
 ## The golden rule
 
-Before any fixing the `judge` weighs every review finding: `fix`, nobody drops it later, or `enough`, recorded and closed. A failing test is never `enough`. One round is a fix and a rerun of what failed: rounds 1–3 alone; before each of rounds 4–6 the `architect` says `continue` or `stuck`. Stuck, or still wrong after round 6: `leftover.py`, and the work goes on. That is a stuck file in a `loc-director` course, otherwise the plan's `U` file. There is no round 7.
+Before any fixing the `judge` weighs every review finding: `fix`, nobody drops it later, or `enough`, recorded and closed. A failing test is never `enough`. One round is a fix and a rerun of what failed: rounds 1–3 alone; before each of rounds 4–6 the `architect` says `continue` or `stuck`. Stuck, or still wrong after round 6: `leftover.py`, and the work goes on. There is no round 7.
 
 ```sh
-sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --plan <plan path> --part errors --text "<file:line> — <what is wrong>; judge: <its word and reason>"
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --plan <plan path> --part errors --text "<file:line> — <what is wrong>; judge: <its word and reason>; suggest: <what to do>"
+```
+
+**A question** gets its own file, never two in one: the problem, where it is, the options, the recommended first:
+
+```sh
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type question --slug "<few words>" --title "<the question>" --source "<plan path>" --by "<architect (Decide) or judge>"
 ```
 
 ## 1. Scope
@@ -37,7 +43,7 @@ When every review of §2 has reported, give each finding a category and a verdic
 - `challenges D-NN`;
 - `fix` with a new criterion: a real defect that breaks no criterion. Keep it as `"criterion"` in the finding (§4), not in the plan: `loc-qa` adds it there when its own tests miss the defect.
 
-A `question` verdict means no document says what is correct. Send it through `leftover.py --part questions` with the judge's recommended text. The work goes on.
+A `question` verdict means no document says what is correct. It becomes its own `question` file with the judge's recommended text. The work goes on.
 
 ## 4. The findings file
 
@@ -53,19 +59,18 @@ Each `enough` becomes a review note, gate `review` (`references/gates.md`).
 
 Then the gate `review` gets `rounds: 1`, `passed: true` and `"findings": "loc/state/<NNN>/findings.json"`. A reviewer whose report stays lost (core rule 6a): `leftover.py --part errors` says which review is missing, its file goes into the gate's `left`, `passed` is `false`, and the work goes on.
 
-The list is the memory of the fixes: `loc-qa` gives each finding its outcome, and `check_state.py` refuses `journal` and `done` while one is `open`.
+`loc-qa` gives each finding its outcome, and `check_state.py` refuses `journal` and `done` while one is `open`.
 
 ## 5. loc-qa
 
 `Skill(skill: "masterskills:loc-qa", args: "plan <NNN>")`, in a clean context:
 
-- writes the e2e tests of what the plan changed, before it reads the findings;
-- validates them on the findings, before any fix;
-- runs them and fixes the code or the test, by the golden rule;
-- fixes and reviews what no test can reach;
-- decides the verdict;
-- runs the other tests the change can break and fixes what the plan broke, which no longer changes the verdict;
-- sends what is left through `leftover.py`.
+- writes the e2e tests of what the plan changed, then validates them on the findings;
+- fixes the code or the test by the golden rule, and reviews what no test can reach;
+- runs the project's `qa-*` skills the change touches;
+- restores weakened tests and decides the verdict;
+- runs the other tests the change can break; they no longer change the verdict;
+- records what is left.
 
 Its prompt is that line alone: never tell it what the review found, or its tests are written for the bugs instead of the behaviour.
 

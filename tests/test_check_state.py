@@ -122,7 +122,7 @@ class CheckStateTest(unittest.TestCase):
         self.assertTrue(any("rule 4" in p for p in out["problems"]), out)
         ruling = "one cache module — fewer reads — cost if wrong: one file (architect, 2026-10-22)"
         self.assertEqual(self.run_check({**state({}), "deviations": [{**base, "ruling": ruling}]})[0], 0)
-        for name in ("008-U-user-plan-005-cache.md", "008-U-question-cache.md"):  # the plan's U file; an older run's
+        for name in ("008-U-user-plan-005-cache.md", "008-U-question-cache.md"):  # an older run's; the question's own
             asked = {**base, "question": f"loc/inbox/{name}"}
             self.assertEqual(self.run_check({**state({}), "deviations": [asked]})[0], 0, name)
 

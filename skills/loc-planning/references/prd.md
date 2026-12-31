@@ -18,7 +18,7 @@ The `planner` changes both files in **copies**, `loc/state/draft-<key>/PRD.draft
 
 `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame_draft.py check --key <key>` writes `changes.md` beside the copies: each change with its old and new wording and an empty `Basis:` line. Fill the line and run it again until `ok`; it runs after every later edit of a copy too. A basis is what the user accepted:
 
-- `B-02`: a decision of the input brainstorm, or of the one a `stuck` or reworked plan comes from; `003 #2`: a finding of the input `review`, `deferred` or `stuck`; `017`: an answered `question` about this input.
+- `B-02`: a decision of the input brainstorm, or of the one a `stuck` or reworked plan comes from; `003 #2`: a finding of the input `review`, `deferred`, `stuck` or `user`; `017`: an answered `question` about this input.
 - An assumption only adds; it never removes or rewrites a point. Neither it nor a finding touches `Goal`, `Core idea`, `Scenarios` or `Priorities`. The script refuses both. A finding settles a detail; it never removes what the user decided.
 
 Never stretch a basis to cover a change. No basis: drop the change, or, when the plan cannot do without it, ask (§3).

@@ -2,6 +2,15 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.6 — 2026-12-27
+
+- **One file per question.** Every question for you, from planning, building or testing, gets its own `question` file with its options. The plan's `U` file no longer has a `Questions` part: it holds errors and what only you can look at, each with a suggestion.
+- **One open brainstorm.** Notes go into the one that is open; a new one starts only after you approve it. The "separate brainstorm" option is gone, and an approved one waiting for its plan no longer blocks a new topic.
+- **A `U` file can be planned.** `loc-planning <NNN>` takes the errors of a `U-user` file as its input, without a second verdict of the judge.
+- **A project's `qa-*` skills run before the verdict**, and a check the plan made outdated on purpose is updated in the skill.
+- **A weakened test is put back.** `loc-qa` restores a test that lost an assertion, was skipped or deleted, from the copy made at the plan's start, and runs it before the verdict.
+- Removed: the script of the old checks page. The migration of an old `loc/` writes manual checks into a `U-user` file; an old `checks.html` is still listed.
+
 ## 2.39.5 — 2026-12-27
 
 - **An old error no longer spoils a plan's verdict.** `loc-qa` decides APPROVED or NOT APPROVED on the plan's own tests and the review, before it runs the older tests. Those are still run and what the plan broke is still fixed, before the commit, but they no longer change the verdict.

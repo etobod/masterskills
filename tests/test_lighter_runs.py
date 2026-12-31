@@ -113,7 +113,8 @@ class RunTest(unittest.TestCase):
         skill = read("skills/loc-qa/SKILL.md")
         findings = read("skills/loc-qa/references/findings.md")
         steps = [skill.index(f"## {n}. {name}") for n, name in
-                 ((3, "Validate the tests"), (4, "Run the tests of the change"), (5, "Review what no test"), (6, "Checks of the tests, then the verdict"), (7, "The other tests"))]
+                 ((3, "Validate the tests"), (4, "Run the tests of the change"), (5, "Review what no test"), (6, "The project's `qa-*` skills"),
+                  (7, "Checks of the tests, then the verdict"), (8, "The other tests"), (9, "What is left"), (10, "Report"))]
         self.assertEqual(steps, sorted(steps))
         self.assertIn("No code is fixed here.", findings)
         self.assertIn("rewrite the test, never the code, and run it again, by the golden rule", findings)
@@ -131,13 +132,25 @@ class RunTest(unittest.TestCase):
 
     def test_an_older_test_never_changes_the_verdict(self):
         skill = read("skills/loc-qa/SKILL.md")
-        verdict, other = skill.split("## 6. ", 1)[1].split("## 7. ", 1)
-        self.assertIn("**APPROVED** only when", verdict)
-        self.assertIn("step 7 never changes it", verdict)
-        self.assertNotIn("**APPROVED** only when", other)
-        self.assertIn("`--part old` (step 8), and in the report `old error, not caused by this plan: <test>`", other)
+        verdict, other = skill.split("## 7. ", 1)[1].split("## 8. ", 1)
+        self.assertIn("**NOT APPROVED** only when steps 1–7 left", verdict)
+        self.assertIn("step 8 never changes it", verdict)
+        self.assertIn("Old errors, challenged decisions and what a person must look at do not count.", verdict)
+        self.assertNotIn("APPROVED", other.split("## 9. ")[0])
+        self.assertIn("`--part old` (step 9), and in the report `old error, not caused by this plan: <test>`", other)
         self.assertIn("old error, not caused by this plan", read("agents/qa.md"))
         self.assertIn("old error, not caused by this plan", read("skills/loc-orchestrate/references/run.md"))
+
+    def test_the_project_checks_run_before_the_verdict(self):
+        step = read("skills/loc-qa/SKILL.md").split("## 6. ", 1)[1].split("## 7. ", 1)[0]
+        for part in ("`qa-paths:` globs match a changed file", "It must end with a clear **PASS** or **FAIL**",
+                     "update the check in the skill to the plan", "an old error (`--part old`, step 9)", "No `qa-paths:` → never run"):
+            self.assertIn(part, step)
+
+    def test_a_weakened_test_is_put_back_and_run(self):
+        step = read("skills/loc-qa/SKILL.md").split("## 7. ", 1)[1].split("## 8. ", 1)[0]
+        self.assertIn("is put back from there (that test, never the whole file) and run", step)
+        self.assertIn("a weakened test not put back", step)
 
     def test_the_judge_gets_every_finding_before_any_fix(self):
         self.assertIn("The `judge` gets **every** finding", read("skills/loc-orchestrate/references/qa.md"))
@@ -178,8 +191,8 @@ class JudgeTest(unittest.TestCase):
                      "3. **Unsure → `fix`.**"):
             self.assertIn(part, judge)
         qa = read("skills/loc-orchestrate/references/qa.md")
-        # 024 B-54: a question never stops the run; it goes to the plan's U file and the work goes on.
-        self.assertIn("Send it through `leftover.py --part questions` with the judge's recommended text. The work goes on.", qa)
+        # 024 B-54: a question never stops the run; it gets its own file and the work goes on.
+        self.assertIn("It becomes its own `question` file with the judge's recommended text. The work goes on.", qa)
 
 
 class ReworkFrameTest(unittest.TestCase):

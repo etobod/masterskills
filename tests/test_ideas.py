@@ -59,9 +59,9 @@ class FrameDraftFlowTest(unittest.TestCase):
     def test_every_run_has_an_input_the_user_accepted(self):  # AC-59, AC-62
         text = read("skills/loc-planning/SKILL.md").split("## 1. Input", 1)[1].split("\n## 2.", 1)[0]
         inputs, hidden = text.split("### The hidden brainstorm", 1)
-        for kind in ("`review`", "`deferred`", "`stuck`", "`question`"):
+        for kind in ("`review`", "`deferred`", "`stuck`", "`question`", "`user` file"):
             self.assertIn(kind, inputs)
-        self.assertIn("When it is about the active brainstorm, that file is the input", inputs)
+        self.assertIn("When it is about the open brainstorm, or an approved one not planned yet, that file is the input", inputs)
         for part in ("--type brainstorm --hidden", "(assumption)", "## Acceptance criteria"):
             self.assertIn(part, hidden)
         self.assertIn("One with a `**Hidden:**` line", read("skills/loc-brainstorm/SKILL.md"))
@@ -589,11 +589,12 @@ class StuckLadderTest(unittest.TestCase):
             self.assertIn(point, competence)
         self.assertEqual(len(re.findall(r"(?m)^\d\. ", competence)), 5)
 
-    def test_questions_of_a_plan_come_together(self):
-        self.assertIn("a plan keeps one, a `###` per matter, asked together at its end", read("rules/core.md"))
-        self.assertIn("`leftover.py --part questions`", read("skills/loc-orchestrate/references/qa.md"))
-        self.assertIn("every matter in one `AskUserQuestion` round", read("skills/loc-orchestrate/SKILL.md"))
-        self.assertIn("`Plan <NNN>: questions`", read("templates/loc/inbox/question.md"))
+    def test_each_question_has_its_file_and_they_are_asked_together(self):
+        self.assertIn("one per question, never two in one", read("rules/core.md"))
+        self.assertIn("--type question", read("skills/loc-orchestrate/references/qa.md"))
+        self.assertIn("--type question", read("skills/loc-qa/SKILL.md"))
+        self.assertIn("Ask them all in one `AskUserQuestion` round", read("skills/loc-orchestrate/SKILL.md"))
+        self.assertNotIn("<NNN>: questions", read("templates/loc/inbox/question.md"))
 
 
 if __name__ == "__main__":

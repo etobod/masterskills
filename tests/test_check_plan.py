@@ -384,6 +384,17 @@ class CheckPlanTest(unittest.TestCase):
         code, out = self.run_check(text, ready=True, contents=marked)
         self.assertEqual(code, 0, out)
 
+    def test_ready_takes_a_user_file_when_its_entries_name_the_plan(self):
+        text = self.ready_plan("- round 1: ok\n").replace("001-brainstorm-fourier", "001-U-user-plan-004-export")
+        self.assertIn("001-U-user-plan-004-export.md", text)
+        name = "loc/inbox/001-U-user-plan-004-export.md"
+        code, out = self.run_check(text, ready=True, contents={name: "## Errors\n- `app.py:4` — drops a row\n"})
+        self.assertEqual(code, 1)
+        self.assertIn(f"input {name} is still open", self.problems(out))
+        taken = {name: "## Errors\n- `app.py:4` — drops a row → plan 007\n- `b.py:1` — waits\n"}
+        code, out = self.run_check(text, ready=True, contents=taken)
+        self.assertEqual(code, 0, out)
+
     def test_ready_finds_the_input_by_number(self):
         text = self.ready_plan("- round 1: skan czysty\n")
         code, out = self.run_check(text, ready=True, files=("loc/inbox/001-U-brainstorm-fourier.md",))
