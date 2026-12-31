@@ -72,6 +72,9 @@ PLAN_NAME = re.compile(r"^(\d{3,})-plan-(.+)\.md$")
 COMMENT = re.compile(r"<!--.*?-->", re.S)
 PLACEHOLDER = re.compile(r"^<(?!!--)[^\n]*>$|^\{[A-Z_]+\}$")
 SUGGEST = re.compile(r"\bsuggest:\s*([^\n]+)", re.I)
+QUESTION_NAME = re.compile(r"\d{3,}-(?:U-)?question-")
+RECOMMENDED = re.compile(r"^- \*\*A \(recommended\)\*\*[ \t]*[—–-]?[ \t]*(.*)$", re.M)
+NEXT_ACTION = re.compile(r"^\*\*Next action:\*\*[ \t]*(.*)$", re.M)
 LABEL = re.compile(r"(?:^|;)\s*(evidence|judge|last error|no test|suggest):\s*", re.I)
 NEXT_NUMBER = Path(__file__).resolve().parent / "next_number.py"
 
@@ -106,8 +109,26 @@ def _clean_entries(text: str) -> list:
     return entries
 
 
+def question_problems(text: str) -> list:
+    """What an open `question` file lacks to be answered from the file alone."""
+    problems = [f"missing non-empty {heading}" for heading in ("## Question", "## Context", "## Where it came up")
+                if not _clean_entries(_section_text(text, heading))]
+    for pattern, part, what in (
+            (RECOMMENDED, _section_text(text, "## Options"), "option '- **A (recommended)** — …' under ## Options"),
+            (NEXT_ACTION, text, "**Next action:** in the header, what is done once it is answered")):
+        match = pattern.search(COMMENT.sub("", part))
+        if not match or not _clean_entries(match.group(1)):
+            problems.append(f"missing {what}")
+    return problems
+
+
+def answered(path: Path) -> bool:
+    """A question whose `## Resolution` holds the user's answer."""
+    return bool(_clean_entries(_section_text(path.read_text(encoding="utf-8"), "## Resolution")))
+
+
 def validate_handoff(path: Path) -> list:
-    """Validate an active `user` or `stuck` handoff file; historical `done/` files are never re-validated."""
+    """Validate an active `user`, `stuck` or `question` handoff file; historical `done/` files are never re-validated."""
     if path.parent.name == "done":
         return []
     try:
@@ -119,6 +140,8 @@ def validate_handoff(path: Path) -> list:
     source_val = COMMENT.sub("", source.group(1)).strip() if source else ""
     if not source_val or PLACEHOLDER.match(source_val):
         problems.append("missing non-empty **Source:**")
+    if QUESTION_NAME.match(path.name):
+        return problems + question_problems(text)
     is_stuck = bool(STUCK_NAME.match(path.name))
     headings = [STUCK_PART] if is_stuck else ["## Errors", "## To look at"]
     records, entries = [], []

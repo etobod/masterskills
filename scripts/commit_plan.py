@@ -22,14 +22,22 @@ directory is named with `--add <dir>` (the plan's own work) or `--leave <dir>`
 `--quick`, after `quick_debug.py close`: the same for one `loc-debug` run, from the snapshot its quick took at the
 start (`**Start:**`); refused when the user declined the commit or the quick is not finished.
 
+    commit_plan.py --state loc/state/018.json --message "NOT APPROVED: feat(export): add CSV export"
+                   --unmet "AC-03" --hot loc/inbox/019-U-user-plan-018.md
+
 `--unmet` names the acceptance criteria the plan closed without meeting: the commit's
-body gets the line `Unmet: AC-03, AC-05`, so `git log` shows them.
+body gets the line `Unmet: AC-03, AC-05`, so `git log` shows them. After loc-qa's NOT APPROVED
+(`passed` false in the state's `qa` gate) the subject starts with `NOT APPROVED: `, and only then;
+`--hot`, once per file, names the inbox files that hold what is unresolved: `Hot files: …` in the body.
+Such a commit is a checkpoint on the working branch, never a release.
 
 Records `commit` in the state file (`**Commit:**` in a quick): the new hash (HEAD, with "already": true, when
 the plan's changes were committed during the plan), "none" when the plan changed
-no file outside `loc/`, or "skipped: <reason>".
+no file outside `loc/`, "skipped: <reason>", or, for a plan, "failed: <reason>" when a hook refused the
+commit or git failed. A failed commit is never tried again: the plan stays closed, its changes uncommitted.
 
-Prints JSON {"ok", "commit", "files", "left"} or {"ok": false, "error"}.
+Prints JSON {"ok", "commit", "files", "left"} or {"ok": false, "error"}, with "uncommitted" (the plan's
+changed files, null when git could not list them) when no commit could be made.
 Exit 0 on success, 1 for a rejected message or an undecided new directory, 2 when git or the state file fails.
 """
 
@@ -45,6 +53,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from snapshot import git, snapshot  # noqa: E402
 
 CONVENTIONAL = re.compile(r"^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([\w./-]+\))?!?: \S")
+NOT_APPROVED = "NOT APPROVED: "
+HOT = re.compile(r"^loc/inbox/\d{3,}-[^/]+\.md$")
 AI_MENTION = re.compile(r"co-authored-by|\bclaude\b|anthropic|\bai\b|\bllm\b|generated (by|with)", re.IGNORECASE)
 
 
@@ -66,6 +76,24 @@ def record(state_path: Path, data: dict, value: str) -> None:
         state_path.write_bytes(text.encode("utf-8"))
         return
     state_path.write_bytes((json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+
+
+def message_problem(message: str, hot: list, data: dict, project: Path) -> str:
+    """Why the commit may not be made with this message and these hot files, or ""."""
+    if not CONVENTIONAL.match(message.removeprefix(NOT_APPROVED)):
+        return ("the message must follow Conventional Commits, e.g. 'feat(export): add CSV export', "
+                f"after NOT APPROVED '{NOT_APPROVED}feat(export): add CSV export'")
+    if AI_MENTION.search(message):
+        return "the message must not mention AI, a model or Co-authored-by"
+    gates = data.get("gates")
+    qa = gates.get("qa") if isinstance(gates, dict) else None
+    passed = qa.get("passed") if isinstance(qa, dict) else None
+    if passed is False and not message.startswith(NOT_APPROVED):
+        return f"loc-qa's verdict is NOT APPROVED: the subject must start with '{NOT_APPROVED}'"
+    if passed is True and message.startswith(NOT_APPROVED):
+        return f"loc-qa's verdict is APPROVED: the subject must not start with '{NOT_APPROVED}'"
+    wrong = [path for path in hot if not HOT.match(path) or not (project / path).is_file()]
+    return f"--hot: no open inbox file {', '.join(wrong)}" if wrong else ""
 
 
 def new_directories(files: list, project: Path) -> dict:
@@ -94,6 +122,8 @@ def main() -> int:
                         help="a new directory the plan did not make, e.g. manual-check data: do not commit it")
     parser.add_argument("--unmet", default="", metavar="AC-NN,...",
                         help="acceptance criteria not met: the commit body says 'Unmet: AC-03, AC-05'")
+    parser.add_argument("--hot", action="append", default=[], metavar="FILE",
+                        help="an open loc/inbox/ file with unresolved work, once per file: the body says 'Hot files: …'")
     args = parser.parse_args()
 
     project = args.project.resolve()
@@ -120,18 +150,15 @@ def main() -> int:
         return 0
 
     message = args.message.strip()
-    if not CONVENTIONAL.match(message):
-        print(json.dumps({"ok": False, "error": "the message must follow Conventional Commits, "
-                          "e.g. 'feat(export): add CSV export'"}))
-        return 1
-    if AI_MENTION.search(message):
-        print(json.dumps({"ok": False, "error": "the message must not mention AI, a model or Co-authored-by"}))
+    if problem := message_problem(message, args.hot, data, project):
+        print(json.dumps({"ok": False, "error": problem}))
         return 1
 
     start = (data.get("milestones") or [{}])[0].get("start")
     if not start:
         print(json.dumps({"ok": False, "error": "no snapshot from the start is recorded (milestones[0].start, or **Start:** in a quick)"}))
         return 2
+    files, committing = None, []
     try:
         # --no-renames: a renamed file lists its old path too, so its deletion is committed.
         files = git(["diff", "--name-only", "--no-renames", start, snapshot(project), "--", ".", ":!loc"],
@@ -140,6 +167,10 @@ def main() -> int:
         # Paths go to git on stdin or are filtered here: a big plan exceeds the command line limit.
         tracked = set(git(["ls-files"], project).splitlines()) if files else set()
         files = [name for name in files if name in tracked or (project / name).exists()]
+        if str(data.get("commit")).startswith("failed: "):
+            print(json.dumps({"ok": False, "error": f"{data['commit']} (recorded before, never tried again)",
+                              "uncommitted": files}, indent=2))
+            return 2
         new = new_directories(files, project)
         leave = {name.strip("/\\") for name in args.leave}
         undecided = sorted(set(new) - leave - {name.strip("/\\") for name in args.add})
@@ -165,10 +196,17 @@ def main() -> int:
             return 0
         unmet = [name.strip() for name in args.unmet.split(",") if name.strip()]
         body = ["-m", "Unmet: " + ", ".join(unmet)] if unmet else []
-        git(["commit", "-q", "-m", message, *body, "--pathspec-from-file=-"], project, stdin=pathspec)
+        body += ["-m", "Hot files: " + ", ".join(args.hot)] if args.hot else []
+        committing = ["commit", "-q", "-m", message, *body, "--pathspec-from-file=-"]
+        git(committing, project, stdin=pathspec)
         commit = git(["rev-parse", "HEAD"], project)
     except (RuntimeError, OSError) as error:
-        print(json.dumps({"ok": False, "error": str(error)}))
+        # One line, without the long command: the state file and the report quote it.
+        text = str(error).replace(" ".join(committing), "commit") if committing else str(error)
+        reason = " ".join(text.split())[:500]
+        if args.state:
+            record(state_path, data, f"failed: {reason}")
+        print(json.dumps({"ok": False, "error": reason, "uncommitted": files}, indent=2))
         return 2
     record(state_path, data, commit)
     print(json.dumps({"ok": True, "commit": commit, "files": files, "left": left}, indent=2))

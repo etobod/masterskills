@@ -550,6 +550,32 @@ class HandoffValidationTest(unittest.TestCase):
             problems = mod.validate_handoff(path)
             self.assertTrue(any(key in p and "test_rows" in p for p in problems), (key, problems))
 
+    def test_a_question_is_a_handoff_with_its_recommendation_and_next_action(self):  # 035 B-12, PRD 1.3.5
+        mod = self.sys_leftover()
+        cwd = project(self)
+        good = ("# 009 — Which separator?\n\n**Type:** question\n**Source:** loc/inbox/005-plan-2-medium-export.md\n"
+                "**Next action:** set it in `export.py:4`\n\n## Question\nWhich separator?\n\n## Context\n`export.py:4` writes commas.\n\n"
+                "## Options\n- **A (recommended)** — a semicolon\n- **B** — a comma\n\n## Where it came up\n- 2026-12-31 — plan 005\n\n## Resolution\n")
+        for name in ("009-U-question-separator.md", "009-question-separator.md"):
+            self.assertEqual(mod.validate_handoff(self.write(cwd, f"loc/inbox/{name}", good)), [])
+        for old, new, expected in (
+            ("loc/inbox/005-plan-2-medium-export.md", "", "**Source:**"),
+            ("Which separator?\n\n## Context", "<one question>\n\n## Context", "## Question"),
+            ("`export.py:4` writes commas.", "<!-- later -->", "## Context"),
+            ("A (recommended)", "A", "A (recommended)"),
+            ("a semicolon", "<what it changes for the user, cost>", "A (recommended)"),
+            ("- 2026-12-31 — plan 005", "", "## Where it came up"),
+            ("set it in `export.py:4`", "<what is done>", "Next action"),
+            ("**Next action:** set it in `export.py:4`", "", "Next action"),
+        ):
+            path = self.write(cwd, "loc/inbox/009-U-question-separator.md", good.replace(old, new))
+            problems = mod.validate_handoff(path)
+            self.assertEqual(len(problems), 1, (old, problems))
+            self.assertIn(expected, problems[0])
+        template = (ROOT / "templates" / "loc" / "inbox" / "question.md").read_text(encoding="utf-8")
+        self.assertIn("\n**Next action:** <", template)
+        self.assertGreaterEqual(len(mod.validate_handoff(self.write(cwd, "loc/inbox/010-U-question-x.md", template))), 5)
+
     def test_historical_done_handoff_is_not_revalidated(self):
         mod = self.sys_leftover()
         cwd = project(self)

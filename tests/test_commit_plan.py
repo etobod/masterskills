@@ -81,6 +81,83 @@ class CommitPlanTest(unittest.TestCase):
         self.assertEqual(self.git("log", "-1", "--format=%s"), "feat: two")
         self.assertEqual(self.git("log", "-1", "--format=%b").strip(), "Unmet: AC-03, AC-05")
 
+    def changed_plan(self, verdict: bool = None) -> None:
+        """A plan that changed `app.py`, with loc-qa's verdict in its state file."""
+        self.write("app.py", "x = 1\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "chore: start")
+        state = self.start_plan()
+        self.write("app.py", "x = 2\n")
+        if verdict is not None:
+            data = self.state()
+            data["gates"] = {"qa": {"rounds": 6, "passed": verdict}}
+            state.write_text(json.dumps(data), encoding="utf-8")
+
+    HOT = ("loc/inbox/008-U-user-plan-001.md", "loc/inbox/009-U-question-separator.md")
+
+    def test_a_not_approved_checkpoint_names_every_criterion_and_hot_file(self):  # 035 B-12, PRD 4.3.9
+        self.changed_plan(verdict=False)
+        for path in self.HOT:
+            self.write(path, "# x\n")
+        code, out = self.commit("--message", "NOT APPROVED: feat(app): change x", "--unmet", "AC-03,AC-05",
+                                "--hot", self.HOT[0], "--hot", self.HOT[1])
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.git("log", "-1", "--format=%s"), "NOT APPROVED: feat(app): change x")
+        body = self.git("log", "-1", "--format=%b")
+        self.assertIn("Unmet: AC-03, AC-05", body)
+        self.assertIn("Hot files: " + ", ".join(self.HOT), body)
+        self.assertEqual(self.git("show", "--name-only", "--format=", "HEAD").splitlines(), ["app.py"])
+        self.assertEqual(self.state()["commit"], self.git("rev-parse", "HEAD"))
+
+    def test_the_subject_follows_the_verdict_and_hot_files_exist(self):
+        self.changed_plan(verdict=False)
+        head = self.git("rev-parse", "HEAD")
+        for args, expected in (
+            (("--message", "feat: two"), "NOT APPROVED: "),
+            (("--message", "NOT APPROVED feat: two"), "Conventional Commits"),
+            (("--message", "not approved: feat: two"), "Conventional Commits"),
+            (("--message", "NOT APPROVED: two"), "Conventional Commits"),
+            (("--message", "NOT APPROVED: feat: two", "--hot", "loc/inbox/077-stuck-gone.md"), "077-stuck-gone.md"),
+        ):
+            code, out = self.commit(*args)
+            self.assertEqual(code, 1, (args, out))
+            self.assertIn(expected, out["error"])
+            self.assertNotIn("commit", self.state())
+        data = {**self.state(), "gates": {"qa": {"rounds": 1, "passed": True}}}
+        self.write("loc/state/001.json", json.dumps(data))
+        code, out = self.commit("--message", "NOT APPROVED: feat: two")
+        self.assertEqual(code, 1, out)
+        self.assertEqual(self.git("rev-parse", "HEAD"), head)
+
+    def test_a_refused_commit_is_recorded_and_never_tried_again(self):  # 035 B-12, PRD 4.3.9
+        self.changed_plan()
+        head = self.git("rev-parse", "HEAD")
+        hook = self.project / ".git" / "hooks" / "pre-commit"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\necho tried >> .git/tries\necho 'lint: app.py:1' >&2\necho 'fix it first' >&2\nexit 1\n",
+                        encoding="utf-8", newline="\n")
+        hook.chmod(0o755)
+        inbox = sorted((self.project / "loc").rglob("*.md"))
+        code, out = self.commit("--message", "feat: two")
+        self.assertEqual((code, out["ok"], out["uncommitted"]), (2, False, ["app.py"]), out)
+        self.assertNotIn("commit", out)
+        self.assertRegex(self.state()["commit"], r"\Afailed: .*lint: app\.py:1 fix it first\Z")
+        again, out = self.commit("--message", "feat: two")
+        self.assertEqual((again, out["ok"], out["uncommitted"]), (2, False, ["app.py"]), out)
+        self.assertEqual((self.project / ".git" / "tries").read_text(encoding="utf-8").split(), ["tried"])
+        self.assertEqual(self.git("rev-parse", "HEAD"), head)
+        self.assertIn("app.py", self.git("status", "--porcelain"))
+        self.assertEqual(sorted((self.project / "loc").rglob("*.md")), inbox)
+
+    def test_a_git_error_is_recorded_as_a_failure(self):
+        self.changed_plan()
+        head = self.git("rev-parse", "HEAD")
+        (self.project / ".git" / "index.lock").write_text("", encoding="utf-8")
+        code, out = self.commit("--message", "feat: two")
+        self.assertEqual((code, out["ok"], out["uncommitted"]), (2, False, ["app.py"]), out)
+        self.assertRegex(self.state()["commit"], r"\Afailed: [^\n]*index\.lock")
+        self.assertEqual(self.git("rev-parse", "HEAD"), head)
+
     def test_a_plan_longer_than_the_command_line(self):
         # Windows caps a command line at 32767 characters; the paths go to git on stdin.
         self.write("app.py", "x = 1\n")

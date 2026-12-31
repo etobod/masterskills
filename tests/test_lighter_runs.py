@@ -98,6 +98,11 @@ class RunTest(unittest.TestCase):
         self.assertIn("write its name into `test` now, before any fix", findings)
         self.assertIn("It passes: `tested`, without the judge.", findings)
 
+    def test_a_finding_that_waits_keeps_its_question(self):  # 035 B-12
+        findings = read("skills/loc-qa/references/findings.md")
+        self.assertIn("| `waiting for question` |", findings)
+        self.assertIn("`question`: its file", findings)
+
     def test_a_passed_test_counts_for_the_code_it_ran_on(self):  # issue 106
         skill = read("skills/loc-qa/SKILL.md")
         findings = read("skills/loc-qa/references/findings.md")

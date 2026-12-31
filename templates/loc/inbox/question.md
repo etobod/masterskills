@@ -5,12 +5,14 @@
 **Created:** {DATE}
 **Source:** {SOURCE}
 **Recommended by:** {BY}
+**Next action:** <what is done once it is answered as recommended>
 
 <!-- The headings stay in English. Write the text under Question, Context and
 Options in the `User language` of `CLAUDE.md` (English when it is empty).
 Only options get letters; points inside one option are not lettered (use `-`).
 The line `Delivery: file-only`, above this comment, is written by `director_work.py` when `loc-director` goes on with
 other work: the question is then not asked in the chat during that course, only named in its report.
+Without `**Next action:**` the file is no complete handoff.
 One question per file, never two. Say what the problem is, where it is and what
 you suggest doing about it.
 A changed fact (a decision rests on something no longer true): Context says what it
