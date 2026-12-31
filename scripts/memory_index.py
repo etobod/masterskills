@@ -11,10 +11,13 @@ The index is a table (date, type, topic, line of the entry) rewritten between
 newest `--keep` entries stay (default 1000). Running it twice changes nothing.
 
 With `--type`, `--title` and `--text` it first adds an entry stamped with the
-current time, so the time never comes from memory.
+current time, so the time never comes from memory. The entry must have a title,
+one to three sentences (a `Cost: …` part is not counted) and one closing
+`Details: <source>`; a wrong one is refused and nothing is written. Entries
+already in the file are never checked or changed.
 
 Prints JSON {"file", "entries", "trimmed", "changed", "added"?}. Exit 0, or 2
-when the file or its index markers are missing.
+with "error" when the entry is wrong or the file or its index markers are missing.
 """
 
 import argparse
@@ -28,6 +31,10 @@ from pathlib import Path
 START, END = "<!-- index:start -->", "<!-- index:end -->"
 ENTRY = re.compile(r"^## (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) — \[([^\]]+)\] (.+?)\s*$")
 TYPES = ["Plan", "Planning", "Review", "Fix", "Decision"]
+MAX_SENTENCES = 3
+# A sentence ends at `.`, `!` or `?` before a space and anything but a small letter (so not in `1.5 s`,
+# `app.py` or `e.g. for`), at an empty line and before a list item.
+SENTENCE_END = re.compile(r"(?<!\be\.g)(?<!\bi\.e)(?<!\bvs)(?<!\bcf)[.!?][\"')\]`*]*\s+(?![a-z])|\n\s*\n|\n\s*(?=[-*] |\d+[.)] )")
 
 
 def split_entries(lines: list) -> tuple:
@@ -45,6 +52,25 @@ def split_entries(lines: list) -> tuple:
             in_comment = False
         (entries[-1] if entries else preamble).append(line)
     return preamble, entries
+
+
+def entry_error(title: str, text: str) -> str:
+    """What is wrong with a new entry; empty when it may be written."""
+    if not title.strip():
+        return "the title is empty"
+    if any(ENTRY.match(line) for line in text.splitlines()):
+        return "the text holds the heading of another entry"
+    content, *sources = re.split(r"\bDetails:", text)
+    if len(sources) != 1:
+        return f"the text needs exactly one closing `Details: <source>`, it has {len(sources)}"
+    source = sources[0].strip()
+    if not re.search(r"\w", source) or "\n" in source or SENTENCE_END.search(source):
+        return "`Details:` must close the text and name its source, nothing after it"
+    content = re.split(r"\bCost:", content)[0]
+    count = len([part for part in SENTENCE_END.split(content) if re.search(r"\w", part)])
+    if not 1 <= count <= MAX_SENTENCES:
+        return f"the text has {count} sentences before `Cost:` and `Details:`, allowed are 1 to {MAX_SENTENCES}"
+    return ""
 
 
 def clean(entry: list) -> list:
@@ -82,12 +108,15 @@ def main() -> int:
     parser.add_argument("--title", help="entry title")
     parser.add_argument("--text", help="entry text: up to 3 sentences and the loc/inbox/done/ link")
     args = parser.parse_args()
-    if args.type and not (args.title and args.text):
-        parser.error("--type needs --title and --text")
+    if any(given is not None for given in (args.type, args.title, args.text)) and None in (args.type, args.title, args.text):
+        parser.error("--type, --title and --text go together")
     if args.keep < 1:
         parser.error("--keep must be at least 1")
 
     path = args.file or args.project / "loc" / "MEMORY.md"
+    if args.type and (error := entry_error(args.title, args.text)):
+        print(json.dumps({"file": path.as_posix(), "error": f"nothing written: {error}"}, ensure_ascii=False))
+        return 2
     try:
         original = path.read_bytes().decode("utf-8-sig")
     except (OSError, UnicodeDecodeError) as error:

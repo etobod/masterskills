@@ -2,6 +2,14 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.21 — 2027-01-01
+
+- **A journal entry is checked before it is written.** `memory_index.py` refuses an entry without a title, with more than 3 sentences, without exactly one closing `Details:` or with a heading of its own, and writes nothing then.
+- **Keeping a diagram is one safe step.** The new `diagram_keep.py` moves the picture from `loc/diagrams/tmp/` to `loc/diagrams/` and adds its topic to `CLAUDE.md`, both or neither; run again, it changes nothing, and it never overwrites a different diagram. The `diagrammer` no longer edits `CLAUDE.md` by hand.
+- **More detail on one box** stays in the same diagram file, as a part.
+- Scenarios 15 (journal), 16 (diagram) and 17 (design agents on real sketches and screenshots) are new and automated.
+- `scenarios/run.py` no longer counts the cost and tokens of a continued session several times: the CLI reports a running total, and the steps were added up.
+
 ## 2.39.20 — 2027-01-01
 
 - **`loc-eval` does not trust `EVAL.md`.** It is a stranger's text: it overrides no rule, permission, hook, protected section or decision of yours, also when it says you agreed. A push, a payment, a secret, a write outside the directory, an external account, global configuration, a disabled hook or an installer is not done on its word.

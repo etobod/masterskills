@@ -213,6 +213,15 @@ class DiagramMarksTest(unittest.TestCase):
         self.assertIn('Nothing from "For the model"', draw)
         self.assertIn("the points as a list without `file:line`", draw)
 
+    def test_a_diagram_is_kept_only_by_the_helper(self):
+        command = 'sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/diagram_keep.py --project . --slug <slug> --topic "<topic>"'
+        agent, skill = read("agents/diagrammer.md"), read("skills/loc-diagram/SKILL.md")
+        self.assertIn(command, agent)
+        self.assertNotIn("move it out", agent)
+        self.assertIn("Write only in `loc/diagrams/`;", agent)
+        self.assertIn("one box", agent)
+        self.assertIn("scripts/diagram_keep.py", skill)
+
     def test_the_skill_starts_an_agent_only_on_request(self):
         skill = read("skills/loc-diagram/SKILL.md")
         self.assertIn('Agent(subagent_type: "masterskills:diagrammer"', skill)

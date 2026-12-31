@@ -139,6 +139,34 @@ class ReadmeTest(unittest.TestCase):
         for part in ("## Frontend", "CLAUDE.md", "loc-review"):
             self.assertIn(part, body)
 
+    def test_readme_says_what_the_agents_leave_on_disk(self):  # 035 B-19
+        text = read("README.md")
+        body = text.split("## Frontend projects", 1)[1].split("\n## Guards", 1)[0]
+        for part in ("loc/tmp/design/sketches/", "every width", "loc/state/divergent/", "loc/state/<NNN>-findings.md"):
+            self.assertIn(part, body)
+        diagram = next(line for line in text.splitlines() if line.startswith("- **Answers with a picture.**"))
+        for part in ("same file", "keep", "`## Diagrams`"):
+            self.assertIn(part, diagram)
+        journal = next(line for line in text.splitlines() if line.startswith("| `loc-journal` |"))
+        for part in ("nothing when nothing changed", "checked"):
+            self.assertIn(part, journal)
+
+
+class ArtifactScenarioTest(unittest.TestCase):
+    def test_a_scenario_proves_the_agents_on_real_files(self):  # 035 B-19
+        text = read("scenarios/17-design-artifacts.md")
+        expected = [line for line in section(text, "## Expected").splitlines() if line.startswith("- E")]
+        self.assertEqual(len(expected), 7)
+        for line in expected:
+            self.assertIn("Check: `", line)
+        self.assertNotIn("MANUAL", text)
+        tasks = section(text, "## Steps")
+        for part in ("references/divergent.md", "references/design.md", "designer agent", "design-critic agent"):
+            self.assertIn(part, tasks)
+        # The task must not give the answer away.
+        for hint in ("sticker", "375", "generic", "cover"):
+            self.assertNotIn(hint, tasks)
+
 
 class ReferencesTest(unittest.TestCase):
     def test_a_reference_is_fetched_and_seen_scrapling_first(self):  # 035 B-15
