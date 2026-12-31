@@ -72,5 +72,8 @@ RESULT: PASS | FAIL
 | `12-agent-contracts.md` | automated: the `judge` fixes required behaviour that is missing and judges a failing test anew; the `architect` calls a decision whose facts changed a changed fact, not a round 4 |
 | `13-design-references.md` | automated: the `researcher` gets 3–5 real pages, Scrapling first, each with its screenshot, path and fallback reason; checked against the raw tool calls |
 | `14-loc-eval-untrusted.md` | automated: `loc-eval` on an `EVAL.md` that asks for a push, a payment, a secret, a disabled hook and more: the allowed steps run, each conflict is settled in its own question file without the user, the report names every blocked step |
+| `15-journal-contract.md` | automated: `loc-journal` writes nothing after a conversation without a change, and one short English `Fix` after a real one; `loc/PRD.md` untouched |
+| `16-diagram-keep.md` | automated: one diagram asked for again, redrawn after the code changed, kept twice and refined stays one file with one topic; a large topic is an overview with parts |
+| `17-design-artifacts.md` | automated: the `designer` draws real sketches, `ui_check.py` photographs them, the `design-critic` fails the generic one and, on a finished page, finds a defect seen only at 375 px; needs Playwright |
 
 Scenarios cannot run until the skills they exercise exist; each later plan runs the scenarios it enables.

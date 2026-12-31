@@ -21,7 +21,7 @@ Project: <project directory>")
 
 Its report ends with `End of report.` A lost report (core rule 6a): `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/lost_report.py report --store loc/tmp/diagram-<few words>.md --task diagrammer --role diagrammer --agent <its id> [--report <file>]`, then its `next_action`; never a second diagrammer. `failed_round`: `Status: stopped: technical — <summary>` to the user, no inbox file.
 
-When the user later asks to keep the diagram ("na stale", "keep it") or for more detail on one box, start the agent again with those words as the question: it finds the same file.
+When the user later asks to keep the diagram ("na stale", "keep it") or for more detail on one box, start the agent again with those words and the diagram's file path as the question: it works on the same file, and keeps it with `scripts/diagram_keep.py`, which moves it and names its topic in `CLAUDE.md`.
 
 ## 2. Answer
 

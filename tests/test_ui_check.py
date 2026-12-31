@@ -106,6 +106,29 @@ class ToolTest(unittest.TestCase):
             self.assertIn(expected, kinds)
 
     @unittest.skipUnless(HAS_PLAYWRIGHT, "Playwright is not installed: page checks are skipped")
+    def test_the_page_of_scenario_17_has_a_defect_only_eyes_can_see(self):  # 035 B-19
+        sys.path.insert(0, str(ROOT / "scenarios"))
+        import run
+        project = self.dir / "17"
+        run.prepare(run.parse(run.find("17")), project, ROOT)
+        result = self.run_tool("--url", str(project / "index.html"), "--out", str(self.dir / "shots"), "--name", "M1", "--check")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for width in (375, 768, 1440):
+            head = (self.dir / "shots" / f"M1-{width}.png").read_bytes()[:24]
+            self.assertEqual((head[:4], int.from_bytes(head[16:20], "big")), (b"\x89PNG", width))
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            covered = {}
+            for width in (375, 768):
+                page = browser.new_page(viewport={"width": width, "height": 800})
+                page.goto((project / "index.html").as_uri())
+                phone, sticker = (page.locator(name).bounding_box() for name in (".call a", ".sticker"))
+                covered[width] = sticker["x"] < phone["x"] + phone["width"] and sticker["y"] < phone["y"] + phone["height"]
+            browser.close()
+        self.assertEqual(covered, {375: True, 768: False})
+
+    @unittest.skipUnless(HAS_PLAYWRIGHT, "Playwright is not installed: page checks are skipped")
     def test_links_with_one_class_are_all_walked_for_focus(self):
         # The walk stopped at the second `a.nav`, taking a repeated selector for a cycle.
         page = self.dir / "nav.html"

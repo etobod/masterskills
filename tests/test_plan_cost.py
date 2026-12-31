@@ -91,6 +91,17 @@ class PlanCostTest(unittest.TestCase):
         self.assertIn("scripts/plan_cost.py --state <state file>", journal)
         self.assertIn("Cost: <its line>", journal)
 
+    def test_the_entry_of_a_plan_holds_its_real_cost_and_the_plan(self):
+        (self.project / "loc" / "MEMORY.md").write_bytes((ROOT / "templates" / "loc" / "MEMORY.md").read_bytes())
+        for logs, cost in (("logs", "1M tokens: rubber-duck 60%, main 30%, judge 10%"), ("missing", "cost unknown")):
+            with self.subTest(logs=logs):
+                line = self.cost("--logs", logs, "--until", "2026-11-21T00:00:00Z")
+                self.assertEqual(line, cost)
+                text = f"Built the export. Tests pass. One criterion is not met. Cost: {line}. Details: loc/inbox/done/001-plan-export.md"
+                out = run("memory_index.py", "--project", ".", "--type", "Plan", "--title", "CSV export", "--text", text, cwd=self.project)
+                self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+                self.assertIn(text, (self.project / "loc" / "MEMORY.md").read_text(encoding="utf-8").splitlines())
+
 
 if __name__ == "__main__":
     unittest.main()

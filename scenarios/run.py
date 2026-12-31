@@ -203,6 +203,7 @@ def act(scenario: dict, project: Path, plugin: Path, label: str) -> dict:
     RESULTS.mkdir(parents=True, exist_ok=True)
     total = {"seconds": 0.0, "tokens": 0, "cost_usd": 0.0, "denials": [], "answers": 0}
     sessions = 0
+    spent = {}  # session id -> its (tokens, cost) so far: the CLI reports a continued session's running total
 
     def send(text: str) -> None:
         nonlocal sessions
@@ -219,8 +220,8 @@ def act(scenario: dict, project: Path, plugin: Path, label: str) -> dict:
             result = json.loads(out.stdout.strip().splitlines()[-1])  # the last line is the result
         except (ValueError, IndexError):
             raise ScenarioError(f"step {sessions}: no JSON from claude (exit {out.returncode}), see {raw}")
-        total["tokens"] += tokens(result)
-        total["cost_usd"] += float(result.get("total_cost_usd") or 0)
+        spent[result.get("session_id")] = (tokens(result), float(result.get("total_cost_usd") or 0))
+        total["tokens"], total["cost_usd"] = (sum(values) for values in zip(*spent.values()))
         total["denials"] += result.get("permission_denials") or []
 
     for step in scenario["steps"]:
