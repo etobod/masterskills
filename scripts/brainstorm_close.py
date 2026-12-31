@@ -7,7 +7,10 @@ marked `→ moved to …` (taken into the project by loc-init) is handled. When 
 current decision is planned or moved and `## Open` holds nothing but the
 template's placeholder, the status becomes `closed — planned in plan <NNN>, …`,
 `## Resolution` names the plans and the file moves to `loc/inbox/done/`.
-Otherwise it stays open and the JSON lists the decisions still unplanned.
+Otherwise it stays the active brainstorm and the JSON lists the decisions still unplanned.
+
+`## Not planned` is history: never counted, never changed. An item of `## Open` an older version marked
+`(put off)` moves there whole, its marker now `(not planned)`.
 
 A decision the brainstorm does not have is an error (exit 2): nothing is written.
 
@@ -25,6 +28,10 @@ PLANNED = re.compile(r"→ plan (\d{3,})")
 EMPTY = re.compile(r"<!--.*?-->|^\s*<[^\n]*>\s*$", re.S | re.M)
 
 
+PUT_OFF = re.compile(r"\(put off\b([^)]*)\)", re.I)
+ITEM = re.compile(r"[-*] |\d+\. |### |<!--")
+
+
 def find(project: Path, number: str):
     for path in sorted((project / "loc" / "inbox").glob(f"{number}-*brainstorm-*.md")):
         return path
@@ -40,11 +47,59 @@ def section(lines: list, name: str) -> tuple:
     return start, end
 
 
+def items_of(body: list) -> list:
+    """The entries of a section, each with its indented lines, sub-items and the blank lines after it."""
+    items = []
+    for line in body:
+        after_blank = bool(items) and not items[-1][-1].strip()
+        if not items or ITEM.match(line) or (line.strip() and not line[0].isspace() and after_blank):
+            items.append([])
+        items[-1].append(line)
+    return items
+
+
+def move_put_off(text: str) -> str:
+    """Move every `(put off)` entry of `## Open` to `## Not planned`, unchanged but for the marker."""
+    end_of_line = "\r\n" if "\r\n" in text else "\n"
+    lines = text.split(end_of_line)
+    start, end = section(lines, "Open")
+    if start is None:
+        return text
+    items = items_of(lines[start:end])
+    moved = [item for item in items if PUT_OFF.search("\n".join(item))]
+    if not moved:
+        return text
+    history = []
+    for item in moved:
+        while not item[-1].strip():
+            item = item[:-1]
+        history += [PUT_OFF.sub(r"(not planned\1)", line) for line in item]
+    left = [line for item in items if item not in moved for line in item]
+    while left and not left[-1].strip():
+        left.pop()
+    lines[start:end] = [*left, ""]
+    start, end = section(lines, "Not planned")
+    if start is None:
+        at = section(lines, "Resolution")[0]
+        at = at - 1 if at is not None else len(lines)
+        lines[at:at] = ["## Not planned", *history, ""]
+    else:
+        body = lines[start:end]
+        while body and not body[-1].strip():
+            body.pop()
+        if not EMPTY.sub("", "\n".join(body)).strip():
+            body = [line for line in body if line.startswith("<!--")]
+        lines[start:end] = [*body, *history, ""]
+    return end_of_line.join(lines)
+
+
 def close(project: Path, brainstorm: str, plan: str, covers: list) -> tuple:
     path = find(project, brainstorm)
     if not path:
         return 2, {"ok": False, "error": f"no open brainstorm {brainstorm} in loc/inbox/"}
-    lines = path.read_text(encoding="utf-8").split("\n")
+    text = move_put_off(path.read_bytes().decode("utf-8"))
+    end_of_line = "\r\n" if "\r\n" in text else "\n"
+    lines = text.split(end_of_line)
     start, end = section(lines, "Decisions")
     if start is None:
         return 2, {"ok": False, "error": f"{path.name} has no ## Decisions"}
@@ -68,13 +123,13 @@ def close(project: Path, brainstorm: str, plan: str, covers: list) -> tuple:
     if closed:
         plans = list(dict.fromkeys(number for index in current.values() for number in PLANNED.findall(lines[index])))
         names = ", ".join(f"plan {number}" for number in plans) or f"plan {plan}"
-        lines = [re.sub(r"^\*\*Status:\*\*.*$", f"**Status:** closed — planned in {names}", line)
-                 for line in lines]
-        lines = [line for line in lines if not line.startswith("<!-- open while discussed")]
+        head = next(i for i, line in enumerate(lines) if line.startswith("## "))
+        lines[:head] = [re.sub(r"^\*\*Status:\*\*.*$", f"**Status:** closed — planned in {names}", line)
+                        for line in lines[:head] if not line.startswith("<!-- open while discussed")]
         res_start, res_end = section(lines, "Resolution")
         if res_start is not None and not EMPTY.sub("", "\n".join(lines[res_start:res_end])).strip():
             lines[res_start:res_end] = [f"Planned in {names}.", ""]
-    path.write_text("\n".join(lines), encoding="utf-8")
+    path.write_bytes(end_of_line.join(lines).encode("utf-8"))
     result = {"ok": True, "brainstorm": path.relative_to(project).as_posix(), "closed": closed,
               "unplanned": unplanned, "open_items": still_open}
     if closed:

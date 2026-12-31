@@ -380,7 +380,8 @@ class CheckPlanTest(unittest.TestCase):
         code, out = self.run_check(text, ready=True, files=("loc/inbox/done/001-brainstorm-fourier.md",))
         self.assertEqual(code, 0, out)
         # brainstorm_close.py marked this plan's decisions; others still wait for a plan
-        marked = {"loc/inbox/001-brainstorm-fourier.md": "## Decisions\n- B-01 — x → plan 007\n- B-02 — y\n"}
+        marked = {"loc/inbox/001-brainstorm-fourier.md": "## Decisions\n- B-01 — x → plan 007\n- B-02 — y\n\n"
+                  "## Not planned\n- B-08 — a mascot (not planned)\n"}
         code, out = self.run_check(text, ready=True, contents=marked)
         self.assertEqual(code, 0, out)
 

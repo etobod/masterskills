@@ -64,16 +64,88 @@ class OneBrainstormTest(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["path"], f"loc/inbox/{name}")
         self.assertEqual(self.files(cwd), [name])
 
-    def test_a_new_one_after_the_user_approved_the_first(self):
+    def put(self, cwd, name, status, body=""):
+        path = cwd / "loc" / "inbox" / name
+        path.write_bytes(f"# {name[:3]} — X\n\n{status}\n{body}".encode("utf-8"))
+        return path
+
+    def test_it_stays_active_until_everything_in_it_is_planned(self):  # 035 AC-07
+        for name, status, body in (
+                ("004-U-brainstorm-look.md", "**Status:** open", ""),
+                ("004-brainstorm-look.md", "**Status:** approved 2026-01-02", ""),
+                ("004-brainstorm-look.md", "**Status:** approved 2026-01-02",
+                 "\n## Decisions\n- B-01 — a (code: none) → plan 003\n- B-02 — b (code: none)\n"),
+                ("004-brainstorm-look.md", "no status line", "")):  # what cannot be read counts as active
+            with self.subTest(status=status, body=body):
+                cwd = project(self)
+                path = self.put(cwd, name, status, body)
+                before = path.read_bytes()
+                result = run("scripts/next_number.py", "--project", str(cwd), "--type", "brainstorm", "--slug", "other-topic",
+                             "--title", "Another topic", "--by", "test", cwd=cwd)
+                out = json.loads(result.stdout)
+                self.assertEqual((result.returncode, out["path"], out["created"]), (1, f"loc/inbox/{name}", False))
+                self.assertIn("Continue it", out["message"])
+                self.assertNotIn("after the user approves", out["message"])
+                self.assertEqual((self.files(cwd), path.read_bytes()), ([name], before))
+
+    def test_a_closed_one_does_not_block_a_new_one(self):
         cwd = project(self)
-        inbox = cwd / "loc" / "inbox"
-        (inbox / "004-brainstorm-look.md").write_text("# 004\n\n**Status:** approved 2026-01-02\n", encoding="utf-8")
+        self.put(cwd, "004-brainstorm-look.md", "**Status:** closed — planned in plan 005")
         self.assertEqual(json.loads(create(cwd, "brainstorm").stdout)["path"], "loc/inbox/005-U-brainstorm-x.md")
-        # The approved one cannot be opened again beside the new open one.
+
+    def test_a_separate_one_keeps_the_users_words(self):
+        words = 'osobny plik, proszę: "menu {BY}" i $HOME'
+        for name, status in (("004-U-brainstorm-look.md", "**Status:** open"),
+                             ("004-brainstorm-look.md", "**Status:** approved 2026-01-02")):
+            with self.subTest(status=status):
+                cwd = project(self)
+                first = self.put(cwd, name, status)
+                before = first.read_bytes()
+                result = create(cwd, "brainstorm", "--separate", words)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                path = json.loads(result.stdout)["path"]
+                self.assertEqual(path, "loc/inbox/005-U-brainstorm-x.md")
+                self.assertIn(f"**Source:** {words}\n", (cwd / path).read_text(encoding="utf-8"))
+                self.assertEqual(first.read_bytes(), before)
+
+    def test_a_wrong_separate_leaves_no_file(self):
+        for kind, extra in (("brainstorm", ("--separate", "  ")), ("deferred", ("--separate", "a new file")),
+                            ("brainstorm", ("--hidden", "--separate", "a new file"))):
+            with self.subTest(kind=kind, extra=extra):
+                cwd = project(self)
+                result = create(cwd, kind, *extra)
+                self.assertEqual(result.returncode, 2, result.stdout)
+                self.assertIn("--separate", result.stderr)
+                self.assertEqual(self.files(cwd), [])
+
+    def test_a_new_decision_opens_the_active_one_again(self):
+        def user(cwd, number):
+            result = run("scripts/inbox_owner.py", "--project", str(cwd), "--number", number, "--user", cwd=cwd)
+            return result.returncode, json.loads(result.stdout)
+
+        body = "\n## Not planned\n- A mascot. (not planned)\n"
+        cwd = project(self)
+        before = self.put(cwd, "004-brainstorm-look.md", "**Status:** approved 2026-01-02", body).read_bytes()
+        self.assertEqual(user(cwd, "004")[0], 0)
+        self.assertEqual((cwd / "loc" / "inbox" / "004-U-brainstorm-look.md").read_bytes(), before)
+        # Beside another active one the decision goes there: into the open one, else into the newest.
+        for status in ("**Status:** open", "**Status:** approved 2026-01-03"):
+            with self.subTest(status=status):
+                cwd = project(self)
+                self.put(cwd, "004-brainstorm-look.md", "**Status:** approved 2026-01-02")
+                self.put(cwd, "005-brainstorm-menu.md", status)
+                code, out = user(cwd, "004")
+                self.assertEqual(code, 1)
+                self.assertIn("005", out["error"])
+                self.assertEqual(json.loads(create(cwd, "brainstorm").stdout)["path"], "loc/inbox/005-brainstorm-menu.md")
+                self.assertEqual(user(cwd, "005")[0], 0)  # never both refused
+
+    def test_each_separate_one_can_be_opened_again(self):
+        cwd = project(self)
+        self.put(cwd, "004-brainstorm-look.md", "**Status:** approved 2026-01-02")
+        create(cwd, "brainstorm", "--separate", "a new file, please")
         result = run("scripts/inbox_owner.py", "--project", str(cwd), "--number", "004", "--user", cwd=cwd)
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("005", json.loads(result.stdout)["error"])
-        self.assertTrue((inbox / "004-brainstorm-look.md").is_file())
+        self.assertEqual(result.returncode, 0, result.stdout)
 
     def test_other_files_do_not_block_it(self):
         cwd = project(self)
@@ -83,11 +155,14 @@ class OneBrainstormTest(unittest.TestCase):
         (inbox / "002-plan-1-easy-brainstorm-list.md").write_text("# 002\n", encoding="utf-8")
         self.assertEqual(json.loads(create(cwd, "brainstorm").stdout)["path"], "loc/inbox/003-U-brainstorm-x.md")
 
-    def test_nothing_allows_a_second_open_one(self):
+    def test_only_the_users_words_allow_a_second_one(self):
         cwd = project(self)
         create(cwd, "brainstorm")
-        self.assertNotEqual(create(cwd, "brainstorm", "--separate", "a new file, please").returncode, 0)
+        self.assertNotEqual(create(cwd, "brainstorm", "--new-matter").returncode, 0)
+        self.assertNotIn("--separate", create(cwd, "brainstorm").stdout)  # the model never offers it
         self.assertEqual(len(self.files(cwd)), 1)
+        self.assertEqual(create(cwd, "brainstorm", "--separate", "a new file, please").returncode, 0)
+        self.assertEqual(len(self.files(cwd)), 2)
 
     def test_session_start_says_an_approved_one_waits_for_planning(self):
         cwd = project(self)
@@ -100,6 +175,8 @@ class OneBrainstormTest(unittest.TestCase):
         lines = {line.split("inbox/")[1][:3]: line for line in text.splitlines() if line.startswith("- `loc/inbox/")}
         self.assertEqual({k: "approved, waits for" in v for k, v in lines.items()},
                          {"004": True, "005": False, "006": False})
+        self.assertIn("still the active brainstorm", lines["004"])
+        self.assertNotIn("gets a new brainstorm", text)
 
     def test_a_hidden_one_stands_beside_the_active_one(self):  # 033 AC-59, AC-60
         cwd = project(self)
@@ -161,6 +238,17 @@ class OwnerTest(unittest.TestCase):
         self.assertEqual(run(*args, "--director", cwd=cwd).returncode, 0)
         path.with_name("093-brainstorm-x.md").write_text("# 093\n\n## Decisions\n- B-01 — x\n", encoding="utf-8")
         self.assertEqual(run(*args, "--user", cwd=cwd).returncode, 0)  # back to the user: always
+
+    def test_the_hand_over_moves_what_was_put_off(self):  # 035 AC-07
+        cwd = project(self)
+        (cwd / "loc" / "inbox" / "093-U-brainstorm-x.md").write_text(
+            "# 093\n\n## Decisions\n- B-01 — a (code: none)\n\n## Open\n- A mascot. (put off)\n\n## Resolution\n<empty>\n",
+            encoding="utf-8")
+        result = run("scripts/inbox_owner.py", "--project", str(cwd), "--number", "093", "--director", cwd=cwd)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        text = (cwd / "loc" / "inbox" / "093-brainstorm-x.md").read_text(encoding="utf-8")
+        self.assertIn("## Not planned\n- A mascot. (not planned)\n", text)
+        self.assertNotIn("(put off)", text)
 
     def test_answered_question_and_user_drop_u_but_unanswered_cannot(self):
         for kind in ("question", "user"):

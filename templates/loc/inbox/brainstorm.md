@@ -2,7 +2,7 @@
 
 **Type:** brainstorm
 **Status:** open
-<!-- open while discussed (the file name has U); approved <date> once the user says to go with its decisions -->
+<!-- open while discussed (the file name has U); approved <date> once the user says to go with its decisions; active until all of them are planned -->
 **Created:** {DATE}
 **Source:** {SOURCE}
 **Created by:** {BY}
@@ -25,6 +25,9 @@
 
 ## Open
 <what is not decided yet; each item with a recommendation, when there is one>
+
+## Not planned
+<!-- What the user decided not to do, moved from Open word for word and marked (not planned). History: never planned, asked or analysed again. -->
 
 ## Resolution
 <empty until handled: which plan came from this>

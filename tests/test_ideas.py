@@ -543,8 +543,34 @@ class PlaygroundTest(unittest.TestCase):
     def test_go_with_it_clears_the_brainstorm_in_one_round(self):
         approval = read("skills/loc-brainstorm/SKILL.md").split("## Approval", 1)[1]
         self.assertIn("in one `AskUserQuestion` round", approval)
-        self.assertIn("marked `(put off)` and is not planned", approval)
-        self.assertLess(approval.index("(put off)"), approval.index("approved <date>"))
+        # 035 AC-07: two outcomes for every matter, the same on both ways to approve
+        planning = read("skills/loc-planning/SKILL.md").split("## 2. Before the planner", 1)[1].split("## 3.", 1)[0]
+        for text in (approval, planning):
+            self.assertIn("a decision `B-NN`", text)
+            self.assertIn("moves unchanged to `## Not planned`, marked `(not planned)`", text)
+            self.assertIn("An old `(put off)`", text)
+            self.assertLess(text.index("(not planned)"), text.index("approved <date>"))
+
+    def test_no_text_says_approval_lets_a_new_brainstorm_start(self):
+        for path in ("README.md", "rules/core.md", "skills/loc-brainstorm/SKILL.md", "scripts/next_number.py", "hooks/session_start.py"):
+            with self.subTest(path=path):
+                self.assertNotRegex(read(path), r"new (one|brainstorm) only after (you|the user)|gets a new brainstorm")
+        self.assertIn("until everything in it is planned", read("README.md"))
+        self.assertIn("until everything in it is planned", read("rules/core.md"))
+        self.assertIn("not planned", read("README.md"))
+
+    def test_not_planned_is_history(self):
+        template = read("templates/loc/inbox/brainstorm.md")
+        self.assertLess(template.index("## Open"), template.index("## Not planned"))
+        self.assertLess(template.index("## Not planned"), template.index("## Resolution"))
+        self.assertIn("never planned, asked or analysed again", template)
+        self.assertIn("`## Not planned`", read("skills/loc-planning/references/plan.md"))
+
+    def test_an_approved_brainstorm_stays_the_active_one(self):
+        find = read("skills/loc-brainstorm/SKILL.md").split("## 1. Find", 1)[1].split("\n## ", 1)[0]
+        for part in ("open or approved", "until everything in it is planned", '--separate "<their words>"', "never offer it"):
+            self.assertIn(part, find)
+        self.assertNotIn("No second one before the user approves it", find)
 
 
 class ReviewJudgeTest(unittest.TestCase):

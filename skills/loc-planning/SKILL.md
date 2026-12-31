@@ -41,7 +41,7 @@ It names an unplanned hidden brainstorm instead: the same matter → go on with 
 ## 2. Before the planner
 
 1. **The frame**: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`; not `ok`: repair it as `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md` says. Still not `ok`: stop, no planner.
-2. **An open brainstorm**: calling this skill on it accepts its decisions. Only what it leaves open or contradicts is asked, all in one `AskUserQuestion` call, the recommended answer first; each answer becomes a decision. Then set `**Status:** approved <date>` (date from `date "+%Y-%m-%d"`) and run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/inbox_owner.py --number <NNN> --director`.
+2. **An open brainstorm**: calling this skill on it accepts its decisions. Only what it leaves open or contradicts is asked, all in one `AskUserQuestion` call, the recommended answer first. Each matter becomes a decision `B-NN`, or moves unchanged to `## Not planned`, marked `(not planned)`. An old `(put off)` becomes that without a question. Then set `**Status:** approved <date>` (date from `date "+%Y-%m-%d"`) and run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/inbox_owner.py --number <NNN> --director`.
 3. **An open `PRD:` or `Pick:` question about this input** (its `**Source:**`): go to §4 with it. Also go to §4 with a question in its existing note.
 
 A hook refuses the planner while one of these is missing.

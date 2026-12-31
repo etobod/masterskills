@@ -64,7 +64,7 @@ def inbox_section(summary: dict, project: Path) -> str:
             user = (f" — a planning run that was cut; `/masterskills:loc-planning {item['number']}` goes on with it. "
                     "Not the active brainstorm")
         elif item["type"] == "brainstorm" and not item.get("user"):
-            user = " — approved, waits for `/masterskills:loc-planning`; a new topic gets a new brainstorm"
+            user = " — approved, waits for `/masterskills:loc-planning`; still the active brainstorm until everything in it is planned: a new topic goes here"
         elif item["type"] in ("question", "user") and not item.get("user"):
             user = " — answered, work for a consumer"
         lines.append(f"- `{item['path']}` ({kind}) {item['title']}".rstrip() + user + empty)
