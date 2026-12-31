@@ -39,7 +39,7 @@ Their `fix`, `not allowed` and `missing` lines go to the framer as `Correct: <th
 
 ## 4. Ask only what nobody can know
 
-Nothing here: ask nothing, go to §5. Otherwise one `AskUserQuestion`, in the user's language and plain words, one matter each, the recommended answer first:
+What is left goes through `pre_user.py` (core rule 3; `--store loc/tmp/frame-check.md`). Nothing stays the user's: go to §5. Otherwise one `AskUserQuestion`, in the user's language and plain words, one matter each, the recommended answer first:
 
 - a part the frame needs that has no source (`<you tell me>`), or that the judge still refuses;
 - a review change that alters what a filled `Goal`, `Core idea` or `Scenarios` point promises (core rule 9). History dropped or a renamed file is no such change.
@@ -48,7 +48,7 @@ Any other change still refused is dropped: the `Accepted:` message ends with `Dr
 
 ## 5. Write
 
-1. The framer again, as in §3, with `Accepted: loc/tmp/frame-drafts.md` in place of `Correct:`. It writes the files and runs the migration again.
+1. The framer again, as in §3, with `Accepted: loc/tmp/frame-drafts.md` in place of `Correct:`. It writes both documents as one set (`document_update.py`) and runs the migration again. A set not applied: tell the user its `problems` and `recover`, and stop.
 2. Pattern entries removed or corrected: tell the user which and why, and that the old text is in `loc/state/patterns-review.md`.
 3. Run `frame.py` again. `ok: true`: tell the user in at most five lines what changed, and that the old lines are in `loc/state/prd-review.md` when a review replaced any; list the plans to rework with their command (`012: /masterskills:loc-planning 012`), end each brainstorm note used with `→ moved to <file> <section>`; then carry on with the user's command, unless it runs one of those plans. Not `ok`: name what is left (`references/format.md`) and stop.
 

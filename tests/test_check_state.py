@@ -155,6 +155,36 @@ class CheckStateTest(unittest.TestCase):
             asked = {**base, "question": f"loc/inbox/{name}"}
             self.assertEqual(self.run_check({**state({}), "deviations": [asked]})[0], 0, name)
 
+    def test_a_run_never_ends_with_a_matter_half_checked(self):  # PRD 1.2.2
+        record = {"matter": "which separator", "kind": "question", "when": "end", "date": "2026-12-31",
+                  "next_action": "wait", "rounds": []}
+        for phase, records, expected in (("review", [record], None), ("journal", [record], "`package`"),
+                                         ("journal", [{"matter": "x"}], "expected matter")):
+            with self.subTest(phase=phase, expected=expected):
+                found = []
+                check_state.check_pre_user({"phase": phase, "pre_user": records}, found)
+                self.assertEqual(bool(found), expected is not None, found)
+                self.assertIn(expected or "", " ".join(found))
+
+    def test_a_line_of_the_pre_user_check_is_a_ruling(self):
+        for ruling, sound in (("which → a comma [a.py:1; judge: Goal] (architect and judge, 2026-12-31)", True),
+                              ("which → a comma [D-03] (found, 2026-12-31)", True), ("a comma", False)):
+            with self.subTest(ruling=ruling):
+                found = []
+                check_state.check_deviations({"deviations": [{"milestone": "M1", "rule": 4, "note": "x", "ruling": ruling}]},
+                                             ["M1"], found)
+                self.assertEqual(not found, sound, found)
+
+    def test_updated_documents_name_their_answer(self):  # PRD 1.2.2.3, during loc-orchestrate
+        good = {"answer": "loc/inbox/done/017-question-dll.md", "files": ["loc/PRD.md"]}
+        for items, sound in (([good], True), ([{**good, "files": []}], False), ([{**good, "files": ["app.py"]}], False),
+                             ([{**good, "answer": "chat"}], False), ("x", False)):
+            with self.subTest(items=items):
+                found = []
+                check_state.check_documents({"documents": items}, found)
+                self.assertEqual(not found, sound, found)
+        self.assertIn("documents", check_state.OPTIONAL)
+
     def test_unknown_gate_is_rejected(self):
         # Gates of runs before loc/ format 6 are unknown too: format 6 stops those runs.
         for name in ("M1/green", "M1/red", "M1/code-review", "final-review"):

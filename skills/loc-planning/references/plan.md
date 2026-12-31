@@ -45,7 +45,9 @@ The last form is an observation from a manual check: no `file:line` when it name
 
 **What works today is cited, never asked.** A matter the code, `loc/PRD.md`, `CLAUDE.md` or a mockup already answers is no question: cite the `file:line` in `## Code context` and go on. Each `question` file starts its Question with the line `New: <what the input adds that nothing answers, and why the code, the PRD or a mockup does not>`; the architect rejects one without it.
 
-Anything else you would ask the user goes **before** the plan is written to the `architect` agent in Decide mode (context, options with cost, your recommendation). **decide**: its ruling line goes into `## Risks and decisions`. **cited**: its `file:line` goes into `## Code context`. **escalate**: one `question` file per question, made with the script (`--type question --by "architect (Decide)"`), with its options. Every escalation stops dependent planning without a plan: save the research and question in the note, then return `Status: waiting: questions`; never proceed on the recommendation.
+Anything else you would ask the user goes **before** the plan is written through `pre_user.py` (core rule 3; `--store` the note): `open`, then the `architect` agent in Decide mode (context, options with cost, your recommendation), then the `judge` agent, `Mode: answer`, with its answer. `apply`: its `line` goes into `## Risks and decisions`; **cited**: its `file:line` goes into `## Code context` too. `ask_user`: one `question` file, made with the script (`--type question --by "architect (Decide)"`), with its options. Every escalation stops dependent planning without a plan: save the research and question in the note, then return `Status: waiting: questions`; never proceed on the recommendation.
+
+**A decision no longer true** (the code, a library or a requirement is not what it assumed): never defend it or work around it. `pre_user.py changed-fact`, then its `question` file at once, the same way.
 
 ## 5. Write the plan
 

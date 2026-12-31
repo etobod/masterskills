@@ -19,13 +19,13 @@ The `planner` changes both files in **copies**, `loc/state/draft-<key>/PRD.draft
 `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame_draft.py check --key <key>` writes `changes.md` beside the copies: each change with its old and new wording and an empty `Basis:` line. Fill the line and run it again until `ok`; it runs after every later edit of a copy too. A basis is what the user accepted:
 
 - `B-02`: a decision of the input brainstorm, or of the one a `stuck` or reworked plan comes from; `003 #2`: a finding of the input `review`, `deferred`, `stuck` or `user`; `017`: an answered `question` about this input.
-- An assumption only adds; it never removes or rewrites a point. Neither it nor a finding touches `Goal`, `Core idea`, `Scenarios` or `Priorities`. The script refuses both. A finding settles a detail; it never removes what the user decided.
+- An assumption only adds; it never removes or rewrites a point. Neither it nor a finding touches `Goal`, `Core idea`, `Scenarios`, `Priorities` or `Decisions`. A finding settles a detail; it removes and shortens nothing. The script refuses all of it.
 
 Never stretch a basis to cover a change. No basis: drop the change, or, when the plan cannot do without it, ask (§3).
 
 ## 3. A question to the user
 
-Only when the plan would do something the user never accepted, e.g. a function, a scenario or a decision disappears that the input does not mention. Ask **as soon as you see it**, not after the plan: a `question` file (`sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type question --slug "prd-<topic>" --title "PRD: <topic>" --source "<input file>" --by loc-planning`), one matter per file, at most three plain sentences: what happens and how big it is, how it came out, what happens on "no". Never the wording of an entry. For example: "To add X, module Y has to go, about 3/4 of the code. This came out only while reading the code. If you say no, X will not be built." Two options, the recommended first. Its last line: `After the answer: /masterskills:loc-planning <key>`. Return `Status: waiting: questions` at once.
+Only when the plan would do something the user never accepted, e.g. a function, a scenario or a decision disappears that the input does not mention. **As soon as you see it**, not after the plan, `pre_user.py` (core rule 3; `open --reserved`) checks that the question is needed and clear; then a `question` file (`sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type question --slug "prd-<topic>" --title "PRD: <topic>" --source "<input file>" --by loc-planning`), one matter per file, at most three plain sentences: what happens and how big it is, how it came out, what happens on "no". Never the wording of an entry. For example: "To add X, module Y has to go, about 3/4 of the code. This came out only while reading the code. If you say no, X will not be built." Two options, the recommended first. Its last line: `After the answer: /masterskills:loc-planning <key>`. Return `Status: waiting: questions` at once.
 
 - **Yes**: the question's number is the basis.
 - **No** to a part: plan the rest, the part under `## Out of scope`. Never propose it again unasked.
@@ -36,7 +36,7 @@ Only when the plan would do something the user never accepted, e.g. a function, 
 After the plan has passed its gate, with at least one change:
 
 1. The `architect` agent, `Mode: entries`: the paths of both copies and of `changes.md`, the input. Its `fix` lines are applied to the copies. None left: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame_draft.py reviewed --key <key> --by architect`.
-2. The `judge` agent, `Mode: entries`: the same paths, the input, the plan. `not allowed`: the change is dropped, or reworded to say only what its basis says; `missing`: it is added with its basis. None left: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame_draft.py reviewed --key <key> --by judge`.
+2. The `judge` agent, `Mode: entries`: the same paths, the input, the plan. `not allowed`: the change is dropped, or reworded to say only what its basis says; `necessary — ask the user`: a question at once (§3); the work that needs it waits, never on a guess; `missing`: it is added with its basis. None left: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame_draft.py reviewed --key <key> --by judge`.
 
 When the plan builds what a dropped or reworded change said, the plan changes too: take that work out, or ask at once (§3). An edited plan passes its gate (`plan.md` §6) again before `apply`.
 

@@ -4,7 +4,7 @@
 Counts whitespace-separated words in every always-loaded or on-demand text
 file of the plugin and compares them with their limit:
 
-    rules/*.md                    765 words in total (one always-loaded block)
+    rules/*.md                    775 words in total (one always-loaded block)
     skills/*/SKILL.md             800 words per skill core
     skills/*/references/*.md      800 words per reference
     agents/*.md                   600 words per agent definition
@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 LIMITS = {
-    "rule": 765,
+    "rule": 775,
     "skill": 800,
     "reference": 800,
     "agent": 600,
@@ -31,12 +31,12 @@ LIMITS = {
 # Per-file limits approved by the user; everything else uses LIMITS.
 OVERRIDES = {
     "skills/loc-planning/SKILL.md": 1105,
-    "skills/loc-planning/references/plan.md": 3340,
+    "skills/loc-planning/references/plan.md": 3390,
     "skills/loc-review/SKILL.md": 1060,
-    "skills/loc-qa/SKILL.md": 1745,
+    "skills/loc-qa/SKILL.md": 1820,
     "skills/loc-director/SKILL.md": 930,
     "skills/loc-brainstorm/SKILL.md": 1000,
-    "skills/loc-init/references/frame.md": 970,
+    "skills/loc-init/references/frame.md": 995,
     "skills/loc-init/SKILL.md": 950,
     "skills/loc-orchestrate/references/design.md": 850,
     "skills/loc-orchestrate/references/gates.md": 1250,
@@ -44,17 +44,17 @@ OVERRIDES = {
     "skills/loc-orchestrate/references/search.md": 900,
     "skills/loc-orchestrate/references/run.md": 1600,
     "skills/loc-planning/references/divergent.md": 850,
-    "skills/loc-planning/references/prd.md": 1000,
-    "skills/loc-debug/references/debug.md": 855,
-    "skills/loc-orchestrate/references/qa.md": 865,
-    "skills/loc-orchestrate/references/state.md": 820,
-    "skills/loc-review/references/review.md": 940,
+    "skills/loc-planning/references/prd.md": 1035,
+    "skills/loc-debug/references/debug.md": 1025,
+    "skills/loc-orchestrate/references/qa.md": 925,
+    "skills/loc-orchestrate/references/state.md": 855,
+    "skills/loc-review/references/review.md": 975,
     "agents/qa.md": 625,
-    "agents/architect.md": 950,
+    "agents/architect.md": 990,
     "agents/design-critic.md": 800,
     "agents/designer.md": 650,
     "agents/rubber-duck.md": 860,
-    "agents/judge.md": 1250,
+    "agents/judge.md": 1375,
 }
 
 PATTERNS = [

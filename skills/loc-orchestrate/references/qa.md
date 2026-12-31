@@ -45,7 +45,7 @@ When every review of §2 has reported, give each finding a category and a verdic
 - `challenges D-NN`;
 - `fix` with a new criterion: a real defect that breaks no criterion. Keep it as `"criterion"` in the finding (§4), not in the plan: `loc-qa` adds it there when its own tests miss the defect.
 
-A `question` verdict means no document settles correctness: create its `question` file with the judge's recommended text. Dependent work waits for its answer; only independent work may continue.
+A `question` verdict means no document settles correctness: `pre_user.py` first (core rule 3), the judge's text as the recommendation; `ask_user`: its `question` file. Dependent work waits for its answer; only independent work may continue.
 
 ## 4. The findings file
 
@@ -78,6 +78,6 @@ Its prompt is that line alone: never tell it what the review found, or its tests
 
 It returns the verdict and each criterion `met`, `not met` or `for a person`. Record the gate `qa` from it: `rounds` its rounds, `passed` true on APPROVED, `left` the file it named. A finding still `open` after its report: run `loc-qa` again, once; it goes on from the list. Still `open`: `leftover.py --part errors` and status `left`. Never run its steps yourself, and never review its changes.
 
-A criterion `for a person` (a look, a feel, a real device) goes through `leftover.py --part look`, with the steps and what to look at.
+**What nothing waited for**, once, after `loc-qa`: each thing to look at, a criterion `for a person` included, and each question no work waited on is opened with `pre_user.py open --when end`; then `pre_user.py package` gives them all to the `architect` and the `judge` in one call each. A test or screenshot that can settle one is run first. What stays: a `question` file, or `leftover.py --part look --text "<where> — <what to look at>; evidence: <…>; no test: <why>; suggest: <the steps>"`.
 
 When QA reported `suite review due`, name it in your report with its command, `/masterskills:loc-review tests`; never start it: only the user does.

@@ -10,6 +10,8 @@ Get the bug as one command whose output shows it, e.g. `python -m pytest tests/t
 
 No reproduction: change nothing and stop with `Status: waiting: <one question>` for what is missing (input, environment, steps), with an example answer. First write to the note what you ran, what it printed and what it rules out: the answer comes back to you, or to a fresh agent that has only the note.
 
+`loc/PRD.md` or `CLAUDE.md` contradicts or omits what the user expects: change it before any finding is evaluated (**The documents**).
+
 A regression (it worked before): find the change that broke it with `git bisect run <the command>` when the command is quick, or by halving the input or the path through the code.
 
 ## 2. Failing test
@@ -28,7 +30,7 @@ Rounds of hypotheses go by the golden rule (rule 6): 3 alone; before each of rou
 
 Change the code where the cause is, not where the symptom shows: a missing `None` check at the crash hides the wrong caller. The smallest change that makes the test pass; keep validation, error handling and the `Invariants`. Then run the failing test (it passes) and, only the tests the fix can break: those that run a changed file, directly or through code that uses it (grep), never the whole suite unless the fix reaches every test or the command takes no selection (say why); cannot tell for a test: run it. One the fix broke is fixed by the golden rule. The test now enters the e2e plan: an `e2e: <the bug>` row in section (f) of `loc/TEST-PLAN.md` (a part with a test file: extend that file), so later plans touching this code check it.
 
-When the right fix is larger than one change (a design flaw, several modules, a decision the user must make): fix nothing, and write a `deferred` file for `loc-planning` with the cause, the reproduction, the failing test's full text and the fix you propose, then remove the test from the tree. An unfixed bug's test never enters `loc/TEST-PLAN.md`: it comes back with the fix.
+When the right fix is larger than one change (a design flaw, several modules): fix nothing, and write a `deferred` file for `loc-planning` with the cause, the reproduction, the failing test's full text and the fix you propose, then remove the test from the tree. A choice only the user seems able to make: `pre_user.py` first (core rule 3; `--store` the note): agreed, its `line` goes into your report. A decision whose facts changed: `pre_user.py changed-fact`, its `question` file at once, and `Status: waiting: <it>`. The fix changes what a document says: **The documents**, once its tests pass. An unfixed bug's test never enters `loc/TEST-PLAN.md`: it comes back with the fix.
 
 ```sh
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type deferred --slug "<bug>" --title "<bug>" --source "loc-debug" --by loc-debug --what "<cause, reproduction, test, fix>" --why "larger than one change" --when "next planning"
@@ -44,6 +46,14 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --source "loc-debug
 `"known": true`: the file it names already has this failure. `problems`: complete the record. The `architect`'s report lost for good (`failed_round`, core rule 6a): the same `leftover.py` line, its `summary` in `evidence`, never a fix without a shown cause.
 
 Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`, so the plugin's permissions cover it.
+
+## The documents
+
+Only when `loc/PRD.md` or `CLAUDE.md` must change; the note `loc/tmp/debug-<bug>.md` holds the user's report word for word.
+
+1. `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame_draft.py start --key debug-<bug>`; edit the copies; `check`, each basis `user: "<their words>"`. No such words: `pre_user.py`, never a guess. An answered changed decision: `--key <its question's NNN>`, that number as the basis.
+2. The `architect`, then the `judge` agent, `Mode: entries`, with the copies, `changes.md` and the note; after each, `reviewed --by`; an edit starts both again (golden rule).
+3. `apply --key debug-<bug>`; its `summary` goes into the report. `ok: false`: do what `recover` or `problems` says.
 
 ## 5. Record
 

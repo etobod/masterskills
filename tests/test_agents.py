@@ -71,6 +71,9 @@ class DecisionSkillsTest(unittest.TestCase):
         entries = read("agents/judge.md").split("## Mode: entries", 1)[1].split("\n## ", 1)[0]
         for part in ("**allowed**", "**not allowed**", "missing — <file, section>"):
             self.assertIn(part, entries)
+        self.assertNotIn("or it cannot be done without it", entries)  # PRD 1.2.6.4: necessary is not accepted
+        self.assertIn("necessary — ask the user", entries)
+        self.assertIn("`necessary — ask the user`", review)
 
     def test_triage_says_how_to_fix_rounds_4_to_6(self):  # 024 B-54, B-58
         architect = read("agents/architect.md")

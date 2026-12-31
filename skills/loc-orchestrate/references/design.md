@@ -64,7 +64,7 @@ In the review at the plan's end (`references/qa.md`), when the plan changed what
    A defect (horizontal scroll, cut-off text, contrast below WCAG AA, no visible focus, a raw colour or size outside the tokens) is a Blocking finding.
 2. **Screenshots**: `ui_check.py --url <page> --widths <Widths> --out loc/tmp/design/shots/<NNN> --name M<n>`, and the `Scene views` command for such a state the plan changed. None with `Screenshots: declined`.
 3. **Full review**: the `design-critic` agent in `full` mode, with the screenshots, the direction, the tokens, the references and the changed files. Its findings to fix join the findings file; `loc-qa` gives them to the `designer`, then the checks and screenshots run again and the critic looks once more (its `references/findings.md`).
-4. **To look at**, after the review: one point per changed screen through `leftover.py --part look` (`references/qa.md`), naming the page, what the direction promised and the screenshots in `loc/tmp/design/shots/<NNN>/` beside a reference. The user looks when they like; a point they want changed becomes a `deferred` file.
+4. **To look at**, after the review: what the screenshots and the critic did not settle, one point per changed screen, through the check at the end and `leftover.py --part look` (`references/qa.md`), naming the page, what the direction promised and the screenshots in `loc/tmp/design/shots/<NNN>/` beside a reference. The user looks when they like; a point they want changed becomes a `deferred` file.
 
 ## A design plugin
 

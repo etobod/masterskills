@@ -55,6 +55,8 @@ class FrameDraftFlowTest(unittest.TestCase):
         for part in ("at most three plain sentences", "Never the wording of an entry",
                      "After the answer: /masterskills:loc-planning <key>"):
             self.assertIn(part, ask)
+        basis = read("skills/loc-planning/references/prd.md").split("## 2.", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("`Priorities` or `Decisions`", basis)
 
     def test_every_run_has_an_input_the_user_accepted(self):  # AC-59, AC-62
         text = read("skills/loc-planning/SKILL.md").split("## 1. Input", 1)[1].split("\n## 2.", 1)[0]

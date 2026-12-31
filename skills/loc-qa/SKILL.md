@@ -30,7 +30,7 @@ Without a plan, `--out loc/state/qa.diff`.
 
 Read `loc/TEST-PLAN.md` and the project's `CLAUDE.md` (`Commands`). No TEST-PLAN: the test command from `Commands` is the only layer, a gate.
 
-**No test suite yet** (no test file or no test command in `Commands`): set it up first: the framework (by default the language's built-in runner: `node --test`, `python -m unittest`), the test directory, the test command in `Commands`, sections (a) and (e) of `loc/TEST-PLAN.md` (missing: copy `${CLAUDE_PLUGIN_ROOT}/templates/loc/TEST-PLAN.md`).
+**No test suite yet** (no test file or no test command in `Commands`): set it up first: the framework (by default the language's built-in runner: `node --test`, `python -m unittest`), the test directory, sections (a) and (e) of `loc/TEST-PLAN.md` (missing: copy `${CLAUDE_PLUGIN_ROOT}/templates/loc/TEST-PLAN.md`). Then run it. `Commands` names no test command: the `architect` (`Mode: entries`) checks the setup, the `judge` (`Mode: entries`) that the line is the command that ran and nothing more, then `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/document_update.py first-command --command "<exactly that command>"`. An existing command is used, never changed.
 
 ## 2. Tests of the change
 
@@ -40,7 +40,7 @@ For every line `- AC-NN: …` of the plan's `## Acceptance criteria`, `(added in
 
 1. A test of the project's that proves it → keep it, with its name.
 2. None → an e2e test of what the plan changed: expected values from the criterion and `loc/PRD.md`, never copied from the code, whole values matched, following TEST-PLAN (e). A part already has a test file: extend it, never a second one (`references/parts.md`). Every new test enters the e2e plan of `loc/TEST-PLAN.md`.
-3. A criterion no test can check (a look, a feel, a real device) → `for a person`: `leftover.py --part look` (step 9), with the steps and what to look at.
+3. A criterion no test can check (a look, a feel, a real device) → `for a person`, with the steps, what to look at and why no test or screenshot settles it.
 
 Something new in the product: extend section (b) of `loc/TEST-PLAN.md`.
 
@@ -57,7 +57,7 @@ Run the tests of step 2 not run yet. One round: fix, then run, by name, only the
 **Which one is wrong**, before anything is changed:
 
 - A test validated in step 3: the code. Fix the code, no second verdict.
-- Any other failing test: the `judge` agent, with the test, its output, the plan path, `loc/PRD.md` and `CLAUDE.md`, names `test` or `code` and quotes the criterion. Fix only that one. `question`: its own file (step 9); the dependent work stays unfixed, its criterion `not met`.
+- Any other failing test: the `judge` agent, with the test, its output, the plan path, `loc/PRD.md` and `CLAUDE.md`, names `test` or `code` and quotes the criterion. Fix only that one. `question`: step 9; the dependent work stays unfixed, its criterion `not met`.
 
 A failing test is never "enough".
 
@@ -131,9 +131,9 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --plan <plan path> 
 
 `"known": true`: an open file already has this failure; name it. `problems`: complete the record.
 
-Anything else: `--text "<where> — <what is wrong>; judge: <its word and reason>; suggest: <what to do>"`, `--part errors`, or `look` for what a person must see. A `judge` or `architect` report lost for good (`failed_round`, core rule 6a): its `summary` through `leftover.py --text`; what it had to decide stays unfixed, its criterion `not met`, the verdict **NOT APPROVED**.
+Anything else: `--text "<where> — <what is wrong>; judge: <its word and reason>; suggest: <what to do>"`, `--part errors`. What a person must see: name it in your report; without a caller, `--part look`, with `; no test: <why>`. A `judge` or `architect` report lost for good (`failed_round`, core rule 6a): its `summary` through `leftover.py --text`; what it had to decide stays unfixed, its criterion `not met`, the verdict **NOT APPROVED**.
 
-Each `question` gets its own file, never two in one, filled with the problem, where it is and the options, the judge's recommended first:
+Each `question` goes through `pre_user.py` first (core rule 3; `--store` the state file): agreed, its `line` goes into the plan. A decision whose facts changed: `pre_user.py changed-fact`, asked at once. Else its own file, with the problem, where it is and the options, the judge's recommended first:
 
 ```sh
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type question --slug "<few words>" --title "<the question>" --source "<plan path>" --by judge

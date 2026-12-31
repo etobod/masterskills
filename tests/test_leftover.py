@@ -29,7 +29,11 @@ def project(test: unittest.TestCase, source: str = "conversation", course: bool 
     return path
 
 
-def leftover(cwd: Path, part: str, text: str, plan: str = PLAN, *extra: str) -> dict:
+def leftover(cwd: Path, part: str, text: str, plan: str = PLAN, *extra: str, whole: bool = True) -> dict:
+    """`whole`: the labelled fields an entry needs are added when the text of the test has none."""
+    for label, value in (("evidence", "a run"), ("no test", "a feel"), ("suggest", "look again")) if whole else ():
+        if f"{label}:" not in text and (label != "no test" or part == "look"):
+            text += f"; {label}: {value}"
     env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
     whose = list(extra) if extra and extra[0] == "--source" else ["--plan", plan, *extra]
     result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "leftover.py"), "--project", str(cwd),
@@ -266,6 +270,45 @@ class CiRunTest(unittest.TestCase):
         cwd = project(self)
         self.assertEqual(self.run_ci(cwd, "", "101", 4, "To get started with GitHub CLI, run: gh auth login")["code"], 1)
         self.assertEqual(hot(cwd), [])
+
+
+class PreUserCheckTest(unittest.TestCase):
+    """PRD 1.2.5: an entry reaches the user real, not recorded already and with a suggestion; no error is lost."""
+
+    def test_an_entry_names_its_evidence_and_its_suggestion(self):
+        cwd = project(self)
+        for text, lacks in (("`app.py:4` — drops a row; suggest: check the bound", "evidence:"),
+                            ("`app.py:4` — drops a row; evidence: the run", "suggest:"),
+                            ("`app.py:4` — drops a row; evidence: ; suggest: none", "evidence:"),
+                            ("evidence: the run; suggest: check the bound", "what is wrong")):
+            with self.subTest(lacks=lacks):
+                data = leftover(cwd, "errors", text, whole=False)
+                self.assertEqual(data["code"], 1, data)
+                self.assertIn(lacks, " ".join(data["problems"]))
+        self.assertEqual(hot(cwd), [])
+        for shown in ("judge: fix, AC-01", "last error: empty answer"):  # the words of qa.md and lost_report.py
+            data = leftover(cwd, "errors", f"`app.py:{len(shown)}` — x; {shown}; suggest: run it again", whole=False)
+            self.assertEqual(data["code"], 0, data)
+
+    def test_a_look_says_why_no_test_or_screenshot_settles_it(self):
+        cwd = project(self)
+        data = leftover(cwd, "look", "the colours; evidence: shots/M1.png; suggest: open the page", whole=False)
+        self.assertEqual(data["code"], 1, data)
+        self.assertIn("no test:", " ".join(data["problems"]))
+        data = leftover(cwd, "look", "the feel; evidence: AC-03; no test: a real phone; suggest: swipe the list", whole=False)
+        self.assertEqual((data["code"], data["kind"]), (0, "user"))
+
+    def test_the_same_entry_is_recorded_once_and_never_lost(self):
+        cwd = project(self)
+        first = leftover(cwd, "errors", "`app.py:4` — drops a row; judge: fix; suggest: a")
+        again = leftover(cwd, "errors", "- `app.py:4` —  drops a row; judge: fix, again; suggest: b")
+        self.assertEqual((again["file"], again["known"], again["created"]), (first["file"], True, False))
+        other = leftover(cwd, "errors", "`app.py:4` — drops a row; judge: fix; suggest: c", PLAN, "--source", "loc-debug: rows")
+        self.assertEqual((other["file"], other["known"]), (first["file"], True))
+        text = (cwd / first["file"]).read_text(encoding="utf-8")
+        self.assertEqual(text.count("drops a row"), 1)
+        self.assertIn("  - seen again: loc-debug: rows — judge: fix; suggest: c", text)
+        self.assertNotIn("known", leftover(cwd, "errors", "`app.py:9` — drops a row; judge: fix; suggest: a"))
 
 
 class LeftoverTest(unittest.TestCase):
