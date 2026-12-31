@@ -36,6 +36,13 @@ of five lines (`PROJECT_LINES`), and it prints {"ok": true, "stage": "brainstorm
 "brainstorm": ..., "missing": [...]}. `--setup` sets the project up only when none of the five
 is missing; otherwise {"ok": false, "error": "brainstorm-incomplete", "missing": [...]}, exit 1.
 
+What the setup or the frame waits for is kept in `loc/state/init.json` (`init_state.py`) and reported as
+`waiting`; running again goes on from it and never resets it. `--wait` records it: `--question NNN` (an open
+question file, repeatable), `--drafts loc/tmp/frame-drafts.md` (a new project's checked drafts, before the user
+sees them). `--setup` refuses while a recorded question is open, or when the drafts are not the ones recorded.
+`--settled`, once the drafts are written and their file is gone, moves the answered questions to
+`loc/inbox/done/` and ends the wait; what is still open stays.
+
 `--check` writes nothing. After filling sections from a brainstorm it prints
 {"ok": true, "project": ..., "empty": {...}, "not_english": [...]}, where
 `not_english` lists the `CLAUDE.md` sections holding Polish letters
@@ -56,6 +63,7 @@ import re
 import sys
 from pathlib import Path
 
+import init_state
 from migrate import FORMAT
 
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
@@ -399,9 +407,10 @@ def ensure_settings(project: Path, report: dict) -> None:
 
 def section_bodies(path: Path) -> dict:
     """Each `## ` section's body, template comments and placeholders removed."""
-    if not path.is_file():
-        return {}
-    text = path.read_bytes().decode("utf-8", errors="replace")
+    return bodies_of(path.read_bytes().decode("utf-8", errors="replace")) if path.is_file() else {}
+
+
+def bodies_of(text: str) -> dict:
     parts = re.split(r"(?m)^(?=## )", text)
     return {p.splitlines()[0][3:].strip(): PLACEHOLDER.sub("", p.partition("\n")[2]).strip()
             for p in parts if p.startswith("## ")}
@@ -460,8 +469,11 @@ def project_missing(path) -> list:
 
 
 def is_new(project: Path) -> bool:
-    """No loc/ yet, or only what a new project starts with: its brainstorm in inbox/, a PRD.md, scratch files."""
-    return not any(path.name not in ("inbox", "PRD.md", "tmp") for path in (project / "loc").glob("*"))
+    """No loc/ yet, or only what a new project starts with: its brainstorm in inbox/, a PRD.md, scratch files
+    and the state of its setup."""
+    state = project / "loc" / "state"
+    return not any(path.name not in ("inbox", "PRD.md", "tmp", "state") for path in (project / "loc").glob("*")) \
+        and not any(path.name != Path(init_state.STATE).name for path in state.glob("*"))
 
 
 def seed(project: Path) -> dict:
@@ -487,7 +499,85 @@ def seed(project: Path) -> dict:
         report["created"].append(path.relative_to(project).as_posix())
     report["brainstorm"] = path.relative_to(project).as_posix()
     report["missing"] = project_missing(path)
+    state = init_state.load(project) or dict(init_state.EMPTY)
+    state["brainstorm"] = report["brainstorm"]
+    report["waiting"] = init_state.refreshed(project, state, report["missing"])
+    init_state.save(project, report["waiting"])
     return report
+
+
+def refused(project: Path, error: str, message: str, **more) -> dict:
+    return {"ok": False, "project": project.as_posix(), "error": error, "message": message, **more}
+
+
+def wait(project: Path, numbers: list, drafts: str) -> dict:
+    """Record what the setup or the frame waits for; everything is checked before the first write."""
+    new = not (project / "loc" / "PRD.md").exists()
+    found = [(number, init_state.question(project, f"{int(number):03d}" if number.isdigit() else "-")) for number in numbers]
+    if not numbers and not drafts:
+        return refused(project, "nothing-to-wait-for", "--wait needs --question or --drafts. Nothing was recorded.")
+    if lost := [number for number, path in found if path is None]:
+        return refused(project, "no-question", f"No question file with number {', '.join(lost)}. Nothing was recorded.")
+    if drafts and (not new or drafts != init_state.DRAFTS or not (project / drafts).is_file()):
+        return refused(project, "no-drafts", f"--drafts takes {init_state.DRAFTS} of a project not set up yet. Nothing was recorded.")
+    if new:
+        seed(project)
+    state = init_state.load(project) or dict(init_state.EMPTY)
+    names = [path.relative_to(project).as_posix() for _, path in found]
+    known = {Path(name).name.split("-")[0] for name in state["questions"]}
+    state["questions"] = state["questions"] + [name for name in names if Path(name).name.split("-")[0] not in known]
+    if drafts:
+        state["drafts"] = {"path": drafts, "sha256": init_state.digest(project / drafts)}
+        state["accepted"] = False
+    state = init_state.refreshed(project, state, project_missing(project_brainstorm(project)) if new else ())
+    init_state.save(project, state)
+    return {"ok": True, "project": project.as_posix(), "waiting": state}
+
+
+def settled(project: Path) -> dict:
+    """End the wait: file the answered questions, keep waiting for the open ones."""
+    state = init_state.load(project)
+    if state is None:
+        return {"ok": True, "project": project.as_posix(), "closed": []}
+    if not (project / "loc" / "PRD.md").exists():
+        return refused(project, "not-set-up", "The project is not set up yet. Nothing was changed.")
+    if (project / init_state.DRAFTS).exists():
+        return refused(project, "drafts-not-written", f"{init_state.DRAFTS} is still there: write what was accepted, "
+                       "delete it, then run this again. Nothing was changed.")
+    state = init_state.refreshed(project, {**state, "drafts": None, "accepted": False})
+    closed = []
+    for name in state["questions"]:
+        path = project / name
+        if init_state.is_open(project, name):
+            continue
+        if path.parent.name != "done":
+            path.parent.joinpath("done").mkdir(exist_ok=True)
+            path.rename(path.parent / "done" / path.name)
+            closed.append(name)
+    state["questions"] = [name for name in state["questions"] if (project / name).is_file()
+                          and init_state.is_open(project, name)]
+    if not state["questions"]:
+        (project / init_state.STATE).unlink()
+        return {"ok": True, "project": project.as_posix(), "closed": closed}
+    state = init_state.refreshed(project, state)
+    init_state.save(project, state)
+    return {"ok": True, "project": project.as_posix(), "closed": closed, "waiting": state}
+
+
+def accept(project: Path):
+    """`--setup` is the user's word for the drafts they saw: a refusal, or None and the word is recorded."""
+    state = init_state.load(project) or dict(init_state.EMPTY)
+    waits = [name for name in init_state.refreshed(project, state)["questions"] if init_state.is_open(project, name)]
+    if waits:
+        return refused(project, "questions-open", f"Unanswered: {', '.join(waits)}. Nothing was set up.")
+    path = project / init_state.DRAFTS
+    now = init_state.digest(path) if path.is_file() else None
+    if now != (state["drafts"] or {}).get("sha256"):
+        return refused(project, "drafts-changed", f"{init_state.DRAFTS} is not what was recorded with `--wait --drafts`: "
+                       "have it checked, record it and show it again. Nothing was set up.")
+    if state["drafts"]:
+        init_state.save(project, {**state, "accepted": True})
+    return None
 
 
 def init(project: Path, session: str = "") -> dict:
@@ -530,6 +620,11 @@ def init(project: Path, session: str = "") -> dict:
     report["empty"] = empty_report(project)
     import format_check
     report["format"] = format_check.check(project)
+    if state := init_state.waiting(project):
+        report["waiting"] = state
+        init_state.save(project, state)
+    else:
+        (project / init_state.STATE).unlink(missing_ok=True)
     return report
 
 
@@ -546,6 +641,10 @@ def main() -> int:
     parser.add_argument("--session", default="", help="Claude Code session id for claude.bat to resume")
     parser.add_argument("--setup", action="store_true",
                         help="set up a new project (no loc/PRD.md yet) once its brainstorm says all of ## Project")
+    parser.add_argument("--wait", action="store_true", help="record what the setup or the frame waits for")
+    parser.add_argument("--question", action="append", default=[], metavar="NNN", help="with --wait: an open question file")
+    parser.add_argument("--drafts", default="", help="with --wait: a new project's checked drafts")
+    parser.add_argument("--settled", action="store_true", help="the answers are used: file them and end the wait")
     args = parser.parse_args()
     project = args.project.resolve()
 
@@ -560,6 +659,10 @@ def main() -> int:
     if args.check:
         print(json.dumps(check(project), indent=2))
         return 0
+    if args.wait or args.settled:
+        report = wait(project, args.question, args.drafts) if args.wait else settled(project)
+        print(json.dumps(report, indent=2))
+        return 0 if report["ok"] else 1
     if not (project / "loc" / "PRD.md").exists():
         if not args.setup:
             print(json.dumps(seed(project), indent=2))
@@ -571,6 +674,9 @@ def main() -> int:
                               "brainstorm": brainstorm.relative_to(project).as_posix() if brainstorm else None,
                               "missing": missing, "message": "The project's brainstorm does not say yet: "
                               + "; ".join(missing) + ". Nothing was set up."}, indent=2))
+            return 1
+        if refusal := accept(project):
+            print(json.dumps(refusal, indent=2))
             return 1
     print(json.dumps(init(project, args.session), indent=2))
     return 0

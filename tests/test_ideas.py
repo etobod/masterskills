@@ -484,7 +484,7 @@ class ProjectFrameTest(unittest.TestCase):
 
     def test_frame_reference_names_its_steps(self):
         text = read("skills/loc-init/references/frame.md")
-        for part in ("AskUserQuestion", "next_number.py --type brainstorm", 'args: "for <skill>"', "Translate: <the migration's `translate` list, or none>"):
+        for part in ("One blocking `AskUserQuestion` from those files", "next_number.py --type question", "next_number.py --type brainstorm", 'args: "for <skill>"', "Translate: <the migration's `translate` list, or none>"):
             self.assertIn(part, text)
         draft = read("skills/loc-init/references/draft.md")
         for part in ("**Test command**", "**Invariants**", "**Limits**", "**User language**", "`- none`"):
@@ -498,7 +498,7 @@ class ProjectFrameTest(unittest.TestCase):
         skill = read("skills/loc-init/SKILL.md")
         new = skill[skill.index("## A new project"):skill.index("## From a brainstorm")]
         self.assertIn('`references/draft.md`, "The missing parts"; no `framer` agent', new)
-        self.assertNotIn("frame.md", new)
+        self.assertEqual(new.count("frame.md"), new.count("`references/frame.md` §4 steps 1–3"))  # only how to ask
 
     def test_the_judge_accepts_the_drafts_not_the_user(self):  # 033 B-71, B-72
         frame = read("skills/loc-init/references/frame.md")

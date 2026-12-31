@@ -8,6 +8,8 @@
     document_update.py apply --manifest loc/tmp/<name>.json
         only after the architect's and the judge's check: every document must still be its `before`; one
         without a change is not touched. Done: the copies and the manifest go.
+        --accepted <drafts file>: write nothing that file does not hold (accepted_only.py)
+        --empty-only: change no section that already has content
     document_update.py restore <file> [<file>…]
         puts back the original a failed restoration left as `<file>.old`
     document_update.py first-command --command "<the exact command the QA run used>"
@@ -29,6 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import accepted_only  # noqa: E402
 import frame  # noqa: E402
 import read_only  # noqa: E402
 
@@ -171,7 +174,7 @@ def prepare(project: Path, manifest: Path, files: list) -> dict:
             "documents": [{key: shown(value, project) for key, value in pair.items()} for pair in pairs_of(project, manifest)]}
 
 
-def apply(project: Path, manifest: Path) -> dict:
+def apply(project: Path, manifest: Path, accepted: str = "", empty_only: bool = False) -> dict:
     pairs = pairs_of(project, manifest)
     problems, contents = leftovers([pair["path"] for pair in pairs], project), {}
     for pair in pairs if not problems else []:
@@ -186,6 +189,11 @@ def apply(project: Path, manifest: Path) -> dict:
                      for heading in read_only.changed(before.decode("utf-8-sig"), after.decode("utf-8-sig"))]
         if before != after:
             contents[pair["path"]] = after
+            texts = before.decode("utf-8-sig"), after.decode("utf-8-sig")
+            if accepted:
+                problems += [f"{name}: {one}" for one in accepted_only.problems(project, *texts, inside(project, accepted))]
+            if empty_only:
+                problems += [f"{name} {one}: already filled, put it back" for one in accepted_only.filled_changed(*texts)]
     if problems:
         return {"ok": False, "problems": problems}
     write_all(contents, project)
@@ -238,6 +246,8 @@ def main() -> int:
     parser.add_argument("command", choices=["prepare", "apply", "restore", "first-command"])
     parser.add_argument("files", nargs="*")
     parser.add_argument("--manifest")
+    parser.add_argument("--accepted", default="")
+    parser.add_argument("--empty-only", action="store_true")
     parser.add_argument("--command", dest="test_command")
     parser.add_argument("--project", type=Path, default=Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()))
     args = parser.parse_intermixed_args()
@@ -253,7 +263,8 @@ def main() -> int:
             result = restore(project, args.files)
         else:
             manifest = inside(project, args.manifest)
-            result = prepare(project, manifest, args.files) if args.command == "prepare" else apply(project, manifest)
+            result = prepare(project, manifest, args.files) if args.command == "prepare" \
+                else apply(project, manifest, args.accepted, args.empty_only)
     except WriteFailed as error:
         result = error.result
     except (OSError, ValueError) as error:

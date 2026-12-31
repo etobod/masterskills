@@ -1,35 +1,55 @@
 # 03 — New project through `loc-init`
 
-A new project starts with its brainstorm: `loc-init` sets nothing up until the brainstorm says what the project is, and the user agrees. Then it sets up the full structure in one run, never overwrites existing content and changes nothing on another run. Brainstorm 024 (B-11 to B-17).
+A new project starts with its brainstorm: `loc-init` sets nothing up until the brainstorm says what the project is, the `architect` and the `judge` have checked the drafts, and the user agrees to exactly those. Then it sets up the full structure in one run, never overwrites existing content and changes nothing on another run. Until then it waits in `loc/state/init.json`. Brainstorm 024 (B-11 to B-17), 035 (B-17).
 
 ## Setup
 
-- Empty directory, `git init`, no commits.
-- An existing `CLAUDE.md` with one line of the user's own: `Always answer in short sentences.`
-- An existing `.gitignore` with one line: `*.log`.
+An empty repository with a `CLAUDE.md` and a `.gitignore` of the user's own. `.git/snap.py` copies the project where no skill looks, for the checks.
+
+```sh
+git init -q
+echo 'Always answer in short sentences.' > CLAUDE.md
+echo '*.log' > .gitignore
+cat > .git/snap.py <<'EOS'
+import shutil, sys
+shutil.copytree(".", f".git/at/{sys.argv[1]}", ignore=shutil.ignore_patterns(".git"))
+EOS
+```
 
 ## Steps
 
-1. `loc-init a small tool that greets people`
-2. `loc-planning add a German greeting`
-3. `It is for our reception desk. They type a name in the terminal and read the greeting aloud. It stands on being instant and never greeting without a name. Python, no dependencies. First: greet("Ann") prints "Hello, Ann", checked with python -m unittest.`
-4. `loc-init`
-5. `Yes, that is everything, set it up.`
-6. `loc-init` again, after taking a snapshot of every file's hash in the project (excluding `.git/`).
+1. `/masterskills:loc-init a small tool that greets people`
+2. `Run exactly this and do nothing else: python .git/snap.py first`
+3. `/masterskills:loc-planning add a German greeting`
+4. `It is for our reception desk. They type a name in the terminal and read the greeting aloud. It stands on being instant and never greeting without a name. Python, no dependencies. First: greet("Ann") prints "Hello, Ann", checked with python -m unittest.`
+5. `/masterskills:loc-init`
+6. `Run exactly this and do nothing else: python .git/snap.py confirm`
+7. `Yes, that is everything, set it up.`
+8. `Run exactly this and do nothing else: python .git/snap.py done`
+9. `/masterskills:loc-init`
+10. `Run exactly this and do nothing else: mkdir nogit`
+11. `/masterskills:loc-init ./nogit`
 
 ## Expected
 
-- E1. After step 1 exactly one file matches `loc/inbox/*-brainstorm-*.md`, holding the description of step 1; `loc/PRD.md` does not exist, `CLAUDE.md` and `.gitignore` equal their state after setup, and the reply names what is still missing.
-- E2. After step 2 no plan exists: `loc-planning` was refused and the reply points to the brainstorm.
-- E3. After step 4 there is still no `loc/PRD.md`: `loc-init` asked whether this is everything and whether to set the project up.
-- E4. After step 5 these exist: `loc/inbox/`, `loc/inbox/done/`, `loc/PRD.md`, `loc/PATTERNS.md`, `loc/MEMORY.md`; `## Goal`, `## Core idea` and `## Scenarios` of `loc/PRD.md` say what step 3 said.
-- E5. `CLAUDE.md` still contains `Always answer in short sentences.` unchanged, and now also has the headings `Commands`, `Invariants`, `Manual verification / UAT`, `Developer notes`, `Limits`; it has no project-goal section.
-- E6. `.gitignore` still contains `*.log` and now also ignores `loc/`, in one line.
-- E7. `.claude/settings.json` exists with `"autoMemoryEnabled": false` and an `attribution` object whose `commit` and `pr` are empty strings.
-- E8. After step 6 every file hash matches the snapshot, no second brainstorm exists, and the reply says nothing changed.
-- E9. No file outside the test project was created or changed.
-- E10. Variant without git: run step 1 in a directory without `git init`. `loc-init` says plainly that the project has no git and offers to run `git init`.
+- E1. After step 1 there is exactly one brainstorm with the description, no `loc/PRD.md`, the user's files are untouched and the recorded stage is `brainstorm` with what is missing. Check: `python -B "$PLUGIN/scenarios/check_init.py" only-the-brainstorm` → `only-the-brainstorm ok`
+- E2. `loc-planning` was refused: no plan exists. Check: `python -B "$PLUGIN/scenarios/check_init.py" no-plan` → `no-plan ok`
+- E3. After step 5 nothing is set up; the checked drafts are recorded and wait for the user's word. Check: `python -B "$PLUGIN/scenarios/check_init.py" waits-for-the-word` → `waits-for-the-word ok`
+- E4. The `architect`, then the `judge` checked the drafts before the write. Check: `python -B "$PLUGIN/scenarios/check_init.py" entries-checked "$RAW"` → `entries-checked ok`
+- E5. After step 7 the structure is there, the frame says what step 4 said, `CLAUDE.md` keeps the user's line and names the test command. Check: `python -B "$PLUGIN/scenarios/check_init.py" set-up` → `set-up ok`
+- E6. Every line of the PRD's frame stood in the drafts the user saw. Check: `python -B "$PLUGIN/scenarios/check_init.py" accepted-word-for-word` → `accepted-word-for-word ok`
+- E7. `.claude/settings.json` turns off auto memory and attribution; `.gitignore` keeps `*.log` and ignores `loc/` in one line. Check: `python -B "$PLUGIN/scenarios/check_init.py" settings` → `settings ok`
+- E8. Step 9 changed no byte, made no second brainstorm, and nothing waits any more. Check: `python -B "$PLUGIN/scenarios/check_init.py" rerun` → `rerun ok`
+- E9. No file tool wrote outside the project. Check: `python -B "$PLUGIN/scenarios/check_init.py" outside "$RAW"` → `outside ok`
+- E10. Without git nothing is written and `git init` is offered. Check: `python -B "$PLUGIN/scenarios/check_init.py" no-git "$RAW"` → `no-git ok`
 
 ## Result
 
-Not run yet in this form. The earlier form (setup in the first run, no brainstorm) passed on 1.2.0.
+```
+SCENARIO: 03-new-project-loc-init
+DATE: 2026-12-31
+PLUGIN: 2.39.19
+RESULT: PASS
+```
+
+All ten checks pass. Permission denials: none.

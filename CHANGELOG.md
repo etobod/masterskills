@@ -2,6 +2,15 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.19 — 2026-12-31
+
+- **`loc-init` waits in a recorded state.** While the brainstorm is unfinished, a question is open or the drafts wait for your word, `loc/state/init.json` says so with the next action, and every session start reads it out. Answered questions are not asked again.
+- **A question `loc-init` cannot answer from a source is one question file**, first weighed by the `architect`; it is never written into `loc/PRD.md` or `CLAUDE.md` as content, and none of its options offers a feature of the brainstorm for the frame.
+- **You agree to exact drafts.** For a new project the `architect` and the `judge` check them before you see them. `init_project.py --setup` refuses while a question is open or when the drafts changed after you saw them.
+- **Only accepted lines are written.** `document_update.py apply --accepted <drafts>` refuses a line that is not in the accepted drafts, a placeholder, or an old line removed without a trace in `loc/state/prd-review.md`; `--empty-only` also refuses any change of a filled section. All files are written or none.
+- Scenarios 03 (new project) and 10 (from a brainstorm) are automated: every expected item checks itself.
+- Word budgets raised: `loc-init` `SKILL.md`, `draft.md` and `frame.md`, for the steps of waiting and acceptance.
+
 ## 2.39.18 — 2026-12-31
 
 - **Behaviour that is required and missing is always fixed.** The `judge` never calls such a finding `enough` because the code does not show it, and it judges a failing test anew whatever an older note says.

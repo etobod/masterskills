@@ -24,6 +24,7 @@ sys.path.insert(0, str(PLUGIN_ROOT / "scripts"))
 
 import frame  # noqa: E402
 import init_project  # noqa: E402
+import init_state  # noqa: E402
 from inbox_summary import summarize  # noqa: E402
 from migrate import FORMAT, read_format  # noqa: E402
 from mutate import restore  # noqa: E402
@@ -123,6 +124,12 @@ def migration_section(project: Path) -> str:
             f"/masterskills:loc-init without asking; it migrates loc/ to format {FORMAT}.")
 
 
+def waiting_section(project: Path) -> str:
+    """Where `loc-init` stopped, so that this session goes on instead of starting over."""
+    state = init_state.waiting(project)
+    return f"## Setup waiting\nStage `{state['stage']}`. Next: {state['next_action']}.\n\n" if state else ""
+
+
 def frame_section(project: Path) -> str:
     if not (project / "loc" / "inbox").is_dir():
         return ""
@@ -168,7 +175,7 @@ def main() -> int:
     rules = (PLUGIN_ROOT / "rules" / "core.md").read_text(encoding="utf-8").strip()
     summary = summarize(project)
 
-    context = f"{rules}\n\n{frame_section(project)}{inbox_section(summary, project)}{migration_section(project)}{ci_section(project)}{mutation}{version_section()}\n"
+    context = f"{rules}\n\n{frame_section(project)}{waiting_section(project)}{inbox_section(summary, project)}{migration_section(project)}{ci_section(project)}{mutation}{version_section()}\n"
     output = {
         "hookSpecificOutput": {
             "hookEventName": "SessionStart",
