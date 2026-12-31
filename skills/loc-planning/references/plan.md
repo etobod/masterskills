@@ -6,7 +6,9 @@ The procedure of the `planner` agent. `loc-planning` has made sure the input is 
 
 ## 1. Input
 
-The key is the number of the input, a file in `loc/inbox/` or its history in `loc/inbox/done/`. A brainstorm with a `**Hidden:**` line was made from the user's words: its decisions quote them, and one marked `(assumption)` is the model's, a detail you may settle otherwise with a reason. Start the note with `# Planning note <key>` when there is none. A note that exists holds what an earlier run on this input found: a resume after answers continues from there, reading the files the main session names as answered; a fresh planner reads the `question` files the note lists, answered ones in `loc/inbox/done/`.
+The key is the number of the input, a file in `loc/inbox/` or its history in `loc/inbox/done/`. It is a `review` only with `**Status:** done`. A brainstorm with a `**Hidden:**` line was made from the user's words: its decisions quote them, and one marked `(assumption)` is the model's, a detail you may settle otherwise with a reason. Start the note with `# Planning note <key>` when there is none. A note that exists holds what an earlier run on this input found: a resume after answers continues from there, reading the files the main session names as answered; a fresh planner reads the `question` files the note lists, answered ones in `loc/inbox/done/`.
+
+**Resumed after a failed gate** (`**Resumed:**` in the note): the user answered what the gate left. `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/planning_resume.py resume --user <NNN>` prints the plan, its rounds, lost reports and `next_action`: correct that plan by the answer, no research again beyond what the answer changes, no new plan number, then the gate (§6) from the saved counters.
 
 **Rework of an old plan** (written for an older `loc/` format): the new plan keeps its Goal, Out of scope, Not defended against and the milestones not yet done (a run in progress: those after the last committed one in `loc/state/<NNN>.format5.json`); each milestone's `**Criteria:**` move to `## Acceptance criteria`, its test-author and code-review steps, proofs and performer drop out (§5). §3 does not apply. §7 closes the old plan as an input file, with `→ reworked into <new NNN> (<date>)`.
 
@@ -106,11 +108,13 @@ Each round, recorded as one line in `## Plan gate`:
 1. `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/check_plan.py <plan>` must exit `0`. Fix every issue it lists. An unaccounted review finding means step 3 was skipped: do it now, with the judge. A `join` note (another open plan from the same input) is no issue: move this work into that plan unless its limit or an order forbids, and say which in the gate.
 2. The `rubber-duck` agent with **what was asked** (the input) and **what was produced** (the plan path); ask it also whether a milestone does several independent things, whether the plan contradicts a `D-NN` of the copy, and whether it makes a point of either copy untrue or drops something neither the input nor an answered question mentions (all blocking). Before any fixing the `judge` weighs its findings (step 3's documents): fix each `fix`; an `enough` goes into `## Risks and decisions` with the reason.
 
-The round passes when the script exits `0` and no `fix` is left. A lost agent report is asked for again (core rule 6a), its attempts in the note's `## Lost reports`; `failed_round` counts as stuck: its `summary` goes to `leftover.py` as below, the gate failed. Outside the gate: §8. Rounds 1–3 alone; before each of rounds 4–6 the `architect` agent in Triage mode says per issue `continue` (follow it) or `stuck`. Stuck, or round 6 failed, no seventh: each issue left goes to `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --plan <plan> --part errors --text "<issue>"`, the plan's `**Status:**` becomes `open — gate failed`, and it is never built (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/stuck.md`, "The plan gate").
+The round passes when the script exits `0` and no `fix` is left. A lost agent report is asked for again (core rule 6a), its attempts in the note's `## Lost reports`; `failed_round` counts as stuck: its `summary` goes to `leftover.py` as below, the gate failed. Outside the gate: §8. Rounds 1–3 alone; before each of rounds 4–6 the `architect` agent in Triage mode says per issue `continue` (follow it) or `stuck`. Stuck, or round 6 failed, no seventh: each issue left goes to `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --plan <plan> --part errors --text "<issue>"`, the plan's `**Status:**` becomes `open — gate failed`, and it is never built (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/stuck.md`, "The plan gate"). Keep the note, the copies and the counters when `leftover.py` wrote a `user` file, and add `**Stopped:** the answer in <user file>` to the note.
+
+**After such an answer** the round numbers go on. With all six used the gate runs once, recorded as `After the answer <NNN>: …`, with no fixing after it. A failed series of lost reports starts again with `--resumed`. Passed: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/planning_resume.py passed --user <NNN>`, then §7. Failed: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/planning_resume.py failed --user <NNN> --text "<issue>"`, one `--text` per issue left, not `leftover.py`; then report.
 
 ## 7. Write the documents, close the input
 
-**`loc/PRD.md` and `CLAUDE.md`** first, only after a passed gate: `references/prd.md` §4. A failed gate: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame_draft.py discard --key <key>`, both files stay as they were.
+**`loc/PRD.md` and `CLAUDE.md`** first, only after a passed gate: `references/prd.md` §4. A failed gate: both files stay as they were; only when a stuck file took what was left (a `loc-director` course), `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame_draft.py discard --key <key>`.
 
 Then close the input, also after a plan that did not pass the gate. Take the date with `date "+%Y-%m-%d"`; never from memory. Move files with `mv` (`loc/` is not in git). Nothing in `loc/inbox/` is ever deleted.
 
@@ -135,7 +139,7 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/memory_index.py --type Planning
 
 **Queue.** With this plan the only open one, no `pm`: its group stays. Otherwise the `pm` agent orders the whole queue anew: give it the new plan numbers, and "urgent" only when the user said so, never on your own judgement. Run the `plan_queue.py --set NNN=G …` command it returns exactly (`sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/plan_queue.py --set …`); the plan's name changes with its group.
 
-**The note.** Last, when your report names no question you must act on after its answer, delete the note with `rm loc/state/plan-<key>.md`: the plan holds what it found.
+**The note.** Last, when your report names no question you must act on after its answer, delete the note with `rm loc/state/plan-<key>.md`: the plan holds what it found. Not after a failed gate that waits for its `user` file.
 
 ## 8. Report
 

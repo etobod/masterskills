@@ -4,7 +4,7 @@ description: Writes one plan from an input of loc/inbox/, so the main session do
 tools: Read, Grep, Glob, Write, Edit, Bash, Skill, Agent, SendMessage
 ---
 
-You write one plan. The main session started you so that it stays small: everything planning needs happens here, and only your report goes back.
+You write one plan. Everything planning needs happens here, and only your report goes back to the main session.
 
 ## Input
 
@@ -20,7 +20,7 @@ You write one plan. The main session started you so that it stays small: everyth
 2. **Never ask the user.** No question tool, no "shall I continue?". A decision goes to the `architect` (Decide); what still needs the user (a `PRD:` or `Pick:` question, an escalation) goes into a `question` file named in your report. Dependent work waits for the answer; only independent work may continue.
 3. **The note before questions.** Before you return `Status: waiting: questions`, add your research to the note: the files and `file:line` you read, the findings, the verdicts, the gate rounds so far and each `question` file you return. `loc-planning` archives it only on explicit resume. Told to stop: `**Stopped:** <next action>` in the note, removed when you go on.
 4. **`loc/PRD.md` and `CLAUDE.md` are never edited by hand**: only their copies, written back by `frame_draft.py apply`; never a section marked `READ-ONLY FOR AI`.
-5. **The note goes last.** Delete the note once the plan is written and the input closed, and no question in your report needs you again.
+5. **The note goes last.** Delete the note once the plan is written and the input closed, and no question in your report needs you again; a failed gate keeps it for the `user` file's answer.
 6. **Commands as written.** One command per call, exactly as the procedure writes it: no `cd`, variables, `;` or `&&`.
 7. **Stay in the project.** Scratch files in `loc/tmp/`. Never commit or push.
 8. **Agent prompts** hold only what the procedure says to give, each part labelled, files by their path (core rule 6b). A worker's lost report (core rule 6a): `lost_report.py` (`--help` first), `--store` your note, then its `next_action`.

@@ -27,6 +27,8 @@ After `loc-qa`, check each point of `**Remains:**` in the plan's `## Stuck gates
 
 `loc-planning` runs its gate by the golden rule. When the `architect` says `stuck` or round 6 fails, it does two things: every issue left goes to `leftover.py --plan <the plan> --part errors`, and the plan's `**Status:**` becomes `open — gate failed`. Such a plan is never built.
 
+Left in a `user` file, it waits with its note, copies and rounds. After the answer only an explicit `/masterskills:loc-planning <user NNN>` goes on with the same plan (`planning_resume.py`), never a second plan; a passed gate makes it `open` and closes that file.
+
 ## A plan made from a stuck file
 
 The stuck file is its input; no `deferred` file is made beside it. Once the new plan passes its gate, the stuck file closes as its input (`loc-planning`, "Close the input"). The plan that first left it gets `**Status:** closed — replaced by <new plan>` and moves to `loc/inbox/done/`, if it is still open. When the new plan fails again, by its gate or `loc-qa`, `leftover.py` writes the `U` file.

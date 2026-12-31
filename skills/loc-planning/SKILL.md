@@ -18,10 +18,16 @@ Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`
 
 The planner always gets an inbox file, and its number is the **key** of the run. `$ARGUMENTS` is one of:
 
-- **An inbox number or file**: `brainstorm`, `review`, `deferred`, `stuck`, a `question` answered under `## Resolution` (in `loc/inbox/` or `loc/inbox/done/`), a plan's `user` file the user answered or whose errors they want fixed (their words go under its `## Resolution` first), or a plan marked `**Status:** needs rework (format 6)`, which the planner reworks into a new one.
+- **An inbox number or file**: a `brainstorm`, `deferred` or `stuck`, a `review` with `**Status:** done`, a `question` or `user` file without `U`, answered under `## Resolution` (in `loc/inbox/` or `loc/inbox/done/`); the user's wish to fix a `user` file's errors is written there first; or a plan marked `**Status:** needs rework (format 6)`, which the planner reworks into a new one.
 - **Anything else**: a text, "as we agreed above", a heading of `loc/PRD.md`, `fix N` (the N-th `enough` line of the last report). When it is about the open brainstorm, or an approved one not planned yet, that file is the input: record there first what was said since. Otherwise make a hidden brainstorm (below).
 
+An `incomplete` review is no input: say that `/masterskills:loc-review <NNN>` finishes it and stop: no planner, no plan, the file untouched.
+
 An answered `PRD:` or `Pick:` question whose `**Source:**` names another inbox file is planned from that file. No argument: the open brainstorm; else an approved one not planned yet; else what this conversation settled; else ask what to plan. An open `question` is not an input.
+
+### An answered `user` file
+
+First `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/planning_resume.py resume --user <NNN>`; `ok: false`: do what `problems` says. `same_plan: false`: an input like any other. `same_plan: true`: the plan that failed its gate goes on, never a new plan: `key` is the key of the run. Check the frame (§2), then resume the same agent with `SendMessage`: `Input: <key>`, `Answered: <user>`, "continue from the note". Only a `SendMessage` that fails (the agent is gone) starts one fresh planner with §3's prompt. The answer alone resumes nothing.
 
 ### The hidden brainstorm
 

@@ -31,7 +31,7 @@ A quick is never moved to `done/` unfinished, nor counted as done.
 ## 2. Agree the course
 
 1. Frame: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`; not `ok`: repair it as `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md` says; still not `ok`: no course. Read `loc/inbox/` and `loc/PRD.md`.
-2. Call `pm` (order plans, `deferred`, `stuck`, `review`, answered `question`/`user`) and `architect` (Triage: plan, decision or nothing).
+2. Call `pm` (order plans, `deferred`, `stuck`, `review` with `**Status:** done` (an `incomplete` one goes on with `/masterskills:loc-review <NNN>`), answered `question`/`user`) and `architect` (Triage: plan, decision or nothing).
 3. Show a table in the user's language, pm-ordered: item, source, next action (`/masterskills:loc-planning`, `/masterskills:loc-orchestrate`, waits). Answered non-U `question`/`user` files with `## Resolution` are items; `U` files wait for the user. Never start without it.
    `frame.py` `rework` plans become `loc-planning <NNN>` before any `loc-orchestrate`.
    A stuck file is an item, except those in the `text` of `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/stuck_list.py`: show those below. For each answer, `stuck_list.py --approve <NNN> --words "<their words>"` (then an item) or `--let-go <NNN>` likewise (points go to the source plan's `## Review notes`).

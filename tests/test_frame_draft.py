@@ -665,6 +665,18 @@ class FrameDraftTest(unittest.TestCase):
         self.assertEqual([p.name for p in other.parent.iterdir()], ["mine.txt"])
         self.assertEqual(self.text("loc/PRD.md"), PRD)
 
+    def test_a_failed_gate_writes_nothing_and_its_copies_serve_the_resumed_plan(self):  # 035 B-11
+        self.add_goal()
+        self.reviewed()
+        failed = PLAN.replace("**Status:** open", "**Status:** open — gate failed")
+        self.write("loc/inbox/016-plan-1-easy-export.md", failed)
+        self.refused("did not pass its gate", command=("apply", "--plan", "016"))
+        self.assertEqual(self.text("loc/PRD.md"), PRD)
+        self.assertIn("Export the visits to CSV.", self.text(f"{self.folder}/PRD.draft.md"))
+        self.write("loc/inbox/016-plan-1-easy-export.md", PLAN)  # planning_resume.py passed
+        self.accepted("apply", "--plan", "016")
+        self.assertIn("Export the visits to CSV.", self.text("loc/PRD.md"))
+
     def test_the_plan_may_cite_a_decision_of_the_draft_but_is_not_ready_with_it(self):
         self.accepted("start")
         self.edit("## Directions", "- D-02: CSV only. Reason: B-01. (2026-12-02)\n\n## Directions")

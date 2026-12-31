@@ -95,6 +95,42 @@ class PlannerStarterTest(unittest.TestCase):
                       read("skills/loc-planning/references/plan.md"))
 
 
+    def test_only_a_complete_review_and_answered_files_are_input(self):  # 035 B-11
+        inputs = self.skill().split("## 1. Input", 1)[1].split("### The hidden brainstorm", 1)[0]
+        self.assertIn("a `review` with `**Status:** done`", inputs)
+        self.assertIn("An `incomplete` review is no input", inputs)
+        self.assertIn("`/masterskills:loc-review <NNN>` finishes it", inputs)
+        self.assertIn("no planner, no plan, the file untouched", inputs)
+        self.assertIn("a `question` or `user` file without `U`, answered under `## Resolution` "
+                      "(in `loc/inbox/` or `loc/inbox/done/`)", inputs)
+        procedure = read("skills/loc-planning/references/plan.md").split("## 1. Input", 1)[1].split("\n## 2.", 1)[0]
+        self.assertIn("a `review` only with `**Status:** done`", procedure)
+
+    def test_the_answer_to_a_failed_gate_goes_on_with_the_same_plan(self):  # 035 B-11
+        skill = self.skill()
+        resume = skill.split("### An answered `user` file", 1)[1].split("\n### ", 1)[0]
+        for part in ("scripts/planning_resume.py resume --user <NNN>", "`same_plan: false`", "`key` is the key of the run",
+                     "never a new plan", "resume the same agent with `SendMessage`", "Answered: <user>", "continue from the note",
+                     "Only a `SendMessage` that fails", "The answer alone resumes nothing"):
+            self.assertIn(part, resume)
+        plan = read("skills/loc-planning/references/plan.md")
+        again = plan.split("**Resumed after a failed gate**", 1)[1].split("\n\n", 1)[0]
+        for part in ("`**Resumed:**`", "no research again", "no new plan number", "planning_resume.py resume",
+                     "`next_action`"):
+            self.assertIn(part, again)
+        gate = plan.split("## 6. Gate", 1)[1].split("\n## 7.", 1)[0]
+        for part in ("planning_resume.py passed --user <NNN>", "planning_resume.py failed --user <NNN>",
+                     "**Stopped:** the answer in <user file>", "Keep the note, the copies and the counters"):
+            self.assertIn(part, gate)
+        close = plan.split("## 7. Write the documents", 1)[1].split("\n## 8.", 1)[0]
+        self.assertIn("Not after a failed gate that waits for its `user` file", close)
+        self.assertIn("a failed gate keeps it", read("agents/planner.md"))
+        stuck = read("skills/loc-orchestrate/references/stuck.md").split("## The plan gate", 1)[1].split("\n## ", 1)[0]
+        for part in ("the same plan", "/masterskills:loc-planning <user NNN>", "never a second plan"):
+            self.assertIn(part, stuck)
+        self.assertIn("A plan whose failed gate waits for its `user` file keeps its copies",
+                      read("skills/loc-planning/references/prd.md"))
+
     def test_the_key_is_always_an_inbox_number(self):  # 033 B-60
         self.assertIn("The planner always gets an inbox file, and its number is the **key** of the run.", self.skill())
         self.assertIn("The key is the number of the input, a file in `loc/inbox/` or its history in `loc/inbox/done/`.",
