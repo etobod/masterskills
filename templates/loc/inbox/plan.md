@@ -33,6 +33,9 @@
 <!-- A search milestone (a number to improve, missing the target accepted): `**Kind:** search` and its fields, see skills/loc-orchestrate/references/search.md. -->
 <!-- Optional, only for what no command can see (look, feel, a real device): `**Manual check:** <steps and what the user looks at>`, put in the To look at part of the plan's U file at its end. -->
 
+## Review traceability
+<only for a plan made from a `review`: QA reads the accepted findings from here, and no other review. `### loc/inbox/<the review's file>`, then one line per finding of it: `- 003 #1: fix → AC-01`, `- 003 #2: enough — <the judge's reason>`, `- 003 #3: question — <the answered question file>` or `- 003 #4: out of scope — <why>`>
+
 ## Risks and decisions
 - <a risk or a decision, referring to B-xx or a `question` file>
 

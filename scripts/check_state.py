@@ -15,7 +15,7 @@
       ],
       "gates": {                                 # "M1/search", "review", "qa"; "M1/proof", "M1/design" from older runs
         "M1/search": {"rounds": 3, "passed": false, "stuck": "plan", "log": "loc/state/018/search-M1.md"},
-        "review": {"rounds": 1, "passed": true, "findings": "loc/state/018/findings.json"},
+        "review": {"rounds": 1, "passed": true, "findings": "loc/state/018-findings.md"},
         "qa": {"rounds": 1, "passed": true}
       },
       "deviations": [{"milestone": "M1", "rule": 1-4, "note": "...",
@@ -27,17 +27,23 @@
       "pre_user": [...]                          # optional: matters checked before the user, written by pre_user.py
       "documents": [{"answer": "loc/inbox/done/017-question-dll.md", "files": ["loc/PRD.md"]}]
                                                  # optional: documents rewritten during the run after an answer
+      "independent_tests_saved": {...}, "first_reads": {...}   # optional: written by qa_state.py
     }
 
 The current flow: no checks inside a milestone; the plan's end is the
 review (gate `review`), then `loc-qa` (gate `qa`), as
 skills/loc-orchestrate/references/qa.md says. The review runs once, fixes
-nothing and names its findings file in `findings`, a list of {"id", "where",
-"what", "status"}; loc-qa gives each its outcome (`tested` with `test`,
-`untested` or `false` with `note`, `left`, `waiting for question` with `question`,
+nothing and names its findings file in `findings`: `loc/state/<NNN>-findings.md`,
+every finding with every verdict (its form: scripts/qa_state.py). What the judge
+did not mark `fix` is `closed`; loc-qa gives each other its outcome (`tested` with `test`,
+`untested` with `note`, `left`, `waiting for question` with `question`,
 its file), and `journal` and `done` refuse one still `open`, or one that waits
-for a question that is incomplete (leftover.py) or not in `questions`. A run of 2.38 or older fixed within the review and has no
-findings file. loc-qa follows the golden rule, as that older review did:
+for a question that is incomplete (leftover.py) or not in `questions`. No finding
+gets a test or a tested outcome before `independent_tests_saved` and the findings
+file's entry in `first_reads`, both written by qa_state.py. A run of 2.39.16 or older
+has `loc/state/<NNN>/findings.json`, a list of {"id", "where", "what", "status"} of the
+`fix` ones only (`false` with `note` too); one of 2.38 or older fixed within the review
+and has no findings file. loc-qa follows the golden rule, as that older review did:
 at most 6 rounds (3 alone, 3 with the architect); what is left goes to the
 file `leftover.py` wrote (a `U` file, or a stuck file in a course), named in
 the gate's `left`. They have no `stuck` or `triage`. A failed round 6 of the
@@ -86,10 +92,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import leftover  # noqa: E402
 import lost_report  # noqa: E402
 import pre_user  # noqa: E402
+from qa_state import NEEDED, VERDICT, accepted, parse_findings, traceability  # noqa: E402
 
 KEYS = {"plan", "mode", "milestone", "phase", "milestones", "gates", "deviations",
         "next_action", "updated"}
-OPTIONAL = {"commit", "questions", "lost", "pre_user", "documents"}
+OPTIONAL = {"commit", "questions", "lost", "pre_user", "documents", "independent_tests_saved", "first_reads"}
 MODES = {"agent", "inline", "subagent"}
 PHASES = {"start", "implement", "proof", "search", "review", "qa", "journal", "done"}
 STATUSES = {"pending", "in_progress", "done", "stuck"}
@@ -103,7 +110,7 @@ PLAN = re.compile(r"^loc/inbox/(done/)?(\d{3,})-plan-[^/]+\.md$")
 GATE = re.compile(r"^(M\d+)/(proof|search|design)$|^(review|qa)$")
 SEARCH_LOG = re.compile(r"^loc/state/\d{3,}/search-M\d+\.md$")
 LEFT = re.compile(r"^loc/inbox/(done/)?(\d{3,})-(?:U-)?(user|stuck)-[^/]+\.md$")
-FINDINGS = re.compile(r"^loc/state/(\d{3,})/findings\.json$")
+FINDINGS = re.compile(r"^loc/state/(\d{3,})(?:-findings\.md|/findings\.json)$")  # the .json: 2.39.16 or older
 OUTCOMES = {"open": None, "tested": "test", "untested": "note", "false": "note", "left": None,
             "waiting for question": "question"}
 WAITING = re.compile(r"^loc/inbox/(done/)?(\d{3,})-(?:U-)?question-[^/]+\.md$")
@@ -339,8 +346,58 @@ def check_golden(name: str, gate: dict, project: Path, problems: list, closing: 
                 )
 
 
+def check_independence(data: dict, problems: list) -> None:
+    """loc-qa's tests are saved before it reads any finding (written by qa_state.py)."""
+    saved, reads = data.get("independent_tests_saved"), data.get("first_reads", {})
+    tests = saved.get("tests") if isinstance(saved, dict) else None
+    if saved is not None and not (isinstance(saved, dict) and isinstance(saved.get("at"), str)
+                                  and (isinstance(tests, list) and tests or saved.get("none"))):
+        problems.append('independent_tests_saved: expected {"at", "tests" or "none"}, written by qa_state.py saved')
+        return
+    if not (isinstance(reads, dict) and all(isinstance(at, str) for at in reads.values())):
+        problems.append("first_reads: expected {file: time}, written by qa_state.py read")
+        return
+    for rel, at in reads.items():
+        if saved is None or at < saved["at"]:
+            problems.append(f"first_reads: {rel} was read before the independent tests were saved")
+
+
+def load_findings(path: Path, rel: str, problems: list):
+    """The findings, or None when the file cannot be read; what every finding must hold is checked here."""
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+        items = json.loads(text) if path.suffix == ".json" else None
+    except (OSError, ValueError) as error:
+        problems.append(f"gates.review.findings: {rel} cannot be read: {error}")
+        return None
+    if path.suffix == ".json":
+        if not isinstance(items, list):
+            problems.append(f"{rel}: expected a list")
+            return None
+        good = [isinstance(item, dict) and all(isinstance(item.get(key), str) and item[key].strip()
+                                               for key in ("id", "where", "what", "status")) for item in items]
+        problems.extend(f'{rel} [{index}]: expected "id", "where", "what" and "status", each a text'
+                        for index, ok in enumerate(good, 1) if not ok)
+        return [item for item, ok in zip(items, good) if ok]
+    items, found = parse_findings(text)
+    problems.extend(f"{rel} {problem}" for problem in found)
+    for item in items:
+        problems.extend(f"{rel} {item['id']}: needs {key!r}" for key in NEEDED if not item.get(key))
+        verdict = VERDICT.match(item.get("verdict", ""))
+        if item.get("verdict") and not verdict:
+            problems.append(f"{rel} {item['id']}: verdict {item['verdict']!r}, expected fix, enough, challenges D-NN, "
+                            "question or none (never judged), then ` — <the judge's reason>`")
+        elif verdict and item.get("status"):
+            settled = verdict.group(1).startswith(("enough", "challenges"))
+            if settled and item["status"] != "closed":
+                problems.append(f"{rel} {item['id']}: judged {verdict.group(1)!r}, it is `closed`, never worked on")
+            elif not settled and item["status"] == "closed":
+                problems.append(f"{rel} {item['id']}: the judge's `{verdict.group(1)}` is never `closed`")
+    return [item for item in items if item.get("status")]
+
+
 def check_findings(data: dict, project: Path, problems: list) -> None:
-    """The review's findings file: well formed, and nothing `open` once loc-qa is over."""
+    """The review's findings file: well formed, blind until the tests are saved, nothing `open` once loc-qa is over."""
     gates = data["gates"]
     review, phase = gates.get("review"), data.get("phase")
     if not isinstance(review, dict):
@@ -352,36 +409,33 @@ def check_findings(data: dict, project: Path, problems: list) -> None:
         # proves nothing: a review cut and started again counts two rounds in the new flow as well.
         older = "review_from" in review and finished_gate(review)
         if review.get("rounds") and not older and phase in ("qa", "journal"):
-            problems.append(f"{where}: name the findings file, loc/state/<NNN>/findings.json, "
-                            "`[]` when nothing is to fix (references/qa.md)")
+            problems.append(f"{where}: name the findings file, loc/state/<NNN>-findings.md, "
+                            "with `None.` when nothing was found (references/qa.md)")
         return
     match = FINDINGS.match(str(rel))
     plan = PLAN.match(str(data.get("plan")))
     if not match or (plan and match.group(1) != plan.group(2)):
-        problems.append(f"{where}: expected loc/state/<this plan's number>/findings.json")
+        problems.append(f"{where}: expected loc/state/<this plan's number>-findings.md")
         return
-    try:
-        items = json.loads((project / rel).read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError) as error:
-        problems.append(f"{where}: {rel} cannot be read: {error}")
+    items = load_findings(project / rel, rel, problems)
+    if items is None:
         return
-    if not isinstance(items, list):
-        problems.append(f"{rel}: expected a list")
-        return
-    seen = set()
-    for index, item in enumerate(items, 1):
-        if not (isinstance(item, dict) and all(isinstance(item.get(k), str) and item[k].strip()
-                                               for k in ("id", "where", "what", "status"))):
-            problems.append(f'{rel} [{index}]: expected "id", "where", "what" and "status", each a text')
-            continue
+    markdown = rel.endswith(".md")
+    outcomes = OUTCOMES
+    if markdown:
+        outcomes = {**{key: value for key, value in OUTCOMES.items() if key != "false"}, "closed": None}
+    seen, worked = set(), []
+    for item in items:
         name, status = item["id"], item["status"]
         if name in seen:
             problems.append(f"{rel}: {name} is there twice")
         seen.add(name)
-        if status not in OUTCOMES:
-            problems.append(f"{rel} {name}: status {status!r}, expected one of {sorted(OUTCOMES)}")
+        if status not in outcomes:
+            problems.append(f"{rel} {name}: status {status!r}, expected one of {sorted(outcomes)}")
             continue
-        key = OUTCOMES[status]
+        if status in ("tested", "untested") or item.get("test"):
+            worked.append(name)
+        key = outcomes[status]
         if key and not (isinstance(item.get(key), str) and item[key].strip()):
             problems.append(f"{rel} {name}: {status} needs {key!r}")
         if phase in ("journal", "done"):
@@ -391,6 +445,45 @@ def check_findings(data: dict, project: Path, problems: list) -> None:
                 problems.append(f"{rel} {name}: left, but no gate names the file leftover.py wrote in 'left'")
             elif status == "waiting for question" and item.get(key):
                 problems.extend(f"{rel} {name}: {problem}" for problem in waiting_problems(data, project, item[key]))
+    if markdown and phase in ("journal", "done"):
+        check_traced(data, project, rel, items, problems)
+    if markdown and worked:
+        reads = data.get("first_reads")
+        if not data.get("independent_tests_saved"):
+            problems.append(f"{rel} {worked[0]}: worked on, but 'independent_tests_saved' is missing: loc-qa's own tests "
+                            "come first (qa_state.py saved)")
+        elif not (isinstance(reads, dict) and rel in reads):
+            problems.append(f"{rel} {worked[0]}: worked on, but 'first_reads' does not name {rel} (qa_state.py read)")
+
+
+def check_traced(data: dict, project: Path, rel: str, items: list, problems: list) -> None:
+    """Once loc-qa is over: every accepted finding, of this review and of an earlier one the plan was made
+    from, names its criterion and the result of its test or check now."""
+    text = plan_text(project, data.get("plan"))
+    criteria = set(re.findall(r"^- (AC-\d{2,})", text, re.M))
+    for item in items:
+        if item["status"] not in ("tested", "untested"):
+            continue
+        for key in ("requirement", "result"):
+            if not item.get(key):
+                problems.append(f"{rel} {item['id']}: {item['status']} needs {key!r}")
+        if item.get("requirement") and criteria and not criteria & set(re.findall(r"AC-\d{2,}", item["requirement"])):
+            problems.append(f"{rel} {item['id']}: 'requirement' names no AC-NN of the plan")
+    if traceability(text) is None:  # a plan older than the section
+        return
+    reads = data.get("first_reads") or {}
+    unread = set()
+    for ref in accepted(text):
+        cited = [item for item in items if re.search(rf"\b{re.escape(ref)}(?!\d)", item.get("source", ""))]
+        if not cited:
+            problems.append(f"{rel}: {ref} of the plan's ## Review traceability is in no finding's `**Source:**`")
+        elif all(item["status"] == "closed" for item in cited):
+            problems.append(f"{rel}: {ref} is accepted, it cannot be closed")
+        number = ref.split(" ")[0]
+        if not any(re.search(rf"/{number}-(?:U-)?review-", name) for name in reads):
+            unread.add(number)
+    problems.extend(f"{rel}: 'first_reads' does not name the review {number} (qa_state.py read --review {number})"
+                    for number in sorted(unread))
 
 
 def waiting_problems(data: dict, project: Path, question) -> list:
@@ -601,6 +694,7 @@ def check(path: Path, data) -> list:
     check_gates(data, ids, project, problems)
     if golden(data):
         check_findings(data, project, problems)
+        check_independence(data, problems)
     check_end(data, project, problems)
     check_notes(data, project, problems)
     check_deviations(data, ids, problems)

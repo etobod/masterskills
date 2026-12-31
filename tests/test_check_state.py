@@ -16,6 +16,12 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import check_state  # noqa: E402
 
 
+def finding(status: str = "open", verdict: str = "fix — breaks AC-01", more: str = "") -> str:
+    """A findings file with one finding."""
+    return (f"# 007 — Findings\n\n## F1\n**Status:** {status}\n**Verdict:** {verdict}\n**Where:** app.py:3\n"
+            f"**What:** wrong greeting\n**Source:** code-review\n**Evidence:** `app.py:3` returns early\n{more}")
+
+
 def state(gates: dict) -> dict:
     return {
         "plan": "loc/inbox/007-plan-powitania.md",
@@ -364,6 +370,52 @@ class CheckStateTest(unittest.TestCase):
         answered = COMPLETE_QUESTION.split("## Resolution")[0] + "## Resolution\nA, 2026-12-31.\n"
         self.assertEqual(self.waiting_check("done", listed=False, body=answered), "")
         self.assertEqual(self.waiting_check("done", listed=False, body=answered, folder="loc/inbox/done"), "")
+
+    def markdown_check(self, phase: str, text: str, **more) -> str:
+        """The problems of a run whose findings are in the Markdown file, `more` added to its state."""
+        rel = "loc/state/007-findings.md"
+        data = self.finished(phase, {"review": {"rounds": 1, "passed": True, "findings": rel},
+                                     "qa": {"rounds": 1, "passed": True}})
+        data.update(more)
+        code, out = self.run_check(data, PLAN, (rel,), {rel: text})
+        self.assertEqual(code, 1 if out["problems"] else 0)
+        return "\n".join(out["problems"])
+
+    BLIND = {"independent_tests_saved": {"at": "2026-01-01 10:00:00", "tests": ["tests/test_app.py"]},
+             "first_reads": {"loc/state/007-findings.md": "2026-01-01 10:01:00"}}
+
+    def test_the_findings_file_keeps_every_verdict_source_and_evidence(self):  # 035 B-13, PRD 4.4.2
+        fixed = finding(status="tested", more="**Test:** test_app.py::test_hi\n**Requirement:** AC-01\n**Result:** Ran 1 test, OK\n")
+        self.assertEqual(self.markdown_check("done", fixed, **self.BLIND), "")
+        self.assertEqual(self.markdown_check("done", "# 007 — Findings\n\nNone.\n"), "")
+        for verdict in ("enough — only a comment", "challenges D-02 — one URL is not enough"):
+            self.assertEqual(self.markdown_check("done", finding(status="closed", verdict=verdict)), "", verdict)
+        for field in ("Verdict", "Where", "What", "Source", "Evidence"):
+            text = "\n".join(line for line in finding().splitlines() if not line.startswith(f"**{field}:**"))
+            self.assertIn(f"F1: needs '{field.lower()}'", self.markdown_check("qa", text), field)
+        for text, problem in ((finding(verdict="maybe"), "verdict 'maybe'"),
+                              (finding(verdict="enough — a comment", status="open"), "is `closed`"),
+                              (finding(status="closed"), "the judge's `fix` is never `closed`"),
+                              (finding() + "\n" + finding().split("\n\n", 1)[1], "F1 is there twice"),
+                              (finding(more="**Colour:** red\n"), "unknown field 'Colour'"),
+                              ("# 007 — Findings\n", "write `None.`")):
+            self.assertIn(problem, self.markdown_check("qa", text))
+        self.assertIn("F1: still open", self.markdown_check("journal", finding(), **self.BLIND))
+
+    def test_no_finding_is_worked_on_before_the_independent_tests_are_saved(self):  # 035 B-13, PRD 4.4.3
+        named = finding(more="**Test:** test_app.py::test_hi\n")  # validated, its fix still to come
+        for text in (named, finding(status="tested", more="**Test:** test_app.py::test_hi\n"),
+                     finding(status="untested", more="**Note:** a race\n")):
+            self.assertIn("independent_tests_saved", self.markdown_check("qa", text))
+            self.assertIn("first_reads", self.markdown_check(
+                "qa", text, independent_tests_saved=self.BLIND["independent_tests_saved"]))
+            self.assertEqual(self.markdown_check("qa", text, **self.BLIND), "")
+        self.assertEqual(self.markdown_check("qa", finding()), "")
+        early = {**self.BLIND, "first_reads": {"loc/inbox/done/003-review-x.md": "2026-01-01 09:59:59"}}
+        self.assertIn("read before the independent tests were saved", self.markdown_check("qa", finding(), **early))
+        self.assertIn("read before the independent tests were saved",
+                      self.markdown_check("qa", finding(), first_reads=self.BLIND["first_reads"]))
+        self.assertIn("independent_tests_saved: expected", self.markdown_check("qa", finding(), independent_tests_saved=True))
 
     def test_a_malformed_findings_file_is_refused(self):  # 033 B-70
         good = {"id": "F1", "where": "app.py:3", "what": "x", "status": "open"}
