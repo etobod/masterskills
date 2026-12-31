@@ -12,7 +12,8 @@ The frame is what every plan and review is weighed against:
 
 Prints JSON `{"ok": bool, "missing": ["loc/PRD.md ## Goal", ...]}` and exits 1 when
 something is missing; `"rework": ["012", ...]` lists open plans the format
-migration marked `needs rework` (they do not make the frame fail). The main session starts the repair without
+migration marked `needs rework` (they do not make the frame fail); `"waiting"` is what an earlier run waits for
+(`init_state.py`), with its `next_action`. The main session starts the repair without
 asking (`skills/loc-init/references/frame.md`): the judge checks the drafts, the user is asked only what has no source.
 
 Usage: frame.py [--project <dir>]
@@ -26,6 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import init_state  # noqa: E402
 from init_project import PRD_FRAME, empty_sections  # noqa: E402
 from migrate import FORMAT, read_format  # noqa: E402
 
@@ -89,6 +91,8 @@ def main() -> int:
     plans = rework(args.project)
     if plans:
         report["rework"] = plans
+    if state := init_state.waiting(args.project.resolve()):
+        report["waiting"] = state
     print(json.dumps(report, indent=2))
     return 0 if not gaps else 1
 

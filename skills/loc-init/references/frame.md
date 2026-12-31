@@ -6,7 +6,7 @@ No goal, no work. Every plan and review is weighed against the **frame**: `loc/P
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py
 ```
 
-`ok: true` without `rework`: go on, read no further. Otherwise `missing` lists what is wrong, and `rework` the open plans written for an older format (`**Status:** needs rework (format 6)`), which no run takes until `loc-planning` reworks them. Do this in the main session, before anything else the skill does (no input read, no note, no state file, no course table, no agent but those named here): work on a broken frame is worthless. **Start without asking**: the `judge` stands for the user, who is asked only what §4 names.
+`ok: true` without `rework` and `waiting`: go on, read no further. `waiting` is where an earlier run stopped: go on from its `next_action`, no second framer or question file for the same matter. Its stage `questions`: ask those files again (§4, step 3) when the frame is not `ok`; when it is, go on with your work. Otherwise `missing` lists what is wrong, and `rework` the open plans written for an older format (`**Status:** needs rework (format 6)`), which no run takes until `loc-planning` reworks them. Do this in the main session, before anything else the skill does (no input read, no note, no state file, no course table, no agent but those named here): work on a broken frame is worthless. **Start without asking**: the `judge` stands for the user, who is asked only what §4 names.
 
 ## 1. Structure
 
@@ -39,18 +39,23 @@ Their `fix`, `not allowed` and `missing` lines go to the framer as `Correct: <th
 
 ## 4. Ask only what nobody can know
 
-What is left goes through `pre_user.py` (core rule 3; `--store loc/tmp/frame-check.md`). Nothing stays the user's: go to §5. Otherwise one `AskUserQuestion`, in the user's language and plain words, one matter each, the recommended answer first:
+What is left goes through `pre_user.py` (core rule 3; `--store loc/tmp/frame-check.md`). Nothing stays the user's: go to §5. The user's are:
 
-- a part the frame needs that has no source (`<you tell me>`), or that the judge still refuses;
+- a part the frame needs that has no source (the framer's `Question:` lines), or that the judge still refuses;
 - a review change that alters what a filled `Goal`, `Core idea` or `Scenarios` point promises (core rule 9). History dropped or a renamed file is no such change.
 
-Any other change still refused is dropped: the `Accepted:` message ends with `Dropped: <its numbers>`. The answers go to the framer as `Correct:` lines (§3), in the user's words, and the `judge` checks the drafts once more with those words as the basis. No answer to a part the frame needs: write the rest; the work that asked for the frame stops.
+1. A `question` file at once, one file per matter, in the user's language and plain words, the recommended option as A: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type question --slug "frame-<topic>" --title "PRD: <topic>" --source "loc-init" --by "architect (Entries)"` (`CLAUDE.md: <topic>` for a part of that file).
+2. `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/init_project.py --wait --question <NNN>`, `--question` once per file: another session goes on from there.
+3. One blocking `AskUserQuestion` from those files. Each answer goes into its file's `## Resolution`, in the user's words, then `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/inbox_owner.py --number <NNN> --director`.
+4. The answered files go to the framer as `Correct:` lines (§3), and the `judge` checks the drafts once more with them as the basis.
+
+Any other change still refused is dropped: the `Accepted:` message ends with `Dropped: <its numbers>`. No answer: that part waits in its file and is not written, the rest is (§5); a part the frame needs also stops the work that asked for the frame.
 
 ## 5. Write
 
 1. The framer again, as in §3, with `Accepted: loc/tmp/frame-drafts.md` in place of `Correct:`. It writes both documents as one set (`document_update.py`) and runs the migration again. A set not applied: tell the user its `problems` and `recover`, and stop.
 2. Pattern entries removed or corrected: tell the user which and why, and that the old text is in `loc/state/patterns-review.md`.
-3. Run `frame.py` again. `ok: true`: tell the user in at most five lines what changed, and that the old lines are in `loc/state/prd-review.md` when a review replaced any; list the plans to rework with their command (`012: /masterskills:loc-planning 012`), end each brainstorm note used with `→ moved to <file> <section>`; then carry on with the user's command, unless it runs one of those plans. Not `ok`: name what is left (`references/format.md`) and stop.
+3. Something waited: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/init_project.py --settled` files the answered questions. Run `frame.py` again. `ok: true`: tell the user in at most five lines what changed, and that the old lines are in `loc/state/prd-review.md` when a review replaced any; list the plans to rework with their command (`012: /masterskills:loc-planning 012`), end each brainstorm note used with `→ moved to <file> <section>`; then carry on with the user's command, unless it runs one of those plans. Not `ok`: name what is left (`references/format.md`) and stop.
 
 ## From a description (`loc-init` with free text)
 

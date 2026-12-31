@@ -188,7 +188,8 @@ class NewProjectTest(unittest.TestCase):
         self.assertEqual(report["stage"], "brainstorm")
         self.assertEqual(report["brainstorm"], "loc/inbox/001-U-brainstorm-project.md")
         self.assertEqual(len(report["missing"]), 5)
-        self.assertEqual(self.files(), ["loc", "loc/inbox", "loc/inbox/001-U-brainstorm-project.md", "loc/inbox/done"])
+        self.assertEqual(self.files(), ["loc", "loc/inbox", "loc/inbox/001-U-brainstorm-project.md", "loc/inbox/done",
+                                        "loc/state", "loc/state/init.json"])
         text = (self.project / report["brainstorm"]).read_text(encoding="utf-8")
         self.assertIn("## Project\n- **For:** <", text)
         self.assertLess(text.index("## User's section"), text.index("## Topic"))  # 024 B-20, AC-14
@@ -220,7 +221,8 @@ class NewProjectTest(unittest.TestCase):
         self.init()
         report = json.loads(run("migrate.py", "--project", ".", cwd=self.project).stdout)
         self.assertEqual((report["from"], report["changed"]), (None, []))
-        self.assertEqual(self.files(), ["loc", "loc/inbox", "loc/inbox/001-U-brainstorm-project.md", "loc/inbox/done"])
+        self.assertEqual(self.files(), ["loc", "loc/inbox", "loc/inbox/001-U-brainstorm-project.md", "loc/inbox/done",
+                                        "loc/state", "loc/state/init.json"])
 
     def test_scratch_files_do_not_make_a_new_project_an_old_one(self):
         # A diagram or a draft in loc/tmp/ before the setup: still new, so nothing is migrated or created.

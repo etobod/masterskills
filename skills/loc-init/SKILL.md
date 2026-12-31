@@ -45,9 +45,10 @@ Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`
 The script made or found the project's brainstorm (`brainstorm`), nothing else. Until setup, a hook refuses every plugin skill but `loc-init` and `loc-brainstorm`.
 
 1. Write into it all you were given (the description, this conversation, a named brainstorm) and what the code shows (`README`, manifest, entry points, tests). Fill each `## Project` line you have a source for; never invent one.
-2. Run the script again. `missing` not empty: refuse, naming each, and go on as `loc-brainstorm`; so on every call.
-3. None missing: draft what the brainstorm lacks of the test command, `Invariants`, `Limits` and `User language` yourself (`references/draft.md`, "The missing parts"; no `framer` agent), show the drafts, then one blocking `AskUserQuestion`, "Is this everything? Should I set up the project?": `Set up` (recommended) or `Not yet`, which ends here.
-4. `Set up` accepts the drafts: write them under `## Notes`. Then the same command with `--setup`, then "From a brainstorm" with that brainstorm, then the report.
+2. Run the script again. `missing` not empty: refuse, naming each, and go on as `loc-brainstorm`; so on every call. `waiting` says where an earlier run stopped (`loc/state/init.json`): go on from its `next_action`, draft and ask nothing twice.
+3. None missing: draft the PRD's `Goal`, `Core idea` and `Scenarios` (`references/brainstorm.md`) and the test command, `Invariants`, `Limits` and `User language` yourself into `loc/tmp/frame-drafts.md` (`references/draft.md`, "The missing parts"; no `framer` agent). The `architect`, then the `judge` (`Mode: entries`), get that file and the brainstorm by path; correct and check again by the golden rule (core rule 6). What has no source, or stays refused, is asked as `references/frame.md` §4 steps 1–3 say, never in a second brainstorm.
+4. Everything checked and answered: the same command with `--wait --drafts loc/tmp/frame-drafts.md`. Show the drafts whole, then one blocking `AskUserQuestion`, "Is this everything? Should I set up the project?": `Set up` (recommended) or `Not yet`, which ends here; the drafts stay for the next run.
+5. `Set up` accepts exactly those drafts: the same command with `--setup`, then "From a brainstorm" with that brainstorm (it writes them and ends with `--settled`), then the report.
 
 ## From a brainstorm
 
@@ -64,7 +65,7 @@ The script prints JSON.
   - `skipped` files and why;
   - each `moved` skill or command: not the plugin's, now in `loc/tmp/`;
   - `format`: each item not `ok`, with its `problem` and `by` (`references/format.md`), or "format 8: every item met".
-  `.claude/settings.json` turns off auto memory and AI attribution in commits. Both lists empty: nothing changed. With a user interface (HTML, UI framework, canvas), fill an empty `## Frontend` before this report: in a new project yourself, in the same write as the other `CLAUDE.md` sections (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/design.md`, "Filled by loc-init"); else as one more `Missing` of `references/frame.md` §2. An existing project whose `loc/PATTERNS.md` has entries, called without `for <skill>`: `patterns` joins that `Missing`, even alone, once per run. Then point out the next step:
+  `.claude/settings.json` turns off auto memory and AI attribution in commits. Both lists empty: nothing changed. With a user interface (HTML, UI framework, canvas), fill an empty `## Frontend` before this report: in a new project yourself, in the drafts (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/design.md`, "Filled by loc-init"); else as one more `Missing` of `references/frame.md` §2. An existing project whose `loc/PATTERNS.md` has entries, called without `for <skill>`: `patterns` joins that `Missing`, even alone, once per run. Then point out the next step:
   - fill the empty `CLAUDE.md` sections (`Commands` first: skills run those commands and never guess them);
   - fill the empty parts of `loc/PRD.md` (`Goal`, `Core idea`, `Scenarios`, `Directions`); the judge weighs findings against the first three.
 - **`ok: false`.** Show `message`, in the user's language. With `no-git`, `AskUserQuestion`: `Run git init in <dir>` (recommended) or `No`; run `git init "<dir>"`, then the script again. No, or another error: stop.

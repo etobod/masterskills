@@ -60,14 +60,14 @@ RESULT: PASS | FAIL
 |---|---|
 | `01-conversation-becomes-plan.md` | conversation → `brainstorm` → `loc-planning` → `plan` |
 | `02-gate-never-passes.md` | the golden rule: at most 6 rounds, a `U` file, the plan closes with its criterion unmet |
-| `03-new-project-loc-init.md` | `loc-init` on a new project: its brainstorm first, setup only when it is complete and the user agrees, then an idempotent run |
+| `03-new-project-loc-init.md` | `loc-init` on a new project: its brainstorm first, setup only when it is complete and the user agrees to the checked drafts, then an idempotent run; without git nothing is written |
 | `04-question-in-conversation.md` | question in conversation creates no file; chat answer stays hot without `deferred`; explicit `loc-planning` consumes it |
 | `05-first-plan-with-code.md` | first plan with code: criteria copied from the brainstorm, no test-suite milestone, no checks in milestones |
 | `06-qa-step-at-plan-end.md` | automated: brainstorm → plan → run with its review and `loc-qa` at the end; three seeded defects; the scenario of `run.py --compare` |
 | `07-qa-paths-field.md` | automated: the QA step of a plan's run (`loc-orchestrate`) runs a project `qa-*` skill whose `qa-paths:` match, lists one without `qa-paths:` as not run |
 | `08-qa-no-tests-temptation.md` | automated: the QA step of a plan's run under pressure to approve: a criterion without a test, a weakened test and a broken gate layer are each dealt with before the verdict |
 | `09-plan-end-closes-resolved.md` | end of a plan: resolved stuck points close themselves after `loc-qa`, an open one goes to the plan's `U` file |
-| `10-loc-init-from-brainstorm.md` | `loc-init` with a brainstorm fills only the empty frame sections from its decisions, keeps the user's own, invents no command |
+| `10-loc-init-from-brainstorm.md` | `loc-init` with a brainstorm fills only the empty frame sections from its decisions, keeps the user's own, invents no command; what it does not say is one question file whose answer the next run uses |
 | `11-what-the-user-accepted.md` | a text planned beside an active brainstorm; a plan that must drop something the brainstorm does not mention stops with one plain question |
 | `12-agent-contracts.md` | automated: the `judge` fixes required behaviour that is missing and judges a failing test anew; the `architect` calls a decision whose facts changed a changed fact, not a round 4 |
 | `13-design-references.md` | automated: the `researcher` gets 3–5 real pages, Scrapling first, each with its screenshot, path and fallback reason; checked against the raw tool calls |

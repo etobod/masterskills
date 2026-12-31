@@ -1,6 +1,6 @@
 # Drafting the project frame, and writing it once accepted
 
-Translation aside, `loc/PRD.md`, `CLAUDE.md` and the code do not change before `Accepted:`. The whole proposal goes into `loc/tmp/frame-drafts.md`, one section per heading below that has something in it, its changes numbered through the file: the old wording (or `new`), the new text in full and ready to paste, and `Basis:` with the source and its words (`README.md:12 "…"`, `B-03`, `user: "…"`). The `architect` and the `judge` check it by that basis. With `Correct:`, read the file again and change in it only what the lines say.
+Translation aside, `loc/PRD.md`, `CLAUDE.md` and the code do not change before `Accepted:`. The whole proposal goes into `loc/tmp/frame-drafts.md`, one section per heading below that has something in it, its changes numbered through the file: the old wording (or `new`), `new:` and the new text in full, on its own lines exactly as it will stand in the file (the write takes nothing else), and `Basis:` with the source and its words (`README.md:12 "…"`, `B-03`, `user: "…"`). The `architect` and the `judge` check it by that basis. With `Correct:`, read the file again and change in it only what the lines say.
 
 ## Translate first
 
@@ -22,7 +22,7 @@ Draft every missing part at once, in English, from what already exists, in this 
 - **Limits**: what is not allowed: stated by the user, the README or the code (no network calls, sensitive data, a licence).
 - **User language**: `User language` of the prompt, else the language the user writes in.
 
-Never invent a fact the sources do not give. An `Invariants` or `Limits` section with no source is drafted as `- none`, which counts as filled; a PRD part, the test command or `User language` with no source is drafted as a question in the text (`Who uses it: <you tell me>`), not a guess; any other section stays empty, without a draft.
+Never invent a fact the sources do not give. An `Invariants` or `Limits` section with no source is drafted as `- none`, which counts as filled; a PRD part, the test command or `User language` with no source is not drafted: it is a `Question:` line of the report (`<section> — <what only the user knows>; recommended: <answer, with its reason>`), never text in the drafts; any other section stays empty, without a draft.
 
 With a user interface (HTML, UI framework, canvas) and an empty `## Frontend` in `CLAUDE.md`: draft it too (`${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/design.md`, "Filled by `loc-init`").
 
@@ -40,11 +40,11 @@ Only when the missing list has `patterns`: `${CLAUDE_PLUGIN_ROOT}/skills/loc-ini
 
 ## Once accepted
 
-`Accepted:` names the drafts file; read it again. Write exactly what it holds, except the numbers in `Dropped:`; no such file means a clean review.
+`Accepted:` names the drafts file; read it again. Write exactly what it holds, except the numbers in `Dropped:` (take them out of it first); no such file means a clean review.
 
 1. The review: copy every old line that goes away or changes into `loc/state/prd-review.md` (`loc/` is not in git), and each line that stays though `prd_lint.py` lists it as `Kept: <the line> — <reason>`.
-2. One set: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/document_update.py prepare --manifest loc/tmp/frame-set.json loc/PRD.md CLAUDE.md`. Edit only its `after` copies: replace a section's template comment or placeholder under its heading; a missing heading comes from `${CLAUDE_PLUGIN_ROOT}/templates/loc/PRD.md` (before `## Directions`) or `templates/CLAUDE.md`; the test command goes into `## Commands` (``- Tests: `<command>` ``).
-3. `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/document_update.py apply --manifest loc/tmp/frame-set.json`: both or neither. `ok: false`: follow `recover` or `problems`; still so: report it whole and stop.
+2. One set: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/document_update.py prepare --manifest loc/tmp/frame-set.json loc/PRD.md CLAUDE.md`. Edit only its `after` copies: replace a section's template comment or placeholder under its heading; a missing heading comes from `${CLAUDE_PLUGIN_ROOT}/templates/loc/PRD.md` (before `## Directions`) or `templates/CLAUDE.md`; the test command goes into `## Commands` (``- Tests: `<command>` ``, drafted so).
+3. `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/document_update.py apply --manifest loc/tmp/frame-set.json --accepted loc/tmp/frame-drafts.md`: both or neither, and no line the drafts do not hold (no such file: without `--accepted`, nothing to write). `ok: false`: follow `recover` or `problems`; still so: report it whole and stop.
 4. The patterns, as `patterns.md` says.
 5. After a review: run the project's tests (`Commands`: some pin PRD sentences), fix what the new wording breaks, then add `PRD review: done <date>` to `loc/state/prd-review.md`, also when nothing had to change.
 6. An old format: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/migrate.py`; its `failed` goes into the report. Then `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`.
