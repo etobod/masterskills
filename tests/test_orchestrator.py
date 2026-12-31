@@ -144,7 +144,7 @@ class OrchestratorAgentTest(unittest.TestCase):
         self.assertIn("Procedure: ${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/run.md", skill)
         for part in ("check_plan.py --ready", "test_baseline.py", '"mode": "agent"',
                      "Ask them all in one `AskUserQuestion` round", "clears `questions` only on that explicit resume",
-                     "asked for again from the same agent", "never start a second orchestrator",
+                     "A lost report (core rule 6a)", "never start a second orchestrator",
                      "`phase` `done`: the plan is finished", "the plan is done, so never back to §2"):
             self.assertIn(part, skill)
         for moved in ("**Proof gate**", "commit_plan.py", "memory_index.py"):

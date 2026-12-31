@@ -31,7 +31,7 @@ Answers: <done paths, or none>
 Procedure: ${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/run.md")
 ```
 
-Its report starts with `Status:` and ends with `End of report.` A lost report (empty, no end line) is asked for again from the same agent, up to 3 times (core rule 6a); still lost: stop, tell the user the run is lost at the state's `next_action`, and never start a second orchestrator on it.
+Its report starts with `Status:` and ends with `End of report.` A lost report (core rule 6a): `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/lost_report.py report --store loc/state/<NNN>.json --task orchestrator --role orchestrator --agent <its id> [--report <file>]`, then its `next_action`; never start a second orchestrator on it. `failed_round`: `Status: stopped: technical — <summary>` to the user, no inbox file.
 
 - `Status: done` → §4.
 - `Status: waiting: questions` → §3.

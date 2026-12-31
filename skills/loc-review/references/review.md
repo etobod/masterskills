@@ -6,7 +6,7 @@ Your prompt gives the scopes, each with its diff file, changed files and require
 
 Only for a scope with a diff; `diff: none` has its own step, 3 to 5.
 
-Start them in the same step, each once per round. A lost agent report is asked for again (core rule 6a), never a relaunch.
+Start them in the same step, each once per round, never a relaunch. A lost agent report is asked for again (core rule 6a); `failed_round`: go on, §7 records it as missing coverage. `Resume:` given: only what its `## Missing coverage` lists; the results go into that file.
 
 - **`rubber-duck` agent.** What was asked: the requirements (path or text). What was produced: the diff file and the changed files. Add: "Check the `Invariants` and `Limits` of `CLAUDE.md` and the `❌` entries of `loc/PATTERNS.md`."
 - **`Skill(skill: "code-review", args: "<changed files> <level> — also flag new code the project, its standard library, platform or dependencies already provide; in a test file, at any level, a test that cannot fail on wrong code: it compares with values copied from the source instead of taken from it, matches part of a value where the whole is meant, compares numbers as text, or re-implements a helper the code exports; do not run the test suite, it runs elsewhere: to confirm a finding, at most one short test, in the foreground, waiting for its result")`**: always the explicit files and level.
@@ -50,8 +50,10 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type review --
 
 Fix nothing. The file has no `U`: `loc-planning` plans each `fix` from those verdicts, with no second `judge`; only an architect escalation reaches the user. With no findings, or only `rejected` or Unrealistic ones judged `enough`, create no file.
 
+**Missing coverage.** A report lost for good makes the review incomplete, never clean: write the file also with no findings, with `**Status:** incomplete`. `## Missing coverage` gets one entry per lost report: the agent; the test, directory or batch not checked; what was covered; the attempts and last error (the script's `summary`); the findings saved without verdicts, when the `judge` was lost; `Next action:` only the missing part. A resumed run removes what it filled; nothing left: `open` again, or `closed <date>` with nothing to plan.
+
 ## 8. Report
 
 First, a command that failed and worked another way goes to `loc/PATTERNS.md` (rule 10).
 
-First line `Status: done`, then: scope and level; findings by severity, each with `file:line` and the judge's verdict (or "no findings"); the Unrealistic and `rejected`, one line each; the `review` file, if one was created; the report of `patterns.md` and each test layer's result, if run.
+First line `Status: done`, or `Status: incomplete` with what is missing (§7), then: scope and level; findings by severity, each with `file:line` and the judge's verdict (or "no findings"); the Unrealistic and `rejected`, one line each; the `review` file, if one was created; the report of `patterns.md` and each test layer's result, if run.

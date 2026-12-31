@@ -127,7 +127,7 @@ In a `loc-director` course the errors go to a `stuck` file instead, which the di
 
 - **One check, at the end.** Milestones are only built, with no test, proof or review between them. At the end of the plan the critics review the whole change once and fix nothing. Then `loc-qa` writes the e2e tests of the acceptance criteria before it sees what they found, checks the tests on those findings, fixes, runs the project's own `qa-*` checks that match the change, puts back any weakened test, gives the verdict, and then runs of the older tests only those the change can break, never the whole set: `loc-review` runs it when you ask. The verdict rests on the plan's own change: an old error it did not cause is reported and waits for you, the plan stays approved. A passed test runs again only when the code it ran on has changed.
 - **A finding is proved by a test.** Before the code is fixed, a test must fail on the finding and show the whole problem; one that does not is rewritten. What no test can reach is fixed too and reviewed again until it is right. The list is a file, so a run cut in between loses none, and a plan cannot close while one is open.
-- **No lost reports.** Every agent ends its report with `End of report.`, and the reviewers start it with the number of findings. A cut, empty or short report is asked for again, up to three times, so a slow model's half answer never passes as "nothing found".
+- **No lost reports.** Every agent ends its report with `End of report.`, and the reviewers start it with the number of findings. A cut, empty or short report is asked for again from the same agent, three times alone and up to three more, before each of which the `architect` says how, or that it is stuck. After six the round fails: what is missing is written down with every attempt, a standalone review is marked incomplete, and no other agent is started in its place. The count is kept in a file, so a resume goes on with it. A slow model's half answer never passes as "nothing found".
 - **Only you decide what needs your answer.** The `architect` settles what you need not decide. The rest goes into question files with recommendations; the work that depends on your answer waits.
 - **Loops that end.** One golden rule for every loop: 3 rounds of fixing alone, then 3 more, before each of which the `architect` says whether to continue and how, or that the error is stuck. What is stuck waits for you in one file. There is no round 7. Before any fixing the `judge` checks every review finding against the code and the goal: `fix`, which nobody drops later, or `enough`, recorded with its reason, so review does not turn into polishing. A real defect no criterion covers becomes a new criterion, never a pass. A failing test is never `enough`: the judge says which is wrong, the test or the code.
 - **One file for you.** What a plan leaves for a person (errors, things only you can judge by looking) is one `U` file in the inbox; each question has its own. Nothing left: no file.
@@ -137,7 +137,7 @@ In a `loc-director` course the errors go to a `stuck` file instead, which the di
 - **Your session stays small.** Planning, building, debugging, a review and the reading of an existing project run in agents; your session keeps the questions and the results.
 - **Your own rules stay yours.** Mark a `## ` section of `CLAUDE.md` with `READ-ONLY FOR AI`: a hook refuses the edit tools there, and where it differs from a skill, it wins.
 - **Memory that survives `/clear`.** Ideas, decisions, plans, open questions and lessons live in `loc/` inside your project, and every session starts with what is open.
-- **Small by contract.** 728 words of rules are always loaded; each skill loads only when it is used. Word budgets are enforced by the test suite, not promised.
+- **Small by contract.** 761 words of rules are always loaded; each skill loads only when it is used. Word budgets are enforced by the test suite, not promised.
 - **Answers with a picture.** Ask "how does saving an entry work?" and get a simple diagram drawn from the code: plain words in the boxes, `?` on what was inferred, the `file:line` of every box kept in the file. Drawn only when you ask.
 
 ## The team
@@ -200,7 +200,7 @@ Both cover the road from an idea through a plan and test-driven development to r
 
 | | masterskills |
 |---|---|
-| **Context** | 728 words of rules always loaded; a skill loads only when used. Budgets are checked by the test suite: a skill core ≤ 800 words, an agent ≤ 600 |
+| **Context** | 761 words of rules always loaded; a skill loads only when used. Budgets are checked by the test suite: a skill core ≤ 800 words, an agent ≤ 600 |
 | **Interruptions** | The `architect` decides what you need not; your questions wait in files with a recommended option, and only independent work may continue before you answer; `loc-director` runs a course overnight |
 | **Review loops** | One review per plan, its findings fixed on tests; at most six rounds, three alone and three on the `architect`'s word, then the work closes and the rest waits in one file; the `judge` stops fixes the project does not need |
 | **Tests you can trust** | Every plan has acceptance criteria you accepted; QA tests each with expected values from the criterion, never from the code, and compares the final tests with the plan's starting copy |

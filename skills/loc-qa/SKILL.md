@@ -128,6 +128,8 @@ With a plan, each point goes to its file; never pick the file yourself:
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --plan <plan path> --part errors --text "<test> — <failure line>; judge: <its word and reason>; suggest: <what to do>"
 ```
 
+A `judge` or `architect` report lost for good (`failed_round`, core rule 6a): the same `leftover.py` line with its `summary`; what it had to decide stays unfixed, its criterion `not met`, the verdict **NOT APPROVED**.
+
 `--part old` for an old error (always the `U` file), `--part look` for what a person must see. A failure an open `loc/inbox/*-U-user-*.md` already lists (the same test): add `--file <that file>`, so it stays in one file.
 
 Each `question` gets its own file, never two in one, filled with the problem, where it is and the options, the judge's recommended first:

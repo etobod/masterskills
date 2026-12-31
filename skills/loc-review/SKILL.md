@@ -49,12 +49,17 @@ Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`
 Agent(subagent_type: "masterskills:reviewer", prompt: "Scope: <name> — diff: <diff file or none>; files: <changed files, or: all in the diff>; requirements: <paths, or the user's words>
 Level: <level>
 Source: <range, plan, whole product or whole test suite>
+Note: loc/tmp/review-<what, few words>.md
 Procedure: ${CLAUDE_PLUGIN_ROOT}/skills/loc-review/references/review.md")
 ```
 
 One `Scope:` line per scope, all to one agent. One agent per review file; several files, one agent after another. It runs the reviewers, checks every finding against the code, has the `judge` weigh it and writes the `review` file. Never tell it what this session thinks of the change.
 
-A lost report (empty, no `End of report.`) is asked for again from the same agent, up to 3 times (core rule 6a), never a second reviewer. After `Whole test suite`, run the `suite_size.py --reviewed` command above.
+A lost report (core rule 6a): `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/lost_report.py report --store loc/tmp/review-<what, few words>.md --task reviewer --role reviewer --agent <its id> [--report <file>]`, then its `next_action`; never a second reviewer. `failed_round`: `Status: stopped: technical — <summary>` to the user, no inbox file.
+
+`Status: incomplete`: a part is missing, so never a clean review; name it. Asked again for the same `Source:`, with a review file holding `## Missing coverage` (`loc/inbox/` or `done/`): add `Resume: <that file>`, scopes only the missing part.
+
+After `Whole test suite`, run the `suite_size.py --reviewed` command above.
 
 ## 3. Report
 

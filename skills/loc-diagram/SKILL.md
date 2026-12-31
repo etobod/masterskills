@@ -19,7 +19,7 @@ Agent(subagent_type: "masterskills:diagrammer", prompt: "Question: <the user's w
 Project: <project directory>")
 ```
 
-Its report ends with `End of report.` A lost report (empty, no end line) is asked for again from the same agent, up to 3 times (core rule 6a); still lost: tell the user the diagram could not be drawn.
+Its report ends with `End of report.` A lost report (core rule 6a): `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/lost_report.py report --store loc/tmp/diagram-<few words>.md --task diagrammer --role diagrammer --agent <its id> [--report <file>]`, then its `next_action`; never a second diagrammer. `failed_round`: `Status: stopped: technical — <summary>` to the user, no inbox file.
 
 When the user later asks to keep the diagram ("na stale", "keep it") or for more detail on one box, start the agent again with those words as the question: it finds the same file.
 

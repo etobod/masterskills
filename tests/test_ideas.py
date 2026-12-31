@@ -263,7 +263,7 @@ class LeanReviewTest(unittest.TestCase):
         rule = read("rules/core.md").split("6a. ", 1)[1].split("\n7. ", 1)[0]
         for part in ("`Findings: <n>`", "`End of report.`", "empty answer", "no end line",
                      "fewer findings than announced", "`judge`", "never clean",
-                     "same agent again, up to 3 times", "never a relaunch", "still lost fails the round"):
+                     "same agent again", "never a replacement", "before each of 4–6 the `architect`", "fails the round"):
             self.assertIn(part, rule)
 
     def test_a_bare_review_asks_what_to_cover(self):

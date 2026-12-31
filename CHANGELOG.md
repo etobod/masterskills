@@ -2,6 +2,13 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.8 — 2026-12-31
+
+- **A lost report follows one procedure everywhere.** An empty, cut or short report is asked for again from the same agent: attempts 1–3 alone, then the `architect` before each of 4–6. A whole report ends it at once; `stuck` or a lost sixth fails the round. There is no seventh attempt and no replacement agent. A lost `architect` assesses itself.
+- **The attempts are kept.** The new `lost_report.py` tells whether a report is lost, records each attempt in the run's state file or note and says what to do next, so a resume goes on with the count. `check_state.py` refuses a changed history, and a plan cannot close with a lost report nobody handed on.
+- **What stays lost is named.** In a plan or a bug search it goes to the handoff file with every attempt. A standalone review becomes `Status: incomplete` with `## Missing coverage`, and running it again reviews only the missing part. Elsewhere the run says `Status: stopped: technical` and creates no inbox file.
+- Word budgets raised where the procedure needs the room: the rules to 765 words in total, and eleven files by 5 to 110 words.
+
 ## 2.39.7 — 2026-12-31
 
 - **A recommendation is not an answer.** Planning and building wait before doing work that depends on an unanswered question; only independent work may continue. Rejecting a recommendation does not create a `deferred` item by itself.
