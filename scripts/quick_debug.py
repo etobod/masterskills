@@ -13,6 +13,7 @@ a cut run goes on from it and repeats nothing.
     quick_debug.py plan --quick NNN --plan MMM (--tasks "<the accepted tasks>" | --whole)
     quick_debug.py commit --quick NNN --declined "<the user's words>"
     quick_debug.py status --quick NNN
+    quick_debug.py block --quick NNN --question MMM     the run itself cannot go on: every item waits for that answer
     quick_debug.py resume --quick NNN       takes the answers of its questions; `abandon quick` ends the run
     quick_debug.py close --quick NNN [--plan-next "<the source plan's next action>"]
 
@@ -20,6 +21,8 @@ a cut run goes on from it and repeats nothing.
 (`"created": false`): a second one is made only for separate work. It is refused while `loc-planning` runs: a note
 `loc/state/plan-*.md` without a line `**Stopped:** <next action>`. `open_plans` in its answer are the plans that may
 already cover the report.
+
+`**Owner:**` is the session that last wrote the quick; `director_work.py` asks whether it still runs.
 
 Fields of an item: `expected` (what the user expects), `evidence`, `where` (`file:line`), `reproduction` (the command and
 what it shows), `judge` (`fix — …` or `enough — …`), `test` (`path::name`), `test-is` (`new`: made in this run, or
@@ -150,7 +153,15 @@ class Quick:
         return match.group(1).strip() if match else ""
 
     def set_header(self, key: str, value: str) -> None:
-        self.text = re.sub(rf"(?m)^\*\*{key}:\*\*.*$", lambda _: f"**{key}:** {value}", self.text, count=1)
+        line = f"**{key}:** {value}"
+        self.text, found = re.subn(rf"(?m)^\*\*{key}:\*\*.*$", lambda _: line, self.text, count=1)
+        if not found:  # a quick made before this line existed
+            self.text = re.sub(r"(?m)^\*\*Next action:\*\*", lambda match: f"{line}\n{match.group(0)}", self.text, count=1)
+
+    def blocked_by(self) -> str:
+        """The question about the run itself that nobody has taken up yet."""
+        value = self.header("Blocked by")
+        return "" if value == "none" else value
 
     def add_words(self, title: str, words: str) -> None:
         start, end = section(self.text, "Report")
@@ -174,10 +185,13 @@ class Quick:
                     free[0] if free else None)
 
     def state(self) -> dict:
-        item = self.next_item()
+        item = None if self.blocked_by() else self.next_item()
         unfinished = [i for i in self.items if i["status"] not in FINISHED]
         questions = sorted({i["question"] for i in unfinished if i["status"] == "waiting"})
-        if item:
+        if self.blocked_by():
+            questions = [self.blocked_by()]
+            state, action = "waiting", f"ask the user question {self.blocked_by()}"
+        elif item:
             stage = next((what for key, what in STAGES if not item.get(key)), "set its status")
             state, action = "work", f"{item['id']}: {stage}"
         elif not self.items:
@@ -201,6 +215,7 @@ class Quick:
         if action and state["next_item"]:
             state["next_action"] = f"{state['next_item']}: {one_line(action)}"
         self.set_header("Next action", state["next_action"])
+        self.set_header("Owner", owner_line())
         write(self.path, self.text)
         return self.answer(state)
 
@@ -208,6 +223,17 @@ class Quick:
         state = state or {**self.state(), "next_action": self.header("Next action")}
         return {"quick": self.path.relative_to(self.project).as_posix(), **state, "source_plan": self.header("Source plan"),
                 "commit": self.header("Commit") == "yes"}
+
+
+def owner_line() -> str:
+    """The session this command runs in; an agent's commands carry the id of the session that started it."""
+    session = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    return f"session {session}" if session else "none"
+
+
+def owner_of(quick: Quick):
+    match = re.match(r"session (\S+)", quick.header("Owner"))
+    return match.group(1) if match else None
 
 
 def today() -> str:
@@ -427,6 +453,7 @@ def archive(quick: Quick, status: str, following: str, finished: bool) -> dict:
         raise Refused(f"loc/inbox/done/{quick.path.name} exists already")
     plan = give_plan_back(quick, following, finished)
     quick.set_header("Status", status)
+    quick.set_header("Owner", "none")
     quick.set_header("Next action", "none")
     write(quick.path, quick.text)
     quick.path = to_done(quick.path)
@@ -448,6 +475,9 @@ def abandon(quick: Quick, question: Path) -> dict:
     """Every unfinished item goes to the quick's one `U` file; then the question and the quick are history."""
     project, number = quick.project, number_of(quick.path)
     source = leftover.quick_source(quick.path)
+    if not quick.items:  # it stopped before it had any: the report itself is what is left
+        quick.items.append({"id": "Q-01", "title": "the user's whole report", "status": "open", "tries": [],
+                            "kind": "reported", "evidence": one_line(report_of(quick.text))})
     unfinished = [i for i in quick.items if i["status"] not in FINISHED]
     file = leftover.find(project, "user", source_text=source) or leftover.create(project, "user", source=source)
     for entry in unfinished:
@@ -470,9 +500,27 @@ def next_step(entry: dict) -> str:
     return next((what for key, what in STAGES if not entry.get(key)), "finish it")
 
 
+def block(project: Path, args) -> dict:
+    quick = get(project, args.quick)
+    path = inbox_file(project, args.question, "question")
+    if not path or answered(read(path)):
+        raise Refused(f"no open question {args.question} in loc/inbox/")
+    quick.set_header("Blocked by", number_of(path))
+    return quick.save()
+
+
 def resume(project: Path, args) -> dict:
     quick = get(project, args.quick)
     taken = []
+    if number := quick.blocked_by():
+        path = inbox_file(project, number, "question")
+        if path and answered(read(path)):
+            words = body(read(path), "Resolution").strip()
+            quick.set_header("Blocked by", "none")
+            if ABANDON.match(words):
+                return abandon(quick, path)
+            quick.add_words(f"Answer to {number}", words)
+            taken.append(path)
     for entry in [i for i in quick.items if i["status"] == "waiting"]:
         path = inbox_file(project, entry["question"], "question")
         if path is None or not answered(read(path)):
@@ -484,6 +532,9 @@ def resume(project: Path, args) -> dict:
             quick.add_words(f"Answer to {entry['question']}", words)
             taken.append(path)
         entry.update(status="open", answer=one_line(words))
+    if not taken:  # who goes on with it is written also when there is no answer to take up
+        quick.set_header("Owner", owner_line())
+        write(quick.path, quick.text)
     result = quick.save() if taken else quick.answer()
     for path in taken:  # only now the quick holds the whole answer
         to_done(path)
@@ -495,7 +546,7 @@ def main() -> int:
     parser.add_argument("--project", type=Path, default=Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()))
     commands = parser.add_subparsers(dest="command", required=True)
     made = {name: commands.add_parser(name) for name in
-            ("start", "item", "try", "plan", "commit", "status", "resume", "close")}
+            ("start", "item", "try", "plan", "commit", "status", "block", "resume", "close")}
     for name, command in made.items():
         if name != "start":
             command.add_argument("--quick", required=True, type=number, metavar="NNN")
@@ -521,6 +572,7 @@ def main() -> int:
     part.add_argument("--tasks")
     part.add_argument("--whole", action="store_true")
     made["commit"].add_argument("--declined", required=True)
+    made["block"].add_argument("--question", required=True, type=number)
     made["close"].add_argument("--plan-next")
     args = parser.parse_args()
     project = args.project.resolve()
@@ -530,7 +582,7 @@ def main() -> int:
         quick.set_header("Commit", f"no — the user: {one_line(args.declined)}")
         return quick.save()
 
-    run = {"start": start, "item": item, "try": attempt, "plan": source_plan, "commit": commit, "resume": resume,
+    run = {"start": start, "item": item, "try": attempt, "plan": source_plan, "commit": commit, "block": block, "resume": resume,
            "close": close, "status": lambda p, a: get(p, a.quick).answer()}[args.command]
     try:
         result, code = run(project, args), 0

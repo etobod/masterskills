@@ -2,6 +2,15 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.13 — 2026-12-31
+
+- **`loc-director` finishes an open bug run first.** The new `director_work.py` looks for unfinished `quick` files before the table and before every step. One that another running session works on is waited for; one that was cut is resumed before any other work; one that cannot go on becomes a question asked at once. Whether a session still runs is read from `claude agents --json`, never guessed from the file.
+- **A question holds back only what depends on it.** With independent work left it is marked `Delivery: file-only`: the course goes on, never asks it later and names it in the report. Without such work it is asked at once. A `PRD:` or `Pick:` question holds only the plans of its input, an error only what touches its files or scope; a mention in `## Code context` holds nothing.
+- **One finished item is one step.** Planning, building and a bug run each count when they are done, a resumed one once; a new file raises no cap. `course.py` and its banner say `steps`.
+- **A stop finishes what runs.** After a limit or your "stop" the course is `stopping`: the started step ends, nothing new starts. An ordinary end is refused while a bug run can go on or a handed-over file lacks its facts. An unfinished run is first in the next course.
+- **The status names the hot file**, every `quick` with its state, and the questions kept for the report.
+- Word budget of `loc-director` raised to 1255: the check for an open bug run and for waiting work is a step of every course.
+
 ## 2.39.12 — 2026-12-31
 
 - **`loc-debug` takes the whole report.** One `debugger` carries every matter you name and every related defect it meets, in one `quick` file of `loc/inbox/` written by the new `quick_debug.py`: your words, the reproductions, the tests, the rounds and the exact next action. A cut run goes on from it.

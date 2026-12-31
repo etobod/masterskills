@@ -184,7 +184,7 @@ In Claude Code the code reviewer is its built-in `code-review` skill; the OpenCo
 | `loc-diagram` | see how something works, drawn from the code, only when you ask |
 | `loc-debug` | fix a whole report in one agent: reproduce every matter, pin it with a failing test, find the cause before changing code; runs only the tests the fix can break; the new test stays in the e2e set, also failing when it shows your bug and no cause was found; commits its own files. Refused while `loc-planning` runs; an open plan that covers the report waits meanwhile |
 | `loc-eval` | fetch an evaluation from an address or a path you give, into an empty directory, and start it as its `EVAL.md` says; only when you type it |
-| `loc-director` | run an agreed course ("until plan 087 is done", "until 21:00") without you |
+| `loc-director` | run an agreed course ("until plan 087 is done", "until 21:00") without you; an unfinished `loc-debug` run comes first, one finished item is one step of the cap, and the report names the file to look at next |
 
 ## Compared with other skill packs
 
@@ -205,7 +205,7 @@ Both cover the road from an idea through a plan and test-driven development to r
 | | masterskills |
 |---|---|
 | **Context** | 774 words of rules always loaded; a skill loads only when used. Budgets are checked by the test suite: a skill core ≤ 800 words, an agent ≤ 600 |
-| **Interruptions** | The `architect` and the `judge` settle what you need not decide; your questions wait in files with a recommended option, and only independent work may continue before you answer; `loc-director` runs a course overnight |
+| **Interruptions** | The `architect` and the `judge` settle what you need not decide; your questions wait in files with a recommended option, and only independent work may continue before you answer; `loc-director` runs a course overnight and marks a question that need not stop it `Delivery: file-only`: you find it in the report, not in a prompt |
 | **Review loops** | One review per plan, its findings fixed on tests; at most six rounds, three alone and three on the `architect`'s word, then the work closes and the rest waits in one file; the `judge` stops fixes the project does not need |
 | **Tests you can trust** | Every plan has acceptance criteria you accepted; QA tests each with expected values from the criterion, never from the code, and compares the final tests with the plan's starting copy |
 | **Across sessions** | Plans, decisions, questions and lessons in `loc/`; the open inbox and the installed plugin version are injected at every session start, resumed session, `/clear` and compaction, so a skill text an old session kept is replaced by the installed one |
