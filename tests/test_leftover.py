@@ -8,8 +8,10 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
+BOM = "\ufeff"
 SCRATCH = ROOT / "tmp" / "scratch" / "tests"
 PLAN = "loc/inbox/005-plan-2-medium-export.md"
 COURSE = "## Course\n**State:** open\n**Agreed:** 2026-12-21 10:00 — go\n**Limit:** goal\n**Steps:** 0 of 11\n" \
@@ -40,6 +42,230 @@ def section(path: Path, heading: str) -> str:
     text = path.read_text(encoding="utf-8")
     body = text.split(heading + "\n", 1)[1]
     return body.split("\n## ", 1)[0]
+
+
+RAW = """======================================================================
+FAIL: test_rows (tests.test_export.ExportTest.test_rows)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/tests/test_export.py", line 12, in test_rows
+    self.assertEqual(rows, 3)
+AssertionError: 2 != 3 : E1042
+
+----------------------------------------------------------------------
+Ran 1 test in 0.012s
+"""
+RECORD = {"test": "tests.test_export.ExportTest.test_rows", "test_path": "tests/test_export.py",
+          "command": "python -m unittest tests.test_export", "raw_output": RAW,
+          "expected": "the export keeps every row (AC-02)", "related_files": ["export.py", "tests/test_export.py"],
+          "overlap_scope": "the row loop of the export", "evidence": "judge: not the plan, export.py is untouched",
+          "next_action": "check the loop bound"}
+
+
+def recorded(cwd: Path, part: str, *extra: str, plan: str = PLAN, **over) -> dict:
+    (cwd / "loc" / "tmp").mkdir(exist_ok=True)
+    (cwd / "loc" / "tmp" / "failure.json").write_text(json.dumps({**RECORD, **over}), encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+    whose = list(extra) if extra else ["--plan", plan]
+    result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "leftover.py"), "--project", str(cwd),
+                             *whose, "--part", part, "--record", "loc/tmp/failure.json"],
+                            capture_output=True, text=True, encoding="utf-8", env=env)
+    return {"code": result.returncode, **json.loads(result.stdout or "{}")}
+
+
+def another_plan(cwd: Path) -> str:
+    plan = "loc/inbox/007-plan-3-easy-next.md"
+    (cwd / plan).write_text("# 007\n\n**Source:** conversation\n", encoding="utf-8")
+    return plan
+
+
+def hot(cwd: Path) -> list:
+    return sorted(p.name for p in (cwd / "loc" / "inbox").glob("*.md") if "-plan-2-" not in p.name
+                  and "-plan-3-" not in p.name)
+
+
+class FailureRecordTest(unittest.TestCase):
+    """A known failing test: one record, one owner (PRD 1.3.3)."""
+
+    def test_a_record_is_a_complete_handoff_with_its_raw_output(self):
+        cwd = project(self)
+        first = recorded(cwd, "old")
+        self.assertEqual((first["code"], first["kind"], first["created"], first["known"]), (0, "user", True, False))
+        text = (cwd / first["file"]).read_text(encoding="utf-8")
+        for part in ("- failing test: tests.test_export.ExportTest.test_rows", "  - test path: tests/test_export.py",
+                     "  - failure: AssertionError", "  - overlap scope: the row loop of the export",
+                     "  - related files: export.py, tests/test_export.py", f"  - source: {PLAN}",
+                     "  - signature: tests.test_export.ExportTest.test_rows | AssertionError | "):
+            self.assertIn(part, section(cwd / first["file"], "## Errors"))
+        self.assertIn("\n".join(f"    {line}" for line in RAW.split("\n")), text)
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import leftover as module
+        self.assertEqual(module.validate_handoff(cwd / first["file"]), [])
+
+    def test_the_same_failure_of_another_plan_stays_in_the_file_that_has_it(self):
+        # 024 B-49: found again by a later plan, without the caller naming the file.
+        cwd = project(self)
+        first = recorded(cwd, "errors")
+        before = (cwd / first["file"]).read_text(encoding="utf-8")
+        moved = RAW.replace("line 12", "line 90").replace("0.012s", "0.9s")
+        again = recorded(cwd, "old", plan=another_plan(cwd), raw_output=moved, evidence="seen on 2026-12-22")
+        self.assertEqual((again["code"], again["file"], again["created"], again["known"]),
+                         (0, first["file"], False, True))
+        self.assertEqual(hot(cwd), [Path(first["file"]).name])
+        after = (cwd / first["file"]).read_text(encoding="utf-8")
+        self.assertEqual(after.count("- failing test: "), 1)
+        self.assertIn("  - seen again: loc/inbox/007-plan-3-easy-next.md — seen on 2026-12-22", after)
+        self.assertEqual([line for line in after.split("\n") if not line.startswith("  - seen again: ")], before.split("\n"))
+        recorded(cwd, "old", plan="loc/inbox/007-plan-3-easy-next.md", evidence="seen on 2026-12-22")
+        self.assertEqual((cwd / first["file"]).read_text(encoding="utf-8"), after, "a repeated call adds nothing")
+
+    def test_a_new_test_or_detail_is_a_new_problem_of_its_own_work_item(self):
+        cwd = project(self)
+        first = recorded(cwd, "errors")
+        same_plan = recorded(cwd, "errors", raw_output=RAW.replace("2 != 3", "1 != 3"))
+        self.assertEqual((same_plan["file"], same_plan["known"]), (first["file"], False))
+        self.assertEqual((cwd / first["file"]).read_text(encoding="utf-8").count("- failing test: "), 2)
+        other = recorded(cwd, "errors", plan=another_plan(cwd), raw_output=RAW.replace("E1042", "E1043"))
+        self.assertEqual((other["created"], other["known"]), (True, False))
+        self.assertEqual(len(hot(cwd)), 2)
+
+    def test_a_stuck_file_of_a_course_owns_its_failure(self):
+        cwd = project(self, course=True)
+        first = recorded(cwd, "errors")
+        self.assertEqual(first["kind"], "stuck")
+        self.assertIn("- failing test: ", section(cwd / first["file"], "### What remains"))
+        again = recorded(cwd, "old", plan=another_plan(cwd))
+        self.assertEqual((again["file"], again["kind"], again["known"]), (first["file"], "stuck", True))
+
+    def test_an_answered_file_owns_its_failure_and_a_closed_one_does_not(self):
+        cwd = project(self)
+        first = cwd / recorded(cwd, "errors")["file"]
+        answered = first.rename(first.with_name(first.name.replace("-U-user-", "-user-")))
+        self.assertEqual(recorded(cwd, "old", plan=another_plan(cwd))["file"], f"loc/inbox/{answered.name}")
+        closed = answered.rename(cwd / "loc" / "inbox" / "done" / answered.name)
+        before = closed.read_text(encoding="utf-8")
+        fresh = recorded(cwd, "errors")
+        self.assertEqual((fresh["created"], fresh["known"]), (True, False))
+        self.assertEqual(closed.read_text(encoding="utf-8"), before)
+
+    def test_an_incomplete_record_writes_nothing_and_says_what_is_missing(self):
+        cwd = project(self)
+        for key in ("expected", "overlap_scope", "next_action", "command"):
+            result = recorded(cwd, "errors", **{key: ""})
+            self.assertEqual(result["code"], 1)
+            self.assertTrue(any(key in p for p in result["problems"]), result)
+        self.assertEqual(hot(cwd), [])
+        bug = recorded(cwd, "errors", "--source", "loc-debug: export")
+        self.assertTrue(any("ruled_out" in p for p in bug["problems"]), bug)
+        whole = recorded(cwd, "errors", "--source", "loc-debug: export", quick_item="the export loses a row",
+                         ruled_out="the encoding: a BOM changes nothing", test_text="def test_rows(self):\n    x\n")
+        self.assertEqual((whole["code"], whole["created"]), (0, True))
+        self.assertIn("  - hypotheses ruled out: the encoding", (cwd / whole["file"]).read_text(encoding="utf-8"))
+
+    def test_an_old_error_needs_a_record_and_the_caller_never_picks_the_file(self):
+        cwd = project(self)
+        self.assertEqual(leftover(cwd, "old", "`test_export` fails")["code"], 2)
+        first = leftover(cwd, "errors", "a review finding; suggest: x")
+        self.assertEqual(leftover(cwd, "errors", "again", PLAN, "--file", first["file"])["code"], 2)
+
+    def test_raw_output_that_looks_like_the_file_breaks_nothing(self):
+        cwd = project(self)
+        raw = RAW.replace("E1042", "E1042\n## To look at\n## Resolution\n```\n<!-- open")
+        first = recorded(cwd, "errors", raw_output=raw)
+        leftover(cwd, "look", "check the colours")
+        path = cwd / first["file"]
+        real = path.read_text(encoding="utf-8").split("\n## To look at\n", 1)[1]
+        self.assertIn("- check the colours", real.split("\n## Resolution", 1)[0])
+        self.assertTrue(recorded(cwd, "errors", raw_output=raw)["known"])
+
+
+CI_RAW = RAW.replace("E1042", "^[[31mE1042^[[0m")
+
+
+def ci_log(*jobs) -> str:
+    """The format of `gh run view --log-failed`: job, step, time and the line, with a mark at the start of a job."""
+    lines = []
+    for job, output in jobs:
+        body = ["##[group]Run python -m unittest", "shell: bash -e {0}", "##[endgroup]", *output.split("\n"),
+                "##[error]Process completed with exit code 1."]
+        lines += [f"{job}\tUNKNOWN STEP\t{BOM if n == 0 else ''}2026-12-31T18:04:36.49{n:05d}Z {line}"
+                  for n, line in enumerate(body)]
+    return "\n".join(lines) + "\n"
+
+
+class CiRunTest(unittest.TestCase):
+    """A failed CI run: a `stuck` file only for a failure no open file has (PRD 1.3.3, 2.8)."""
+
+    def run_ci(self, cwd: Path, log: str, run: str = "101", code: int = 0, error: str = "") -> dict:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import leftover as module
+        url = f"https://github.com/a/app/actions/runs/{run}"
+
+        def gh(project, *args):
+            if "--json" in args:
+                return 0, json.dumps({"workflowName": "Tests", "url": url, "status": "completed"}), ""
+            self.assertEqual(args, ("run", "view", run, "--log-failed"))
+            return code, log, error
+
+        with mock.patch.object(module, "gh", gh):
+            status, result = module.ci_run(cwd, run)
+        return {"code": status, **result}
+
+    def test_a_new_failure_is_one_complete_stuck_file_without_a_course(self):
+        cwd = project(self)
+        log = ci_log(("linux", CI_RAW), ("windows", CI_RAW.replace("line 12", "line 13")))
+        result = self.run_ci(cwd, log)
+        self.assertEqual((result["code"], result["known"]), (0, []))
+        self.assertEqual(result["new"], ["tests.test_export.ExportTest.test_rows"], "one failure on two systems")
+        self.assertRegex(result["file"], r"^loc/inbox/\d{3}-stuck-ci-tests")
+        self.assertEqual(hot(cwd), [Path(result["file"]).name])
+        text = (cwd / result["file"]).read_text(encoding="utf-8")
+        self.assertIn("**Source:** git push: https://github.com/a/app/actions/runs/101", text)
+        for line in log.split("\n")[3:10]:
+            self.assertIn(f"    {line}\n", text)
+        self.assertIn("  - command: python -m unittest", text)
+        self.assertRegex(text, r"  - evidence: .*linux, windows")
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import leftover as module
+        self.assertEqual(module.validate_handoff(cwd / result["file"]), [])
+
+    def test_a_failure_an_open_file_has_makes_no_stuck_file(self):
+        cwd = project(self)
+        owner = recorded(cwd, "old")["file"]
+        result = self.run_ci(cwd, ci_log(("linux", CI_RAW.replace("/app/", "/home/runner/work/app/app/"))))
+        self.assertEqual((result["code"], result["file"], result["new"]), (0, None, []))
+        self.assertEqual(result["known"], [{"test": "tests.test_export.ExportTest.test_rows", "file": owner}])
+        self.assertEqual(hot(cwd), [Path(owner).name])
+        self.assertIn("  - seen again: https://github.com/a/app/actions/runs/101 — ",
+                      (cwd / owner).read_text(encoding="utf-8"))
+
+    def test_only_the_new_failures_of_a_run_enter_its_file(self):
+        cwd = project(self)
+        owner = recorded(cwd, "old")["file"]
+        other = CI_RAW.replace("test_rows", "test_date").replace("E1042", "E7")
+        job = "src/app.py:206: error: Incompatible types\nFound 1 error in 1 file"
+        log = ci_log(("linux", RAW + other + CI_RAW.replace("E1042", "E1043")), ("typing", job))
+        result = self.run_ci(cwd, log)
+        self.assertEqual([k["file"] for k in result["known"]], [owner])
+        self.assertEqual(result["new"], ["tests.test_export.ExportTest.test_date",
+                                         "tests.test_export.ExportTest.test_rows", "Tests / typing"])
+        text = (cwd / result["file"]).read_text(encoding="utf-8")
+        self.assertEqual(text.count("\n- failing test: "), 3)
+        self.assertIn("src/app.py:206: error: Incompatible types", text)
+        again = self.run_ci(cwd, log.replace("app.py:206", "app.py:209"), "102")
+        self.assertEqual((again["file"], again["new"], len(again["known"])), (None, [], 4))
+
+    def test_a_run_without_a_log_is_never_taken_for_another(self):
+        cwd = project(self)
+        first = self.run_ci(cwd, "", "101", 1, "log not found")
+        second = self.run_ci(cwd, "", "102", 1, "log not found")
+        self.assertNotEqual(first["file"], second["file"])
+        self.assertEqual(self.run_ci(cwd, "", "102", 1, "log not found")["file"], None)
+
+    def test_no_access_writes_no_file(self):
+        cwd = project(self)
+        self.assertEqual(self.run_ci(cwd, "", "101", 4, "To get started with GitHub CLI, run: gh auth login")["code"], 1)
+        self.assertEqual(hot(cwd), [])
 
 
 class LeftoverTest(unittest.TestCase):
@@ -109,9 +335,9 @@ class LeftoverTest(unittest.TestCase):
 
     def test_an_old_error_goes_to_the_user_also_in_a_course(self):
         cwd = project(self, course=True)
-        result = leftover(cwd, "old", "old error, not caused by this plan: `test_export`")
+        result = recorded(cwd, "old")
         self.assertEqual((result["code"], result["kind"]), (0, "user"))
-        self.assertIn("- old error, not caused by this plan: `test_export`", section(cwd / result["file"], "## Errors"))
+        self.assertIn("- failing test: tests.test_export.ExportTest.test_rows", section(cwd / result["file"], "## Errors"))
         self.assertFalse(list((cwd / "loc" / "inbox").glob("*-stuck-*")))
 
     def test_a_plan_made_from_a_stuck_file_leaves_a_user_file(self):
@@ -158,32 +384,11 @@ class LeftoverTest(unittest.TestCase):
         relative = path.relative_to(cwd).as_posix()
         second = leftover(cwd, "errors", "second failure")
         self.assertEqual((second["code"], second["file"], second["created"]), (0, relative, False))
-        (cwd / "loc" / "inbox" / "007-plan-3-easy-next.md").write_text("# 007\n\n**Source:** conversation\n",
-                                                                      encoding="utf-8")
-        explicit = leftover(cwd, "look", "check it", "loc/inbox/007-plan-3-easy-next.md", "--file", relative)
-        self.assertEqual((explicit["code"], explicit["file"], explicit["created"]), (0, relative, False))
-        self.assertIn("check it", section(path, "## To look at"))
         path.rename(cwd / "loc" / "inbox" / "done" / path.name)
-        reopened = leftover(cwd, "errors", "must not reopen", PLAN, "--file", relative)
-        self.assertEqual(reopened["code"], 1)
         fresh = leftover(cwd, "errors", "new active work")
         self.assertEqual((fresh["code"], fresh["created"]), (0, True))
         self.assertNotEqual(fresh["file"], relative)
         self.assertTrue((cwd / fresh["file"]).is_file())
-
-    def test_the_same_failure_goes_to_the_earlier_user_file(self):
-        # 024 B-49: the same failure found by a later plan adds to the file that already holds it.
-        cwd = project(self)
-        first = leftover(cwd, "errors", "`e2e/export.test.js` fails: the last row is missing")
-        (cwd / "loc" / "inbox" / "007-plan-3-easy-next.md").write_text("# 007\n\n**Source:** conversation\n",
-                                                                     encoding="utf-8")
-        again = leftover(cwd, "errors", "`e2e/export.test.js` fails again in plan 007",
-                         "loc/inbox/007-plan-3-easy-next.md", "--file", first["file"])
-        self.assertEqual((again["code"], again["file"], again["created"]), (0, first["file"], False))
-        self.assertIn("fails again in plan 007", section(cwd / first["file"], "## Errors"))
-        self.assertEqual(len(list((cwd / "loc" / "inbox").glob("*-U-user-*.md"))), 1)
-        wrong = leftover(cwd, "errors", "x", PLAN, "--file", "loc/inbox/005-plan-2-medium-export.md")
-        self.assertEqual(wrong["code"], 1)
 
 
 class HandoffValidationTest(unittest.TestCase):
@@ -286,6 +491,21 @@ class HandoffValidationTest(unittest.TestCase):
         )
         problems = mod.validate_handoff(missing)
         self.assertTrue(any("What remains" in p for p in problems), problems)
+
+    def test_a_record_with_a_missing_or_changed_field_is_no_handoff(self):
+        mod = self.sys_leftover()
+        cwd = project(self)
+        path = cwd / recorded(cwd, "errors")["file"]
+        good = path.read_text(encoding="utf-8")
+        self.assertEqual(mod.validate_handoff(path), [])
+        for gone, key in (("  - overlap scope: the row loop of the export\n", "overlap_scope"),
+                          ("  - recommended next action: check the loop bound\n", "next_action"),
+                          ("  - failure message: 2 != 3 : E1042\n", "signature"),
+                          ("  - expected behavior: the export keeps every row (AC-02)\n", "expected")):
+            self.assertIn(gone, good)
+            path.write_text(good.replace(gone, ""), encoding="utf-8")
+            problems = mod.validate_handoff(path)
+            self.assertTrue(any(key in p and "test_rows" in p for p in problems), (key, problems))
 
     def test_historical_done_handoff_is_not_revalidated(self):
         mod = self.sys_leftover()

@@ -46,8 +46,10 @@ class PluginCommandsTest(unittest.TestCase):
             'date "+%Y-%m-%d %H:%M"',
             "mv loc/inbox/001-question-a.md loc/inbox/done/",
             "mv loc/inbox/001-question-a.md loc/inbox/done/001-question-a.md",
-            "gh run list --branch main --limit 20 --json workflowName,status,conclusion,url",
-            "gh run list --branch feature/ci-check --limit 20 --json workflowName,status,conclusion,url",
+            "gh run list --branch main --limit 20 --json databaseId,workflowName,status,conclusion,url",
+            "gh run list --branch feature/ci-check --limit 20 --json databaseId,workflowName,status,conclusion,url",
+            "gh run view 24123456789 --log-failed",
+            f"{PY_SH} scripts/leftover.py --ci-run 24123456789",
             "rm loc/state/plan-014.md",
             "rm loc/state/plan-csv-export.md",
         ):
@@ -66,10 +68,16 @@ class PluginCommandsTest(unittest.TestCase):
             "mv loc/inbox/*.md loc/inbox/done/",
             "cd x && date +%Y",
             "sh other/py.sh scripts/next_number.py",
-            "gh run list --branch main --limit 20 --json workflowName,status,conclusion,url ; rm x",
-            "gh run list --branch main --limit 20 --json workflowName,status,conclusion,url,logs",
-            "gh run list --branch -R --limit 20 --json workflowName,status,conclusion,url",
+            "gh run list --branch main --limit 20 --json databaseId,workflowName,status,conclusion,url ; rm x",
+            "gh run list --branch main --limit 20 --json databaseId,workflowName,status,conclusion,url,logs",
+            "gh run list --branch -R --limit 20 --json databaseId,workflowName,status,conclusion,url",
+            "gh run list --branch main --limit 20 --json workflowName,status,conclusion,url",
             "gh run rerun 123",
+            "gh run view 123",
+            "gh run view 123 --log",
+            "gh run view main --log-failed",
+            "gh run view 123 --log-failed --repo other/app",
+            "gh run view 123 --log-failed ; rm x",
             "rm loc/state/016.json",
             "rm -rf loc/state/plan-014.md",
             "rm loc/state/plan-014.md loc/PRD.md",
@@ -183,8 +191,11 @@ class AfterPushTest(unittest.TestCase):
         project = self.project(True)
         text = self.context(project, "git push origin main")
         self.assertIn(f"gh run list --branch main --commit {self.sha(project)} --limit 20 "
-                      "--json workflowName,status,conclusion,url", text)
-        self.assertIn("--type stuck", text)
+                      "--json databaseId,workflowName,status,conclusion,url", text)
+        # PRD 2.8: the log is compared first; a failure an open file already has makes no `stuck` file.
+        self.assertIn('scripts/leftover.py --ci-run <databaseId>`', text)
+        self.assertNotIn("--type stuck", text)
+        self.assertIn("`file` is null: every failure is already known", text)
         self.assertFalse((project / "loc").exists(), "no loc/state/: no file is made")
 
     def test_a_push_from_powershell_is_checked_too(self):

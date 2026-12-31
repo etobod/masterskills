@@ -32,7 +32,7 @@ Only when a `Scope:` line is `Patterns`.
 
 Only when a `Scope:` line is `Run all tests`, after steps 2 to 4 have reported.
 
-Run every layer of TEST-PLAN (a) once, whole, one after another, fixing nothing; not `CI only` or model behaviour. **Long commands** of `${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/run.md` holds; §6 waits for every result. No TEST-PLAN: the test command of `Commands`. Per layer: PASS, FAIL, or SKIPPED (no command, cannot start, zero tests, time limit). Each failing test is a finding, source `[tests]`, with its failure line: a fact, never `rejected`.
+Run every layer of TEST-PLAN (a) once, whole, one after another, fixing nothing; not `CI only` or model behaviour. **Long commands** of `${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/run.md` holds; §6 waits for every result. No TEST-PLAN: the test command of `Commands`. Per layer: PASS, FAIL, or SKIPPED (no command, cannot start, zero tests, time limit). Each failing test: `{"test", "raw_file"}` in `loc/tmp/failure.json`, `raw_file` its unchanged output kept in `loc/review/`, then `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/failure_signature.py --record loc/tmp/failure.json`. `known_in` names a file: no finding, the report cites it. Otherwise a finding, source `[tests]`, with its failure line, `signature` and output file: a fact, never `rejected`.
 
 ## 6. Merge
 
