@@ -224,7 +224,7 @@ def act(scenario: dict, project: Path, plugin: Path, label: str) -> dict:
         total["denials"] += result.get("permission_denials") or []
 
     for step in scenario["steps"]:
-        send(step)
+        send(step.replace("$PROJECT", project.resolve().as_posix()))
         for _ in range(MAX_ANSWERS):
             if not waiting(project):
                 break

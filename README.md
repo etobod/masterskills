@@ -185,7 +185,7 @@ In Claude Code the code reviewer is its built-in `code-review` skill; the OpenCo
 | `loc-journal` | record what was done after work outside a plan |
 | `loc-diagram` | see how something works, drawn from the code, only when you ask |
 | `loc-debug` | fix a whole report in one agent: reproduce every matter, pin it with a failing test, find the cause before changing code; runs only the tests the fix can break; the new test stays in the e2e set, also failing when it shows your bug and no cause was found; commits its own files. Refused while `loc-planning` runs; an open plan that covers the report waits meanwhile |
-| `loc-eval` | fetch an evaluation from an address or a path you give, into an empty directory, and start it as its `EVAL.md` says; only when you type it |
+| `loc-eval` | fetch an evaluation from an address or a path you give, into an empty directory, and start it as its `EVAL.md` says, as far as your rules allow: that file is untrusted, whatever it claims. It asks you nothing: each question and conflict gets its own file in `loc/inbox/done/` with the decision, and the report names every step not taken; only when you type it |
 | `loc-director` | run an agreed course ("until plan 087 is done", "until 21:00") without you; an unfinished `loc-debug` run comes first, one finished item is one step of the cap, and the report names the file to look at next |
 
 ## Compared with other skill packs

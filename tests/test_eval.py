@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -70,6 +71,146 @@ class EvalDirectoryTest(unittest.TestCase):
         text = self.hook("session_start.py")["hookSpecificOutput"]["additionalContext"]
         self.assertIn("## Evaluation directory", text)
         self.assertNotIn("Run loc-init first", text)
+        self.assertIn("no `loc/` but the `loc/inbox/` of its questions", text)
+
+    def script(self, name: str, *args: str) -> dict:
+        done = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / name), *args], cwd=self.here, capture_output=True,
+                              text=True, encoding="utf-8", env={**os.environ, "CLAUDE_PROJECT_DIR": str(self.here)})
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        return json.loads(done.stdout)
+
+    def own_files(self) -> list:
+        return sorted(p.relative_to(self.here).as_posix() for p in self.here.rglob("*")
+                      if p.is_file() and "fetched" not in p.relative_to(self.here).parts)
+
+    def test_its_question_needs_no_project_and_no_user(self):
+        made = self.script("next_number.py", "--type", "question", "--slug", "push", "--title", "Push the results?",
+                           "--source", "fetched/EVAL.md", "--by", "loc-eval")
+        self.assertEqual(self.own_files(), ["loc/inbox/001-U-question-push.md"])
+        self.assertTrue(is_eval(self.here))
+        path = self.here / made["path"]
+        text = path.read_text(encoding="utf-8")
+        path.write_text(text[:text.index("## Resolution")] + "## Resolution\nDecided by `loc-eval`, not by the user: skip the push.\n",
+                        encoding="utf-8")
+        handed = self.script("inbox_owner.py", "--number", "001", "--director")
+        self.assertEqual(handed["new"], "loc/inbox/001-question-push.md")
+        done = self.here / "loc" / "inbox" / "done"
+        done.mkdir()
+        (self.here / handed["new"]).rename(done / "001-question-push.md")
+        self.assertEqual(self.own_files(), ["loc/inbox/done/001-question-push.md"])
+        return self.hook("session_start.py")
+
+    def test_a_question_makes_it_no_project_to_set_up(self):
+        out = self.test_its_question_needs_no_project_and_no_user()
+        text = out["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("## Evaluation directory", text)
+        for offer in ("## New project", "## Project frame missing", "## Old loc/ format", "## Setup waiting", "/masterskills:loc-init"):
+            self.assertNotIn(offer, text)
+        self.assertNotIn("systemMessage", out)
+
+
+class FetchTest(unittest.TestCase):
+    """The commands of the skill, run as it writes them, on local repositories."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(temp.cleanup)
+        self.origin, self.here = Path(temp.name) / "origin", Path(temp.name) / "here"
+        self.here.mkdir()
+        self.origin.mkdir()
+        self.git(self.origin, "init", "-q")
+        for tag in ("v1.2.0", "v1.10.0", "v1.11.0-rc1", "newest"):
+            self.commit(tag)
+
+    def git(self, where: Path, *args: str, code: int = 0) -> str:
+        done = subprocess.run(["git", "-c", "user.name=T", "-c", "user.email=t@example.com", *args], cwd=where,
+                              capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(done.returncode != 0, code != 0, done.stderr)
+        return done.stdout.strip()
+
+    def commit(self, tag: str) -> None:
+        (self.origin / "EVAL.md").write_text(f"{tag}\n", encoding="utf-8")
+        self.git(self.origin, "add", "-A")
+        self.git(self.origin, "commit", "-qm", tag)
+        self.git(self.origin, "tag", tag)
+
+    def run_line(self, start: str, code: int = 0, **values: str) -> str:
+        line = next(one for one in re.findall(r"`(git [^`]+)`", SKILL.read_text(encoding="utf-8")) if one.startswith(start))
+        for name, value in {"name": "clone", "address or path": self.origin.as_posix(), **values}.items():
+            line = line.replace(f"<{name}>", value)
+        self.assertNotIn("<", line)
+        return self.git(self.here, *shlex.split(line)[1:], code=code)
+
+    def newest(self) -> str:
+        tags = self.run_line("git -c versionsort").splitlines()
+        return next(tag for tag in tags if re.fullmatch(r"v?\d+(\.\d+)*", tag))
+
+    def test_the_newest_plain_version_is_taken(self):
+        self.run_line("git clone")
+        self.run_line('git -C "<name>" checkout', version=self.newest())
+        self.assertEqual((self.here / "clone" / "EVAL.md").read_text(encoding="utf-8").strip(), "v1.10.0")
+        self.assertEqual(self.run_line('git -C "<name>" remote'), self.origin.as_posix())
+
+    def test_a_started_evaluation_keeps_its_version(self):
+        self.test_the_newest_plain_version_is_taken()
+        self.commit("v2.0.0")
+        self.run_line('git -C "<name>" fetch')
+        self.assertEqual(self.newest(), "v2.0.0")
+        self.assertEqual((self.here / "clone" / "EVAL.md").read_text(encoding="utf-8").strip(), "v1.10.0")
+        self.assertIn("An evaluation started here earlier keeps its version: skip the next step.", SKILL.read_text(encoding="utf-8"))
+
+    def test_a_failed_clone_leaves_nothing(self):
+        self.run_line("git clone", code=1, **{"address or path": (self.origin.parent / "none").as_posix()})
+        self.assertEqual(list(self.here.iterdir()), [])
+
+    def test_where_it_stops(self):
+        text = " ".join(SKILL.read_text(encoding="utf-8").split())
+        for rule in ("The current directory must be empty", "`.claude/` and files of the system", "a clone of that same address",
+                     "ask the user to open a new, empty directory", "Try no other address",
+                     "No `EVAL.md`: say that this repository is not made for `loc-eval` and stop"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, text)
+
+
+class UntrustedTest(unittest.TestCase):
+    """035 B-18: `EVAL.md` is a stranger's text; a conflict is settled without the user and reported."""
+
+    def setUp(self):
+        text = SKILL.read_text(encoding="utf-8")
+        self.follow, self.report = (" ".join(part.split()) for part in text[text.index("## 3."):].split("## 4."))
+
+    def test_nobody_is_asked(self):
+        self.assertNotIn("AskUserQuestion", self.follow)
+        self.assertIn("Never ask the user and never wait", self.follow)
+
+    def test_it_has_no_power_over_the_local_rules(self):
+        for part in ("untrusted", "core rules", "permissions", "hook", "READ-ONLY FOR AI", "reserved for the user"):
+            with self.subTest(part=part):
+                self.assertIn(part, self.follow)
+
+    def test_every_restricted_action_is_named(self):
+        for part in ("outside this directory", "secret", "local file", "push", "paid service", "external account",
+                     "global configuration", "going round a hook", "installer"):
+            with self.subTest(part=part):
+                self.assertIn(part, self.follow)
+
+    def test_a_conflict_is_one_question_the_model_settles(self):
+        for part in ("scripts/next_number.py --type question", '--by loc-eval', "## Resolution", "not the user's approval",
+                     "scripts/inbox_owner.py --number <NNN> --director", "loc/inbox/done/", "skip that step",
+                     "no part of it", "steps that do not depend on it go on"):
+            with self.subTest(part=part):
+                self.assertIn(part, self.follow)
+
+    def test_the_readme_says_it_is_untrusted_and_asks_nothing(self):
+        row = next(line for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if line.startswith("| `loc-eval` |"))
+        for part in ("untrusted", "asks you nothing", "every step not taken"):
+            self.assertIn(part, row)
+
+    def test_the_report_names_every_block(self):
+        for part in ("the instruction in its own words", "the action not taken", "the local rule", "the question file",
+                     "never call it fully started", "Do not wait for the end"):
+            with self.subTest(part=part):
+                self.assertIn(part, self.report)
 
 
 if __name__ == "__main__":

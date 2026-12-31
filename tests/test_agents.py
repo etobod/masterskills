@@ -175,6 +175,9 @@ class ArchitectFirstTest(unittest.TestCase):
                     # What a bug needs to be reproduced is a fact only the user has: nobody recommends an answer (PRD 4.6.1).
                     if '--source "quick <NNN>" --by loc-debug' in line:
                         continue
+                    # loc-eval settles its own question at once and never asks the user (tests/test_eval.py, UntrustedTest).
+                    if path.parent.name == "loc-eval" and '--source "<name>/EVAL.md" --by loc-eval' in line:
+                        continue
                     # Who recommends: the architect, or the judge when no document says what is correct.
                     self.assertRegex(line, r'--by ("<?architect \(|judge|"judge)',
                                      f"{path.relative_to(ROOT)}: {line[:80]}")

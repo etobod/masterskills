@@ -47,7 +47,7 @@ def project_dir(hook_input: dict) -> Path:
 
 def inbox_section(summary: dict, project: Path) -> str:
     if init_project.is_eval(project):
-        return "## Evaluation directory\nOnly `loc-eval` works here. No `loc/` and no `loc-init`: do not offer them."
+        return "## Evaluation directory\nOnly `loc-eval` works here: no `loc/` but the `loc/inbox/` of its questions, and no setup of a project. Offer neither."
     if not summary["has_inbox"]:
         # OpenCode names its Python in MASTERSKILLS_PYTHON; its choice prompt is the `question` tool.
         ask = "the `question` tool" if os.environ.get("MASTERSKILLS_PYTHON") else "`AskUserQuestion`"
@@ -131,7 +131,7 @@ def waiting_section(project: Path) -> str:
 
 
 def frame_section(project: Path) -> str:
-    if not (project / "loc" / "inbox").is_dir():
+    if not (project / "loc" / "inbox").is_dir() or init_project.is_eval(project):
         return ""
     gaps = frame.missing(project)
     plans = frame.rework(project)
