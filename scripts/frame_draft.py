@@ -39,7 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_plan  # noqa: E402
 import prd_lint  # noqa: E402
 import read_only  # noqa: E402
-from inbox_summary import NAME, SOURCE, open_prd_questions  # noqa: E402
+from inbox_summary import NAME, SOURCE, answered, open_prd_questions  # noqa: E402
 
 FILES = {"loc/PRD.md": "PRD", "CLAUDE.md": "CLAUDE"}
 CHANGES, REVIEW = "changes.md", "review.json"
@@ -124,6 +124,15 @@ def inbox_file(project: Path, number: str):
 def kind_of(path: Path) -> str:
     match = NAME.match(path.name)
     return match.group(3) if match else ""
+
+
+def ownership_problem(path: Path):
+    """Why an answered active input is not consumable yet; historical done names stay readable."""
+    match = NAME.match(path.name)
+    if path.parent.name != "inbox" or not match or not match.group(2) or kind_of(path) not in ("question", "user"):
+        return None
+    return (f"{path.name} is answered but still carries U: remove U with `scripts/inbox_owner.py --number "
+            f"{match.group(1)} --director` so its ownership is clear")
 
 
 # ---- sections and points
@@ -429,11 +438,6 @@ FACT_HELP = ("End each decision with the place you read the code fact it rests o
              "(code: none) when it says nothing about how the code works today. Read the code first; never guess.")
 
 
-def answered(text: str) -> bool:
-    body = "\n".join(check_plan.sections_of(text).get("Resolution", []))
-    return bool(re.sub(r"^\s*<[^\n]*>\s*$", "", COMMENT.sub("", body), flags=re.M).strip())
-
-
 def is_about(project: Path, path: Path, key: str) -> bool:
     """Whether a question's Source names the input, or a plan made from it."""
     source = SOURCE.search(read(path))
@@ -488,16 +492,20 @@ def weigh(project: Path, key: str, basis: str) -> tuple:
         path = inbox_file(project, number)
         if not path:
             return None, f"{number}: no such file in loc/inbox/"
-        if kind_of(path) == "question":
+        kind = kind_of(path)
+        if kind == "question" or (kind == "user" and number == key):
             if not answered(read(path)):
                 return None, f"{path.name} is not answered yet"
+            if problem := ownership_problem(path):
+                return None, problem
+        if kind == "question":
             about = [key, *(origin.name.split("-", 1)[0] for origin in behind)]
             if number != key and not any(is_about(project, path, one) for one in about):
                 return None, f"{path.name} is not about the input {key}"
             strengths.append("user")
         elif number != key:
             return None, f"{path.name} is neither the input {key} nor a question about it"
-        elif kind_of(path) == "brainstorm":
+        elif kind == "brainstorm":
             return None, f"{path.name}: name the decision (B-NN), not the file"
         else:
             total = sum(1 for line in check_plan.sections_of(read(path)).get("Findings", []) if line.startswith("- "))
@@ -670,8 +678,9 @@ def apply(project: Path, key: str, plans: list) -> dict:
                 problems.append(f"the {by} has not checked these changes (frame_draft.py reviewed --by {by})")
         since = record.get("judge", {}).get("time", 0)
         problems += [f"{path.name} was answered after the review: weigh the answer in the drafts, then review again"
-                     for path in sorted((project / "loc" / "inbox" / "done").glob("*-question-*.md"))
-                     if path.stat().st_mtime > since > 0 and is_about(project, path, key)]
+                     for folder in ("inbox", "inbox/done")
+                     for path in sorted((project / "loc" / folder).glob("*-question-*.md"))
+                     if path.stat().st_mtime > since > 0 and answered(read(path)) and is_about(project, path, key)]
     for question in open_prd_questions(project):
         if is_about(project, project / question["path"], key):
             problems.append(f"{question['path']} waits for the user")

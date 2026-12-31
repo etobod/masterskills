@@ -27,8 +27,22 @@ HTML_TITLE = re.compile(r"<title>\s*\d+\s*[—-]+\s*(.*?)\s*</title>", re.S)
 TITLE = re.compile(r"^#\s+\d+\s*[—-]+\s*(.+?)\s*$")
 SOURCE = re.compile(r"(?m)^\*\*Source:\*\*[ \t]*(.*)$")
 HIDDEN = re.compile(r"(?m)^\*\*Hidden:\*\*")
+COMMENT = re.compile(r"<!--.*?-->", re.S)
+EMPTY_ANSWER = re.compile(r"^\s*<[^\n]*>\s*$", re.M)
 PLACEHOLDER = re.compile(r"^<(?!!--)[^\n]*>$", re.M)  # a template comment is no placeholder
 TEMPLATES = Path(__file__).resolve().parent.parent / "templates" / "loc" / "inbox"
+
+
+def answered(text: str) -> bool:
+    """Whether `## Resolution` holds an answer, not only comments or a template placeholder."""
+    lines, section = [], None
+    for line in text.splitlines():
+        if line.startswith("## "):
+            section = line[3:].strip()
+        elif section == "Resolution":
+            lines.append(line)
+    body = COMMENT.sub("", "\n".join(lines))
+    return bool(EMPTY_ANSWER.sub("", body).strip())
 
 
 def is_template(path: Path, kind: str) -> bool:
@@ -69,7 +83,7 @@ def is_hidden(path: Path) -> bool:
 
 
 def open_prd_questions(project: Path) -> list:
-    """Open `question` files (never `loc/inbox/done/`) whose title starts `PRD:`.
+    """Unanswered `question` files (never `loc/inbox/done/`) whose title starts `PRD:`.
 
     Each is `{"path": <relative path>, "source": <its **Source:** value, "" when none>}`: while one is open,
     plans would be made and judged against stale guidelines.
@@ -80,9 +94,12 @@ def open_prd_questions(project: Path) -> list:
         if not match or match.group(3) != "question" or not read_title(path).startswith("PRD:"):
             continue
         try:
-            source = SOURCE.search(path.read_text(encoding="utf-8"))
+            text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
-            source = None
+            text = ""
+        if answered(text):
+            continue
+        source = SOURCE.search(text)
         found.append({"path": path.relative_to(project).as_posix(),
                       "source": source.group(1).strip() if source else ""})
     return found
@@ -102,12 +119,18 @@ def summarize(project: Path) -> dict:
     if inbox_dir.is_dir():
         for path in sorted([*inbox_dir.glob("*.md"), *inbox_dir.glob("*-checks.html")]):
             match = NAME.match(path.name)
+            waiting = False
+            if match and not match.group(2) and match.group(3) in ("question", "user"):
+                try:
+                    waiting = not answered(path.read_text(encoding="utf-8"))
+                except (OSError, UnicodeDecodeError):
+                    waiting = True
             inbox.append({
                 "path": path.relative_to(project).as_posix(),
                 "number": match.group(1) if match else None,
                 "type": match.group(3) if match else None,
-                # A question is always the user's, also one named before the marker existed.
-                "user": bool(match and (match.group(2) or match.group(3) == "question")),
+                # U always waits; a legacy non-U question/user waits until its Resolution is filled.
+                "user": bool(match and (match.group(2) or waiting)),
                 "title": read_title(path),
                 "template": bool(match) and is_template(path, match.group(3)),
                 "hidden": bool(match) and match.group(3) == "brainstorm" and is_hidden(path),

@@ -167,11 +167,23 @@ class OpenCodeBuildTest(unittest.TestCase):
         out = self.built()
         planning = (out / "skills" / "loc-planning" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn('task(subagent_type: "planner"', planning)
-        self.assertIn("Otherwise start one fresh planner with the same prompt as §3: it goes on from the note.", planning)
+        self.assertIn("Then start one fresh planner with the same prompt as §3: it goes on from the note.", planning)
         orchestrate = (out / "skills" / "loc-orchestrate" / "SKILL.md").read_text(encoding="utf-8")
-        self.assertIn("and start one fresh orchestrator as in §2, from the state file. Its report goes back to §2's list",
+        self.assertIn("Answers: <done paths, or none>", orchestrate)
+        self.assertIn("appends them to `next_action`", orchestrate)
+        self.assertIn("preserving its existing text", orchestrate)
+        self.assertIn("Then start one fresh orchestrator as in §2, from the state file. Its report goes back to §2's list",
                       orchestrate)
+        self.assertIn("Pass `Answers: <done paths>` in that fresh prompt too", orchestrate)
+        self.assertLess(orchestrate.index("appends them to `next_action`"),
+                        orchestrate.index("moves every answered file to `loc/inbox/done/`"))
+        self.assertLess(orchestrate.index("moves every answered file to `loc/inbox/done/`"),
+                        orchestrate.index("clears `questions`"))
+        self.assertLess(orchestrate.index("clears `questions`"),
+                        orchestrate.index("Pass `Answers: <done paths>` in that fresh prompt too"))
         self.assertIn("it goes on from the note. Its report goes back to §3's list", planning)
+        run = (out / "skills" / "loc-orchestrate" / "references" / "run.md").read_text(encoding="utf-8")
+        self.assertIn("reads the recorded answer paths from the plan's `## Resolution`, `next_action` and the prompt's `Answers:`", run)
         for path in out.rglob("*.md"):
             self.assertNotIn("SendMessage", path.read_text(encoding="utf-8"), path.name)
 

@@ -69,24 +69,27 @@ class PlannerStarterTest(unittest.TestCase):
         self.assertNotIn("## 3. The judge", skill)
         self.assertNotIn("## 6. Gate", skill)
 
-    def test_resume_the_same_agent(self):
+    def test_answer_is_hot_until_an_explicit_resume(self):
         skill = self.skill()
         self.assertIn("## 4. Questions", skill)
         questions = skill.split("## 4. Questions", 1)[1].split("\n## ", 1)[0]
         self.assertIn("one `AskUserQuestion` round", questions)
         self.assertIn("core rule 8", questions)
+        self.assertIn("inbox_owner.py --number <NNN> --director", questions)
+        self.assertIn("stays in `loc/inbox/` as hot input", questions)
+        self.assertIn("creates no `deferred` merely for rejecting the recommendation", questions)
+        stop = questions.index("Recording an answer never resumes planning")
+        explicit = questions.index("Only a later explicit `/masterskills:loc-planning <key>` resumes planning")
+        archived = questions.index("move every answered file to `loc/inbox/done/`")
+        self.assertLess(stop, explicit)
         for part in ("resume the same agent with `SendMessage`", "starts one fresh planner"):
             self.assertIn(part, questions)
-        resume = questions.index("resume the same agent with `SendMessage`")
-        fresh = questions.index("starts one fresh planner")
-        self.assertLess(resume, fresh)
-        # Only a gone agent gets a fresh one; a lost report stops as in §3, so no second planner (final review).
+        self.assertLess(explicit, archived)
+        self.assertLess(archived, questions.index("resume the same agent"))
         self.assertIn("Only a `SendMessage` that fails (the agent is gone) starts one fresh planner", questions)
         self.assertIn("never a second planner", skill.split("## 3. Run the planner", 1)[1])
-        # An unanswered PRD: or Pick: question leaves the planner waiting (final review).
-        self.assertIn("A `PRD:` or `Pick:` question left unanswered: no resume", questions)
-        self.assertLess(questions.index("left unanswered: no resume"), resume)
-        # A fresh planner finds the answered questions through the note (final review).
+        self.assertIn("an unanswered question means no resume", questions)
+        # A fresh planner finds the answered questions through the note after their explicit consumption.
         self.assertIn("each `question` file you return", read("agents/planner.md"))
         self.assertIn("a fresh planner reads the `question` files the note lists, answered ones in `loc/inbox/done/`",
                       read("skills/loc-planning/references/plan.md"))
@@ -94,11 +97,24 @@ class PlannerStarterTest(unittest.TestCase):
 
     def test_the_key_is_always_an_inbox_number(self):  # 033 B-60
         self.assertIn("The planner always gets an inbox file, and its number is the **key** of the run.", self.skill())
-        self.assertIn("The key is the number of the input, a file in `loc/inbox/` (an answered `question`: `loc/inbox/done/`)",
+        self.assertIn("The key is the number of the input, a file in `loc/inbox/` or its history in `loc/inbox/done/`.",
                       read("skills/loc-planning/references/plan.md"))
 
 
 class PlannerProcedureTest(unittest.TestCase):
+    def test_no_interim_or_automatic_corrective_deferred(self):
+        paths = [ROOT / "rules" / "core.md", ROOT / "agents" / "planner.md",
+                 ROOT / "agents" / "orchestrator.md", ROOT / "skills" / "loc-qa" / "SKILL.md",
+                 ROOT / "templates" / "loc" / "inbox" / "question.md"]
+        paths += list((PLANNING).rglob("*.md"))
+        paths += list((ROOT / "skills" / "loc-orchestrate").rglob("*.md"))
+        for path in paths:
+            self.assertNotRegex(path.read_text(encoding="utf-8"), r"(?i)\binterim\b", path)
+        plan = read("skills/loc-planning/references/plan.md")
+        self.assertIn("Every escalation stops dependent planning without a plan", plan)
+        self.assertIn("only independent work may continue", read("agents/orchestrator.md"))
+        self.assertNotIn("continue on the recommendation", read("skills/loc-orchestrate/references/run.md"))
+
     def test_procedure_sections(self):
         plan = read("skills/loc-planning/references/plan.md")
         for heading in ("## 2. Read the code", "## 3. The judge", "## 4. Unknowns", "## 5. Write the plan",

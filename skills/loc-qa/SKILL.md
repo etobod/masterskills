@@ -57,7 +57,7 @@ Run the tests of step 2 not run yet. One round: fix, then run, by name, only the
 **Which one is wrong**, before anything is changed:
 
 - A test validated in step 3: the code. Fix the code, no second verdict.
-- Any other failing test: the `judge` agent, with the test, its output, the plan path, `loc/PRD.md` and `CLAUDE.md`, names `test` or `code` and quotes the criterion. Fix only that one. `question`: its own file (step 9), unfixed, its criterion `not met`.
+- Any other failing test: the `judge` agent, with the test, its output, the plan path, `loc/PRD.md` and `CLAUDE.md`, names `test` or `code` and quotes the criterion. Fix only that one. `question`: its own file (step 9); the dependent work stays unfixed, its criterion `not met`.
 
 A failing test is never "enough".
 

@@ -43,7 +43,7 @@ When every review of §2 has reported, give each finding a category and a verdic
 - `challenges D-NN`;
 - `fix` with a new criterion: a real defect that breaks no criterion. Keep it as `"criterion"` in the finding (§4), not in the plan: `loc-qa` adds it there when its own tests miss the defect.
 
-A `question` verdict means no document says what is correct. It becomes its own `question` file with the judge's recommended text. The work goes on.
+A `question` verdict means no document settles correctness: create its `question` file with the judge's recommended text. Dependent work waits for its answer; only independent work may continue.
 
 ## 4. The findings file
 

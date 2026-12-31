@@ -6,7 +6,7 @@ The procedure of the `planner` agent. `loc-planning` has made sure the input is 
 
 ## 1. Input
 
-The key is the number of the input, a file in `loc/inbox/` (an answered `question`: `loc/inbox/done/`). A brainstorm with a `**Hidden:**` line was made from the user's words: its decisions quote them, and one marked `(assumption)` is the model's, a detail you may settle otherwise with a reason. Start the note with `# Planning note <key>` when there is none. A note that exists holds what an earlier run on this input found: a resume after answers continues from there, reading the files the main session names as answered; a fresh planner reads the `question` files the note lists, answered ones in `loc/inbox/done/`.
+The key is the number of the input, a file in `loc/inbox/` or its history in `loc/inbox/done/`. A brainstorm with a `**Hidden:**` line was made from the user's words: its decisions quote them, and one marked `(assumption)` is the model's, a detail you may settle otherwise with a reason. Start the note with `# Planning note <key>` when there is none. A note that exists holds what an earlier run on this input found: a resume after answers continues from there, reading the files the main session names as answered; a fresh planner reads the `question` files the note lists, answered ones in `loc/inbox/done/`.
 
 **Rework of an old plan** (written for an older `loc/` format): the new plan keeps its Goal, Out of scope, Not defended against and the milestones not yet done (a run in progress: those after the last committed one in `loc/state/<NNN>.format5.json`); each milestone's `**Criteria:**` move to `## Acceptance criteria`, its test-author and code-review steps, proofs and performer drop out (§5). §3 does not apply. §7 closes the old plan as an input file, with `→ reworked into <new NNN> (<date>)`.
 
@@ -45,7 +45,7 @@ The last form is an observation from a manual check: no `file:line` when it name
 
 **What works today is cited, never asked.** A matter the code, `loc/PRD.md`, `CLAUDE.md` or a mockup already answers is no question: cite the `file:line` in `## Code context` and go on. Each `question` file starts its Question with the line `New: <what the input adds that nothing answers, and why the code, the PRD or a mockup does not>`; the architect rejects one without it.
 
-Anything else you would ask the user goes **before** the plan is written to the `architect` agent in Decide mode (context, options with cost, your recommendation). **decide**: its ruling line goes into `## Risks and decisions`. **cited**: its `file:line` goes into `## Code context`. **escalate**: one `question` file per question, never two in one, made with the script (below; `--type question --by "architect (Decide)"`), with its options; the plan proceeds on the recommendation (`→ loc/inbox/NNN-U-question-…`, interim option A), and your report names the file. Stop without a plan, with `Status: waiting: questions`, only if that interim choice would be expensive to undo.
+Anything else you would ask the user goes **before** the plan is written to the `architect` agent in Decide mode (context, options with cost, your recommendation). **decide**: its ruling line goes into `## Risks and decisions`. **cited**: its `file:line` goes into `## Code context`. **escalate**: one `question` file per question, made with the script (`--type question --by "architect (Decide)"`), with its options. Every escalation stops dependent planning without a plan: save the research and question in the note, then return `Status: waiting: questions`; never proceed on the recommendation.
 
 ## 5. Write the plan
 
@@ -78,7 +78,7 @@ A milestone is a **build** milestone unless the requirement is a number to impro
 `## Acceptance criteria` lists what the plan must achieve, one line each, `- AC-NN: <a check that can be seen as met or not>`, numbered from `AC-01`: what the code must do (`greet("Ann", "de")` returns `"Hallo, Ann"`; an unknown language gives the English greeting, no error), never "a test exists" or "it works". At the plan's end the QA step (`loc-qa`) writes a test for each and runs the older ones the change can break; the review there weighs findings against them, and a real defect no criterion covers joins them as `- AC-NN (added in run): …`. Where they come from depends on the input:
 
 - **A brainstorm** with `## Acceptance criteria`: copy those of the decisions the plan covers, with the same number and source (`- AC-03 (B-02): …`); `check_plan.py` fails one left out. A brainstorm split into several plans: each takes those of its decisions. An older brainstorm without them: drafted, one per thing its decisions change.
-- **A `review`, `deferred` or `stuck`**: derived from the `fix` findings, one per finding (`- AC-02 (003 #1): …`). A `deferred` the user caused (a rejected criterion, an answer other than the interim option) and its criteria went back to them: name it in your report as a question. A `stuck` replanned: keep the original plan's criteria that are not met yet, with their numbers.
+- **A `review`, `deferred` or `stuck`**: derived from the `fix` findings, one per finding (`- AC-02 (003 #1): …`). A `deferred` from a rejected criterion whose criteria went back to the user: name it in your report as a question. A `stuck` replanned: keep the original plan's criteria that are not met yet, with their numbers.
 - **A `user` file**: one per entry taken (`- AC-02 (031 #1): …`), no question.
 - **An answered question**: derived from the answer, no question.
 - **A plan marked `needs rework`**: its criteria: each `K<n>` of its milestones becomes an `AC-NN`, no question.
@@ -118,7 +118,7 @@ Then close the input, also after a plan that did not pass the gate. Take the dat
 
 1. Under `## Resolution` write `→ plan loc/inbox/NNN-plan-<topic>.md (<date>)`; a `stuck` also gets `**Replanned:** <plan NNN>` under `**Status:**`. Never rewrite the original content.
 2. Set `**Status:**` to `closed <date>`.
-3. Move it to `loc/inbox/done/` under the same name.
+3. Move it to `loc/inbox/done/` under the same name if it is still in the inbox.
 4. Point the plan's `**Source:**` to `loc/inbox/done/<name>`.
 
 A `user` file: each entry taken ends with `→ plan <NNN>`; close it only when no entry is left without a plan or an answer.

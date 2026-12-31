@@ -18,7 +18,7 @@ Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`
 
 The planner always gets an inbox file, and its number is the **key** of the run. `$ARGUMENTS` is one of:
 
-- **An inbox number or file**: `brainstorm`, `review`, `deferred`, `stuck`, a `question` answered under `## Resolution` (`loc/inbox/done/`), a plan's `user` file the user answered or whose errors they want fixed (their words go under its `## Resolution` first), or a plan marked `**Status:** needs rework (format 6)`, which the planner reworks into a new one.
+- **An inbox number or file**: `brainstorm`, `review`, `deferred`, `stuck`, a `question` answered under `## Resolution` (in `loc/inbox/` or `loc/inbox/done/`), a plan's `user` file the user answered or whose errors they want fixed (their words go under its `## Resolution` first), or a plan marked `**Status:** needs rework (format 6)`, which the planner reworks into a new one.
 - **Anything else**: a text, "as we agreed above", a heading of `loc/PRD.md`, `fix N` (the N-th `enough` line of the last report). When it is about the open brainstorm, or an approved one not planned yet, that file is the input: record there first what was said since. Otherwise make a hidden brainstorm (below).
 
 An answered `PRD:` or `Pick:` question whose `**Source:**` names another inbox file is planned from that file. No argument: the open brainstorm; else an approved one not planned yet; else what this conversation settled; else ask what to plan. An open `question` is not an input.
@@ -42,7 +42,7 @@ It names an unplanned hidden brainstorm instead: the same matter → go on with 
 
 1. **The frame**: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`; not `ok`: repair it as `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md` says. Still not `ok`: stop, no planner.
 2. **An open brainstorm**: calling this skill on it accepts its decisions. Only what it leaves open or contradicts is asked, all in one `AskUserQuestion` call, the recommended answer first; each answer becomes a decision. Then set `**Status:** approved <date>` (date from `date "+%Y-%m-%d"`) and run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/inbox_owner.py --number <NNN> --director`.
-3. **An open `PRD:` or `Pick:` question about this input** (its `**Source:**`): go to §4 with it.
+3. **An open `PRD:` or `Pick:` question about this input** (its `**Source:**`): go to §4 with it. Also go to §4 with a question in its existing note.
 
 A hook refuses the planner while one of these is missing.
 
@@ -64,9 +64,9 @@ A lost report (empty, no `End of report.`) is asked for again from the same agen
 
 ## 4. Questions
 
-Read each `question` file the report names and ask them all in one `AskUserQuestion` round: each file is one question with its options, the recommended option first, named by file, letter and content (`088 A: finish the entry`). A `PRD:` question is asked in the file's own plain sentences, never with the wording of an entry. Record each answer as core rule 8 says: under `## Resolution`, the file moved to `loc/inbox/done/`, an answer other than the interim option also as a `deferred` file (not for a `PRD:` or `Pick:` question: the planner takes the answer itself).
+Ask the report's `question` files in one `AskUserQuestion` round, recommended first and named by file, letter and content (`088 A: finish the entry`). Ask a `PRD:` question in its plain sentences, never entry wording. Record answers as core rule 8 says; run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/inbox_owner.py --number <NNN> --director`. The answered file stays in `loc/inbox/` as hot input; a different answer creates no `deferred` merely for rejecting the recommendation.
 
-A `PRD:` or `Pick:` question left unanswered: no resume; report it. Otherwise resume the same agent with `SendMessage`: `Input: <key>`, the answered files, and "continue from the note". Only a `SendMessage` that fails (the agent is gone) starts one fresh planner with the same prompt as §3: it goes on from the note. Its report goes back to §3's list, a lost one handled there.
+Recording an answer never resumes planning. Report `Status: waiting: questions` after the answer round, ending with `After the answer: /masterskills:loc-planning <key>`; an unanswered question means no resume. Only a later explicit `/masterskills:loc-planning <key>` resumes planning. On that invocation, when every question in the note was already answered and non-U on entry, move every answered file to `loc/inbox/done/`: planning is now hot. Then resume the same agent with `SendMessage`: `Input: <key>`, the answered files, and "continue from the note". Only a `SendMessage` that fails (the agent is gone) starts one fresh planner with the same prompt as §3: it goes on from the note. Its report goes back to §3's list, a lost one handled there.
 
 ## 5. Report
 

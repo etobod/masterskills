@@ -351,10 +351,22 @@ class SkillTest(unittest.TestCase):
                      "the plans from its input wait on that `U` file until answered; the rest goes on"):
             self.assertIn(part, run)
         self.assertIn("an open `PRD:` question named as the cause", skill)
+        self.assertIn("Answered non-U `question`/`user` files with `## Resolution` are items", skill)
+        self.assertIn("only a later explicit `loc-planning <key>` resumes from its note", run)
+        self.assertIn("only a later explicit `loc-orchestrate <NNN>` resumes the paused plan", run)
+        self.assertIn("Rejecting a recommendation alone creates no `deferred`", run)
         qa = (ROOT / "skills" / "loc-qa" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("add `--file <that file>`, so it stays in one file", qa)
         orchestrate = (ROOT / "skills" / "loc-orchestrate" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("an open `PRD:` `question` names this plan or its input in its `**Source:**`", orchestrate)
+    def test_answered_files_route_by_source_without_duplicates(self):
+        skill = (ROOT / "skills" / "loc-director" / "SKILL.md").read_text(encoding="utf-8")
+        run = skill.split("## 2. Run it", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("a `**Source:**` plan with active state (`phase` other than `done`)", run)
+        self.assertIn("merges into the existing `loc-orchestrate <plan NNN>` item", run)
+        self.assertIn("a closed plan or no active plan goes to `loc-planning <NNN>`", run)
+        self.assertIn("never adds a second item for the same answer", run)
+        self.assertIn("`U` files wait", skill)
 
 
 class CourseNeverAsksTest(unittest.TestCase):

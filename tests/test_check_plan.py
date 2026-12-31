@@ -550,12 +550,15 @@ class DecisionQuestionTest(unittest.TestCase):
     """A decision the plan proposes waits in a question file, not only in the report."""
 
     def run_plan(self, risks: str, prd: str = "## Decisions\n- D-02: one URL per thread. Reason: x. (2026-10-01)\n",
-                 fragment: str = "") -> tuple:
+                 fragment: str = "", contents: dict = None) -> tuple:
         SCRATCH.mkdir(parents=True, exist_ok=True)
         directory = Path(tempfile.mkdtemp(dir=SCRATCH))
         self.addCleanup(shutil.rmtree, directory, True)
         (directory / "loc").mkdir()
         (directory / "loc" / "PRD.md").write_text("# PRD\n\n" + prd, encoding="utf-8")
+        for rel, body in (contents or {}).items():
+            (directory / rel).parent.mkdir(parents=True, exist_ok=True)
+            (directory / rel).write_text(body, encoding="utf-8")
         text = plan("### M1 — opis\n")
         text = text.replace("## Risks and decisions\nBrak.\n", f"## Risks and decisions\n{risks}\n{fragment}")
         path = directory / "007-plan-1-easy-powitania.md"
@@ -572,9 +575,39 @@ class DecisionQuestionTest(unittest.TestCase):
         self.assertIn("D-05 not in loc/PRD.md", problems)
         self.assertIn("scripts/frame_draft.py", problems)
 
-    def test_new_decision_with_a_question_passes(self):
-        code, problems = self.run_plan("- D-05 (proposed) → loc/inbox/018-question-decisions.md, interim: yes.")
-        self.assertEqual(code, 0, problems)
+    def test_question_name_without_an_answer_fails(self):
+        code, problems = self.run_plan("- D-05 (proposed) → loc/inbox/018-question-decisions.md.")
+        self.assertEqual(code, 1)
+        self.assertIn("018-question-decisions.md has no answered ## Resolution", problems)
+        self.assertIn("dependent work stays blocked", problems)
+
+    def test_unanswered_question_file_blocks_the_proposed_decision(self):
+        question = "# 018 — Decision\n\n## Resolution\n<empty until answered>\n"
+        code, problems = self.run_plan(
+            "- D-05 (proposed) → loc/inbox/018-question-decisions.md.",
+            contents={"loc/inbox/018-U-question-decisions.md": question})
+        self.assertEqual(code, 1)
+        self.assertIn("018-U-question-decisions.md has no answered ## Resolution", problems)
+
+    def test_answered_question_settles_the_proposed_decision(self):
+        # Historical Interim text remains readable; the answer, never that old option, is the basis.
+        question = "# 018 — Decision\n\n## Interim\nA\n\n## Resolution\nB, chosen by the user.\n"
+        for folder in ("loc/inbox", "loc/inbox/done"):
+            with self.subTest(folder=folder):
+                code, problems = self.run_plan(
+                    "- D-05 (proposed) → loc/inbox/018-question-decisions.md.",
+                    contents={f"{folder}/018-question-decisions.md": question})
+                self.assertEqual((code, problems), (0, ""))
+
+    def test_answer_for_one_decision_does_not_support_another(self):
+        question = "# 018 — D-05\n\n## Resolution\nD-05 accepted by the user.\n"
+        code, problems = self.run_plan(
+            "- D-05 (proposed) → loc/inbox/018-question-decisions.md.\n"
+            "- D-06 (proposed): a different decision without a basis.",
+            contents={"loc/inbox/018-question-decisions.md": question})
+        self.assertEqual(code, 1)
+        self.assertIn("D-06 not in loc/PRD.md", problems)
+        self.assertNotIn("D-05", problems)
 
     def test_recorded_or_moved_decision_passes(self):
         code, problems = self.run_plan("- D-02 stays.")

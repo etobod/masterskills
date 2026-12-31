@@ -116,15 +116,44 @@ class AgentGateTest(unittest.TestCase):
         project = self.project()
         inbox = project / "loc" / "inbox"
         question = "# 017 — x\n\n**Type:** question\n**Status:** open\n**Source:** conversation\n\n## Resolution\n"
-        (inbox / "017-U-question-x.md").write_text(question + "<empty until answered>\n", encoding="utf-8")
+        active = inbox / "017-U-question-x.md"
+        active.write_text(question + "<empty until answered>\n", encoding="utf-8")
         self.assert_denied(run_hook(project, planner("017")), "no answer yet")
-        (inbox / "017-U-question-x.md").write_text(question + "A (2026-12-02)\n", encoding="utf-8")
+        active.write_text(question + "A (2026-12-02)\n", encoding="utf-8")
+        self.assert_denied(run_hook(project, planner("017")), "remove U", "inbox_owner.py")
+        active.rename(inbox / "017-question-x.md")
         self.assertNotEqual(decision(run_hook(project, planner("017"))), "deny")
+        (inbox / "017-question-x.md").rename(inbox / "done" / "017-U-question-x.md")
+        self.assertNotEqual(decision(run_hook(project, planner("017"))), "deny")
+        (inbox / "020-question-legacy.md").write_text(question.replace("017", "020") + "<empty until answered>\n",
+                                                       encoding="utf-8")
+        self.assert_denied(run_hook(project, planner("020")), "no answer yet")
         plan = "# 018 — Plan: x\n\n**Type:** plan\n**Status:** {}\n"
         (inbox / "018-plan-1-easy-x.md").write_text(plan.format("open"), encoding="utf-8")
         self.assert_denied(run_hook(project, planner("018")), "is a plan already")
         (inbox / "018-plan-1-easy-x.md").write_text(plan.format("needs rework (format 6)"), encoding="utf-8")
         self.assertNotEqual(decision(run_hook(project, planner("018"))), "deny")
+
+    def test_a_user_input_needs_an_answer_and_ownership(self):
+        user = ("# 019 — x\n\n**Type:** user\n**Source:** conversation\n\n"
+                "## Interim\nA\n\n## Resolution\n{}")
+        cases = (
+            ("", "019-U-user-x.md", "<empty until answered>", True, "no answer yet"),
+            ("", "019-user-x.md", "<empty until answered>", True, "no answer yet"),
+            ("", "019-U-user-x.md", "Yes (2026-12-31)", True, "remove U"),
+            ("", "019-user-x.md", "Yes (2026-12-31)", False, ""),
+            ("done", "019-U-user-x.md", "Yes (2026-12-31)", False, ""),
+            ("done", "019-user-x.md", "<empty until answered>", True, "no answer yet"),
+        )
+        for folder, name, answer, denied, phrase in cases:
+            with self.subTest(folder=folder, name=name, answer=answer):
+                project = self.project(inputs=())
+                (project / "loc" / "inbox" / folder / name).write_text(user.format(answer), encoding="utf-8")
+                output = run_hook(project, planner("019"))
+                if denied:
+                    self.assert_denied(output, phrase)
+                else:
+                    self.assertNotEqual(decision(output), "deny")
 
     def test_a_hidden_brainstorm_holds_the_users_words(self):  # B-61
         project = self.project()
@@ -172,11 +201,23 @@ class AgentGateTest(unittest.TestCase):
     def test_open_prd_question(self):
         project = self.project(inputs=("014", "020"))
         inbox = project / "loc" / "inbox"
-        (inbox / QUESTION_NAME).write_text(QUESTION, encoding="utf-8")
+        path = inbox / QUESTION_NAME
+        path.write_text(QUESTION, encoding="utf-8")
         self.assert_denied(run_hook(project, planner("014")), QUESTION_NAME)
         self.assert_denied(run_hook(project, orchestrator()), QUESTION_NAME)
         self.assertNotEqual(decision(run_hook(project, planner("020"))), "deny")
-        (inbox / QUESTION_NAME).rename(inbox / "done" / QUESTION_NAME)
+        for name in (QUESTION_NAME, "021-U-question-prd-export.md"):
+            with self.subTest(answered=name):
+                path = inbox / name
+                path.write_text(QUESTION + "\n## Resolution\nYes (2026-12-31)\n", encoding="utf-8")
+                try:
+                    self.assertNotEqual(decision(run_hook(project, planner("014"))), "deny")
+                    self.assertNotEqual(decision(run_hook(project, orchestrator())), "deny")
+                finally:
+                    path.unlink(missing_ok=True)
+        path = inbox / QUESTION_NAME
+        path.write_text(QUESTION, encoding="utf-8")
+        path.rename(inbox / "done" / QUESTION_NAME)
         self.assertNotEqual(decision(run_hook(project, planner("014"))), "deny")
         self.assertNotEqual(decision(run_hook(project, orchestrator())), "deny")
         self.assertNotEqual(decision(run_hook(project, planner("020"))), "deny")

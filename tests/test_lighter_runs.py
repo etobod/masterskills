@@ -191,8 +191,9 @@ class JudgeTest(unittest.TestCase):
                      "3. **Unsure → `fix`.**"):
             self.assertIn(part, judge)
         qa = read("skills/loc-orchestrate/references/qa.md")
-        # 024 B-54: a question never stops the run; it gets its own file and the work goes on.
-        self.assertIn("It becomes its own `question` file with the judge's recommended text. The work goes on.", qa)
+        # 024 B-54: a question blocks dependent work; it never applies the recommended text.
+        self.assertIn("Dependent work waits for its answer; only independent work may continue.", qa)
+        self.assertIn("the dependent work stays unfixed", read("skills/loc-qa/SKILL.md"))
 
 
 class ReworkFrameTest(unittest.TestCase):

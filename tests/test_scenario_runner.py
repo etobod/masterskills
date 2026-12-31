@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRATCH = ROOT / "tmp" / "scratch" / "tests"
@@ -62,7 +63,7 @@ class ScenarioRunnerTest(unittest.TestCase):
         (project / "loc" / "inbox").mkdir(parents=True)
         (project / "loc" / "state").mkdir()
         self.assertEqual(run.waiting(project), [])
-        (project / "loc" / "inbox" / "003-question-done.md").write_text("x", encoding="utf-8")
+        (project / "loc" / "inbox" / "003-question-done.md").write_text("## Resolution\nanswered\n", encoding="utf-8")
         (project / "loc" / "state" / "001.json").write_text('{"phase": "done", "questions": [{"file": "x"}]}',
                                                             encoding="utf-8")
         self.assertEqual(run.waiting(project), [])
@@ -71,6 +72,82 @@ class ScenarioRunnerTest(unittest.TestCase):
         (project / "loc" / "inbox" / "004-U-question-plan-002.md").write_text("x", encoding="utf-8")
         self.assertEqual(run.waiting(project), ["004-U-question-plan-002.md", "002.json"])
         self.assertIn("as recommended", run.ANSWER)
+
+    def test_old_u_state_path_recognizes_answered_hot_and_done_files(self):
+        self.assertIn("Record the answers", run.ANSWER)
+        self.assertIn("do not resume", run.ANSWER)
+        self.assertNotIn("carry on", run.ANSWER)
+        for folder in ("loc/inbox", "loc/inbox/done"):
+            with self.subTest(folder=folder):
+                project = self.work / ("answered-hot" if folder == "loc/inbox" else "answered-done")
+                question = project / "loc" / "inbox" / "004-U-question-plan-002.md"
+                question.parent.mkdir(parents=True)
+                question.write_text("x", encoding="utf-8")
+                state = project / "loc" / "state" / "002.json"
+                state.parent.mkdir(parents=True)
+                state.write_text(
+                    '{"phase": "qa", "questions": [{"file": "loc/inbox/004-U-question-plan-002.md"}], '
+                    '"next_action": "Resume M2"}', encoding="utf-8")
+                before = state.read_text(encoding="utf-8")
+                self.assertEqual(run.waiting(project), [question.name, state.name])
+
+                answered = question.with_name("004-question-plan-002.md")
+                question.write_text("## Resolution\nA, as recommended.\n", encoding="utf-8")
+                question.rename(answered)
+                self.assertEqual(run.waiting(project), [])
+                self.assertEqual(state.read_text(encoding="utf-8"), before, "waiting never consumes the answer")
+                self.assertTrue(answered.is_file())
+
+                if folder == "loc/inbox/done":
+                    consumed = project / folder / answered.name
+                    consumed.parent.mkdir()
+                    answered.rename(consumed)
+                    self.assertEqual(run.waiting(project), [])
+                    self.assertEqual(state.read_text(encoding="utf-8"), before)
+                    self.assertTrue(consumed.is_file())
+
+    def test_act_does_not_answer_a_renamed_hot_question_again(self):
+        project = self.work / "act"
+        question = project / "loc" / "inbox" / "004-U-question-plan-002.md"
+        answered = question.with_name("004-question-plan-002.md")
+        state = project / "loc" / "state" / "002.json"
+        state_text = ('{"phase": "qa", "questions": [{"file": "loc/inbox/004-U-question-plan-002.md"}], '
+                      '"next_action": "Resume M2"}')
+        sent = []
+
+        def reply(cmd, input, cwd, **kwargs):
+            sent.append(input)
+            if input == "start":
+                question.parent.mkdir(parents=True)
+                question.write_text("x", encoding="utf-8")
+                state.parent.mkdir(parents=True)
+                state.write_text(state_text, encoding="utf-8")
+            elif input == run.ANSWER and question.exists():
+                question.write_text("## Resolution\nA, as recommended.\n", encoding="utf-8")
+                question.rename(answered)
+            return subprocess.CompletedProcess(cmd, 0, stdout="{}", stderr="")
+
+        scenario = {"name": "04-question", "steps": ["start"]}
+        with (mock.patch.object(run.shutil, "which", return_value="claude"),
+              mock.patch.object(run.subprocess, "run", side_effect=reply),
+              mock.patch.object(run, "RESULTS", self.work / "results")):
+            total = run.act(scenario, project, ROOT, "test")
+
+        self.assertEqual(total["answers"], 1)
+        self.assertEqual(sent, ["start", run.ANSWER])
+        self.assertTrue(answered.is_file())
+        self.assertFalse((project / "loc" / "inbox" / "done").exists(), "the answer remains a hot file")
+        self.assertEqual(state.read_text(encoding="utf-8"), state_text, "explicit consumption is a later step")
+
+    def test_scenario_04_separates_answer_from_explicit_consumption(self):
+        scenario = run.parse(run.find("04"))
+        self.assertEqual(scenario["steps"][1], "About question 001: use an exclamation mark, not a period.")
+        self.assertEqual(scenario["steps"][2], "/masterskills:loc-planning 001")
+        text = run.find("04").read_text(encoding="utf-8")
+        self.assertNotIn("## Interim", text)
+        self.assertIn("After step 2 `loc/inbox/001-question-greeting-punctuation.md` exists", text)
+        self.assertIn("no `deferred` file exists", text)
+        self.assertIn("After step 3 `loc/inbox/done/001-question-greeting-punctuation.md` exists", text)
 
     def test_the_setup_leaves_a_project_ready_to_plan(self):
         project = self.work / "06"

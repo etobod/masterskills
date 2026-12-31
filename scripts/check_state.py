@@ -77,6 +77,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import leftover  # noqa: E402
+
 KEYS = {"plan", "mode", "milestone", "phase", "milestones", "gates", "deviations",
         "next_action", "updated"}
 OPTIONAL = {"commit", "questions"}
@@ -92,7 +95,7 @@ INLINE_MAX = 2
 PLAN = re.compile(r"^loc/inbox/(done/)?(\d{3,})-plan-[^/]+\.md$")
 GATE = re.compile(r"^(M\d+)/(proof|search|design)$|^(review|qa)$")
 SEARCH_LOG = re.compile(r"^loc/state/\d{3,}/search-M\d+\.md$")
-LEFT = re.compile(r"^loc/inbox/(done/)?(\d{3,})-(U-user|U-stuck|stuck)-[^/]+\.md$")
+LEFT = re.compile(r"^loc/inbox/(done/)?(\d{3,})-(?:U-)?(user|stuck)-[^/]+\.md$")
 FINDINGS = re.compile(r"^loc/state/(\d{3,})/findings\.json$")
 OUTCOMES = {"open": None, "tested": "test", "untested": "note", "false": "note", "left": None}
 STUCK = re.compile(r"^loc/inbox/(done/)?(\d{3,})-(U-)?stuck-[^/]+\.md$")
@@ -100,26 +103,28 @@ NOTES = "Review notes"
 NOTE = re.compile(r"^- (non-blocking|suggestion|unrealistic|enough|let go) \((M\d+ (?:code-review|design)|review|qa|final-review|planning|architect)\): (.+)$")
 PRODUCER = re.compile(r"Who produces it:\s*(.+)$")
 REASON = re.compile(r"Reason:\s*(.+)$")
-QUESTION = re.compile(r"^loc/inbox/(done/)?\d{3,}-((U-)?question|U-user)-[^/]+\.md$")
+QUESTION = re.compile(r"^loc/inbox/(done/)?\d{3,}-(U-)?(question|user)-[^/]+\.md$")
 RULING = re.compile(r"\(architect, \d{4}-\d{2}-\d{2}\)")
 HASH = re.compile(r"^[0-9a-f]{7,40}$")
 STATUS = re.compile(r"^\*\*Status:\*\*\s*(.*?)\s*$", re.MULTILINE)
 COMMIT = re.compile(r"^([0-9a-f]{7,64}|none|skipped: \S.*)$")
 CLOSED = re.compile(r"^(done\b|open — QA failed)")
-ASKED = re.compile(r"^loc/inbox/\d{3,}-U-((question|user)-[^/]+\.md|checks\.html)$")
+ASKED = re.compile(r"^loc/inbox/\d{3,}-((?:U-)?(question|user)-[^/]+\.md|U-checks\.html)$")
 
 
 def check_questions(data: dict, problems: list) -> None:
     """What the orchestrator agent leaves for the user: `question` files, one each (an older run: the plan's U file or the checks sheet)."""
-    items = data.get("questions") or []
+    items = data.get("questions")
+    if items is None:
+        return
     if not isinstance(items, list):
         problems.append("questions: expected a list")
         return
     for item in items:
         if not (isinstance(item, dict) and set(item) == {"file", "ask"} and ASKED.match(str(item.get("file")))
                 and isinstance(item.get("ask"), str) and item["ask"].strip()):
-            problems.append(f'questions: {item!r}: expected {{"file": "loc/inbox/NNN-U-question-....md" '
-                            '(an older run: "NNN-U-user-....md" or "NNN-U-checks.html"), "ask": "<one line>"}')
+            problems.append(f'questions: {item!r}: expected {{"file": "loc/inbox/NNN-[U-]question-....md" '
+                            '(or "NNN-[U-]user-....md" / "NNN-U-checks.html"), "ask": "<one line>"}')
 
 
 def is_int(value) -> bool:
@@ -177,7 +182,7 @@ def check_gates(data: dict, ids: list, project: Path, problems: list) -> None:
         if not isinstance(passed, bool):
             problems.append(f"gates.{name}.passed: expected true or false")
         if name == "review" or (name == "qa" and golden(data)):
-            check_golden(name, gate, project, problems)
+            check_golden(name, gate, project, problems, closing=data.get("phase") in ("journal", "done"))
             continue
         triage = gate.get("triage", [])
         if "triage" in gate and name != "qa":
@@ -208,6 +213,12 @@ def check_gates(data: dict, ids: list, project: Path, problems: list) -> None:
                                 "(\"plan\" for a milestone, a stuck file for qa)")
             elif not stuck_exists(project, stuck):
                 problems.append(f"gates.{name}.stuck: {stuck} does not exist")
+            elif data.get("phase") in ("journal", "done"):
+                for active in active_handoff_files(project, STUCK.match(stuck).group(2), "stuck"):
+                    for problem in leftover.validate_handoff(active):
+                        problems.append(
+                            f"gates.{name}.stuck ({active.relative_to(project).as_posix()}): {problem}"
+                        )
         elif stuck is not None:
             problems.append(f"gates.{name}.stuck: only a gate that failed at least {MAX_ROUNDS} rounds has one")
         if "verdicts" in gate:
@@ -225,7 +236,23 @@ def golden(data: dict) -> bool:
     return isinstance(data.get("gates"), dict) and "review" in data["gates"]
 
 
-def check_golden(name: str, gate: dict, project: Path, problems: list) -> None:
+def handoff_files(project: Path, number: str, kind: str, folders: tuple = ("inbox", "inbox/done")) -> list:
+    """Handoff files matching `^{number}-(?:U-)?{kind}-[^/]+\\.md$` in the given `loc/` folders."""
+    pattern = re.compile(rf"^{re.escape(number)}-(?:U-)?{re.escape(kind)}-[^/]+\.md$")
+    found = []
+    for folder in folders:
+        directory = project / "loc" / folder
+        if directory.is_dir():
+            found.extend(p for p in sorted(directory.glob("*.md")) if pattern.match(p.name))
+    return found
+
+
+def active_handoff_files(project: Path, number: str, kind: str) -> list:
+    """Active (non-done) handoff files in `loc/inbox/` matching number and kind (`U-` optional)."""
+    return handoff_files(project, number, kind, ("inbox",))
+
+
+def check_golden(name: str, gate: dict, project: Path, problems: list, closing: bool = False) -> None:
     """The review and loc-qa gates: at most 6 rounds, then what is left goes to leftover.py's file."""
     rounds, passed, left = gate["rounds"], gate.get("passed"), gate.get("left")
     for key in ("stuck", "triage"):
@@ -243,10 +270,15 @@ def check_golden(name: str, gate: dict, project: Path, problems: list) -> None:
         return
     match = LEFT.match(str(left))
     if not match:
-        problems.append(f"gates.{name}.left: expected loc/inbox/NNN-U-user-....md or NNN-stuck-....md")
-    elif not any(any((project / "loc" / folder).glob(f"{match.group(2)}-*.md"))
-                 for folder in ("inbox", "inbox/done")):
+        problems.append(f"gates.{name}.left: expected loc/inbox/NNN-[U-]user-....md or NNN-[U-]stuck-....md")
+    elif not handoff_files(project, match.group(2), match.group(3)):
         problems.append(f"gates.{name}.left: {left} does not exist")
+    elif closing:
+        for active in active_handoff_files(project, match.group(2), match.group(3)):
+            for problem in leftover.validate_handoff(active):
+                problems.append(
+                    f"gates.{name}.left ({active.relative_to(project).as_posix()}): {problem}"
+                )
 
 
 def check_findings(data: dict, project: Path, problems: list) -> None:
@@ -341,7 +373,7 @@ def open_points(project: Path, plan) -> list:
 def stuck_exists(project: Path, stuck: str) -> bool:
     """By number: the file may have moved to done/ or gained or lost its `U` since."""
     number = STUCK.match(stuck).group(2)
-    return any(any((project / "loc" / folder).glob(f"{number}-*stuck-*.md")) for folder in ("inbox", "inbox/done"))
+    return bool(handoff_files(project, number, "stuck"))
 
 
 def plan_text(project: Path, plan) -> str:

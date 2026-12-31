@@ -257,8 +257,9 @@ class NextNumberTest(unittest.TestCase):
         out = run("next_number.py", "--project", ".", "--type", "question", "--slug", "colour", "--title", "Colour",
                   "--source", "test", "--by", "loc-planning", cwd=project)
         text = (project / json.loads(out.stdout)["path"]).read_text(encoding="utf-8")
-        for heading in ("**Type:** question", "## Question", "## Options", "## Interim", "## Resolution"):
+        for heading in ("**Type:** question", "## Question", "## Options", "## Resolution"):
             self.assertIn(heading, text)
+        self.assertNotIn("## Interim", text)
         old = run("next_number.py", "--project", ".", "--type", "pytanie", "--slug", "x", "--title", "X",
                   "--source", "test", cwd=project)
         self.assertNotEqual(old.returncode, 0)
