@@ -2,6 +2,13 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.11 — 2026-12-31
+
+- **One active brainstorm, also after approval.** An approved brainstorm stays the active one until everything in it is planned: `next_number.py` names it instead of creating another, also when the topic changed, and the session start says so. A new decision opens the same file again, under the same number.
+- **A separate brainstorm only on your words.** `next_number.py --type brainstorm --separate "<your words>"` makes one beside the active one and keeps the words in its Source. Each of them can be opened again; no skill offers it.
+- **`## Not planned` ends an open matter.** On approval every open matter becomes a decision or moves, word for word, to `## Not planned`, marked `(not planned)`. It is history: never planned, asked about or counted, so a brainstorm whose decisions are all planned closes. An old `(put off)` item moves there by itself, without a question.
+- Word budgets raised for these texts: `loc-brainstorm` to 1010, `loc-planning` to 1125, its `plan.md` to 3405.
+
 ## 2.39.10 — 2026-12-31
 
 - **A question is checked before it reaches you.** Sources and tests first, then the `architect` decides and the `judge` (new `Mode: answer`) checks it, for at most three rounds of corrections. An agreed answer is applied and recorded with its source; only what stays open becomes a question. Matters no work waits for are checked once, at the end of the plan. The new `pre_user.py` keeps the rounds, and `check_state.py` refuses a run that ends with a matter half checked.

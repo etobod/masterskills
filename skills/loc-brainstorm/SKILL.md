@@ -16,9 +16,9 @@ Brainstorming only records. **Do not write code, do not write a plan**, even whe
 
 Look for `loc/inbox/*-brainstorm-*.md` (not `loc/inbox/done/`). One with a `**Hidden:**` line is `loc-planning`'s own and never active: skip it.
 
-- **One is `**Status:** open`**: it is the active one; everything goes there, even if the topic drifted or has nothing to do with it. Add a `### <new topic>` subheading under `## Notes` when it did. No second one before the user approves it: the script refuses.
-- **None is open, an approved one not planned yet is about this very matter**: continue it (`## Approval`, the last line).
-- **Otherwise**: create a new one with the script. Never pick the number yourself.
+- **There is one, open or approved**: it is the active one until everything in it is planned. Everything goes there, even when the topic drifted or has nothing to do with it: add a `### <new topic>` subheading under `## Notes`. A new decision in an approved one opens it again (Approval).
+- **There is none**: create one with the script. Never pick the number yourself.
+- **The user asks for a separate file**: the same command with `--separate "<their words>"`, unchanged. Only on their own explicit words; never offer it.
 
 ```sh
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type brainstorm --slug "<topic, few words>" --title "<topic>" --source "conversation" --by loc-brainstorm
@@ -62,7 +62,7 @@ Asked to grill ("grill me", "przepytaj mnie"), lead: one question at a time abou
 
 ## Approval
 
-A new brainstorm is `**Status:** open` and carries `U`: it waits for the user. When the user says to go with its decisions ("let's go with this"), first clear it, so it reaches planning clean: every contradiction and open item in one `AskUserQuestion` round, each with your recommended answer. Record each answer as a decision; an item the user puts off stays in `## Open` marked `(put off)` and is not planned. Then set `**Status:** approved <date>` (date from `date "+%Y-%m-%d"`) and hand it over, so it becomes work to plan:
+A new brainstorm is `**Status:** open` and carries `U`: it waits for the user. When the user says to go with its decisions ("let's go with this"), first clear it, so it reaches planning clean: every contradiction and open item in one `AskUserQuestion` round, each with your recommended answer. Each matter has two outcomes: a decision `B-NN`, or it moves unchanged to `## Not planned`, marked `(not planned)`: history, never planned or asked about again. An old `(put off)` becomes `(not planned)` there without a question; a loose note needs no marker. Then set `**Status:** approved <date>` (date from `date "+%Y-%m-%d"`) and hand it over, so it becomes work to plan:
 
 ```sh
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/inbox_owner.py --number <NNN> --director
@@ -70,4 +70,4 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/inbox_owner.py --number <NNN> -
 
 It refuses a decision without its `(code: …)`: read the code and add it; a premise that proves wrong goes back to the user as your error.
 
-A new decision on its matter after approval: `**Status:** open` again and the same command with `--user`; refused while another one is open, then the decision goes there.
+A new decision after approval: `**Status:** open` again and the same command with `--user`; the number and `## Not planned` stay. Refused: the decision goes into the file it names.

@@ -30,12 +30,12 @@ LIMITS = {
 
 # Per-file limits approved by the user; everything else uses LIMITS.
 OVERRIDES = {
-    "skills/loc-planning/SKILL.md": 1105,
-    "skills/loc-planning/references/plan.md": 3390,
+    "skills/loc-planning/SKILL.md": 1125,
+    "skills/loc-planning/references/plan.md": 3405,
     "skills/loc-review/SKILL.md": 1060,
     "skills/loc-qa/SKILL.md": 1820,
     "skills/loc-director/SKILL.md": 930,
-    "skills/loc-brainstorm/SKILL.md": 1000,
+    "skills/loc-brainstorm/SKILL.md": 1010,
     "skills/loc-init/references/frame.md": 995,
     "skills/loc-init/SKILL.md": 950,
     "skills/loc-orchestrate/references/design.md": 850,

@@ -15,8 +15,9 @@ current time filled in. An existing file is never overwritten. `--what`, `--why`
 `--when` fill the sections of a `deferred` file in the same step, so it is never
 left as the empty template; for a type without that section they are an error.
 
-One brainstorm waits for the user's approval at a time: while `loc/inbox/` holds an open one,
-`--type brainstorm` creates nothing, names it in `path` and exits 1. An approved one is work to plan.
+One brainstorm is active at a time, open or approved, until everything in it is planned and it is closed: while
+`loc/inbox/` holds one, `--type brainstorm` creates nothing, names it in `path` and exits 1. `--separate "<words>"`,
+only when the user asked for a separate file: the new one keeps their words in its Source.
 
 `--hidden` makes the brainstorm `loc-planning` writes from a text or a talk: approved from the start, without
 `U`, never the active one, whatever other brainstorm is open. While an earlier hidden one is not planned yet
@@ -47,6 +48,7 @@ USER_TYPES = {"question", "brainstorm", "user"}  # always wait for the user when
 NUMBER = re.compile(r"^(\d{3,})-")
 BRAINSTORM = re.compile(r"^\d{3,}-(?:U-)?brainstorm-")
 STATUS = re.compile(r"^\*\*Status:\*\*\s*(.*)$", re.M)
+SEPARATE = re.compile(r"^\*\*Separate from:\*\*", re.M)
 SECTIONS = {"what": "What was deferred", "why": "Why not now", "when": "When to return"}
 
 
@@ -69,17 +71,26 @@ def next_number(project: Path) -> str:
     return f"{max(numbers, default=0) + 1:03d}"
 
 
-def is_open(path: Path) -> bool:
-    """Not approved yet; a file whose status cannot be read counts as open."""
+def status_of(path: Path) -> str:
+    """The first word of the status; "open" when it cannot be read, so such a file stays active."""
     status = STATUS.search(path.read_text(encoding="utf-8", errors="replace"))
-    return not (status and status.group(1).lower().startswith(("approved", "closed")))
+    word = re.match(r"approved|closed", status.group(1).lower()) if status else None
+    return word.group(0) if word else "open"
 
 
-def open_brainstorms(project: Path, hidden: bool) -> list[str]:
-    """The hidden ones not planned yet, or the user's one not approved yet."""
+def active_brainstorms(project: Path, hidden: bool = False) -> list[str]:
+    """The ones not closed yet (or loc-planning's hidden ones); the last is where a new decision goes: an open one
+    before an approved one, the newest first."""
     inbox = project / "loc" / "inbox"
-    return sorted(path.relative_to(project).as_posix() for path in inbox.glob("*.md")
-                  if BRAINSTORM.match(path.name) and is_hidden(path) == hidden and (hidden or is_open(path)))
+    found = [path for path in inbox.glob("*.md") if BRAINSTORM.match(path.name) and is_hidden(path) == hidden
+             and (hidden or status_of(path) != "closed")]
+    found.sort(key=lambda path: (not hidden and status_of(path) == "open", int(NUMBER.match(path.name).group(1))))
+    return [path.relative_to(project).as_posix() for path in found]
+
+
+def stands_apart(path: Path) -> bool:
+    """Made with `--separate`: beside it another brainstorm may be active."""
+    return bool(SEPARATE.search(path.read_text(encoding="utf-8", errors="replace")))
 
 
 def slugify(text: str) -> str:
@@ -106,6 +117,8 @@ def main() -> int:
                         help="the brainstorm loc-planning makes from the user's words: approved, never the active one")
     parser.add_argument("--new-matter", action="store_true",
                         help="with --hidden: the unplanned hidden brainstorm is about something else")
+    parser.add_argument("--separate", metavar="WORDS",
+                        help="a brainstorm beside the active one, only when the user asked for it: their own words")
     for option, heading in SECTIONS.items():
         parser.add_argument(f"--{option}", help=f"text of the '{heading}' section")
     args = parser.parse_args()
@@ -122,17 +135,19 @@ def main() -> int:
             parser.error("--type needs --by: who created the file, or who recommends for a question")
         if (args.hidden and args.type != "brainstorm") or (args.new_matter and not args.hidden):
             parser.error("--hidden: only for a brainstorm; --new-matter only with --hidden")
-        if args.hidden and not args.new_matter and (waiting := open_brainstorms(project, hidden=True)):
+        if args.hidden and not args.new_matter and (waiting := active_brainstorms(project, hidden=True)):
             print(json.dumps({"path": waiting[-1], "title": read_title(project / waiting[-1]), "waiting": waiting,
                               "created": False, "error": "unplanned hidden brainstorm",
                               "message": "The same matter: plan this file, its planning was cut. Another matter: "
                                          "run the command again with --new-matter."}))
             return 1
-        if args.type == "brainstorm" and not args.hidden and (
-                active := open_brainstorms(project, hidden=False)):
+        if args.separate is not None and (args.type != "brainstorm" or args.hidden or not args.separate.strip()):
+            parser.error("--separate: the user's own words asking for a separate brainstorm; not with --hidden")
+        if args.type == "brainstorm" and not args.hidden and args.separate is None and (
+                active := active_brainstorms(project)):
             print(json.dumps({"path": active[-1], "active": active, "created": False, "error": "active brainstorm",
-                              "message": "Continue it: a new topic is a `### ` heading under its `## Notes`. "
-                                         "A new one only after the user approves this one."}))
+                              "message": "Continue it, also when the topic changed: a new topic is a `### ` heading under its "
+                                         "`## Notes`. It stays the active one until everything in it is planned."}))
             return 1
         slug = slugify(args.slug or args.title)
         if not slug:
@@ -145,10 +160,12 @@ def main() -> int:
             print(json.dumps({**result, "path": rel, "created": False, "error": "exists"}))
             return 1
         text = (TEMPLATES / f"{args.type}.md").read_text(encoding="utf-8")
-        for key, value in (("{NNN}", number), ("{TITLE}", args.title),
-                           ("{DATE}", now), ("{SOURCE}", args.source),
-                           ("{BY}", (args.by or "").strip())):
-            text = text.replace(key, value)
+        source = " ".join(args.separate.splitlines()) if args.separate else args.source
+        others = [NUMBER.match(Path(name).name).group(1) for name in active_brainstorms(project)] if args.separate else []
+        if others:
+            text = text.replace("**Source:** {SOURCE}\n", f"**Source:** {{SOURCE}}\n**Separate from:** {', '.join(others)}\n", 1)
+        values = {"NNN": number, "TITLE": args.title, "DATE": now, "SOURCE": source, "BY": (args.by or "").strip()}
+        text = re.sub(r"\{(NNN|TITLE|DATE|SOURCE|BY)\}", lambda match: values[match.group(1)], text)  # in one pass: a value stays as given
         for option, heading in SECTIONS.items():
             value = getattr(args, option)
             if value:

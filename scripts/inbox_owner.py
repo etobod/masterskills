@@ -12,7 +12,8 @@ renamed in `loc/inbox/`:
 Prints JSON `{"old", "new", "changed"}` (paths relative to the project). Exits 1
 when no open file, or more than one, has that number; when `--user` is given for anything
 but a brainstorm (questions and a plan's `user` file have `U` from the start, no other type
-waits for the user), or while another brainstorm is open; and when a brainstorm goes to
+waits for the user), or while another brainstorm is the active one (`next_number.py`;
+one made with `--separate` stands beside it); and when a brainstorm goes to
 `--director` (it is approved) with a decision that does not say where the code fact it
 rests on was read (`fact_problems` of `frame_draft.py`).
 """
@@ -24,9 +25,10 @@ import re
 import sys
 from pathlib import Path
 
+from brainstorm_close import move_put_off
 from frame_draft import FACT_HELP, fact_problems
 from inbox_summary import answered
-from next_number import open_brainstorms
+from next_number import active_brainstorms, stands_apart
 
 NAME = re.compile(r"^(\d{3,})-(?:U-)?(.+)$")
 
@@ -62,10 +64,10 @@ def main() -> int:
                                        "a question file (next_number.py --type question) or the plan's user file "
                                        "(leftover.py)"}))
             return 1
-        others = [name for name in open_brainstorms(args.project.resolve(), hidden=False)
-                  if Path(name).name != old.name]
-        if others:
-            print(json.dumps({"error": f"{others[-1]} is open: the new decision goes there"}))
+        active = active_brainstorms(args.project.resolve())
+        target = inbox / Path(active[-1]).name if active else old
+        if target != old and not stands_apart(old) and not stands_apart(target):
+            print(json.dumps({"error": f"{active[-1]} is the active brainstorm: the new decision goes there"}))
             return 1
     if args.director and rest.startswith(("question-", "user-")):
         if not answered(old.read_text(encoding="utf-8", errors="replace")):
@@ -77,6 +79,9 @@ def main() -> int:
         if facts:
             print(json.dumps({"error": f"{'; '.join(facts)}. {FACT_HELP}"}, ensure_ascii=False))
             return 1
+        before = old.read_bytes().decode("utf-8", errors="surrogateescape")
+        if (after := move_put_off(before)) != before:
+            old.write_bytes(after.encode("utf-8", errors="surrogateescape"))
     new = inbox / (f"{number}-U-{rest}" if args.user else f"{number}-{rest}")
     if new != old:
         old.rename(new)

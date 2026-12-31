@@ -97,6 +97,61 @@ class BrainstormCloseTest(unittest.TestCase):
         code, out = self.run_close(project, "087", "B-01,B-03")
         self.assertEqual((out["closed"], out["open_items"], out["unplanned"]), (False, True, []))
 
+    # ---- Not planned: history, never work (035 AC-07)
+
+    HISTORY = ("- A mascot on every page. Recommended: no, it slows the page.\n  **Status:** the user laughed.\n\n"
+               "  B-09 — was its first name. (not planned)\n")
+
+    def with_history(self, open_items: str = "<what is not decided yet>") -> Path:
+        project = self.project(open_items)
+        path = project / "loc" / "inbox" / "004-brainstorm-greeting.md"
+        text = path.read_text(encoding="utf-8").replace("## Resolution", f"## Not planned\n{self.HISTORY}\n## Resolution")
+        path.write_bytes(text.encode("utf-8"))
+        return project
+
+    def inbox(self, project: Path) -> list:
+        return sorted(p.relative_to(project / "loc" / "inbox").as_posix() for p in (project / "loc" / "inbox").rglob("*.md"))
+
+    def test_history_is_no_work_and_stays_as_it_was(self):
+        project = self.with_history()
+        code, out = self.run_close(project, "087", "B-01")
+        self.assertEqual((code, out["closed"], out["unplanned"], out["open_items"]), (0, False, ["B-03"], False))
+        path = project / "loc" / "inbox" / "004-brainstorm-greeting.md"
+        self.assertIn(self.HISTORY.encode("utf-8"), path.read_bytes())
+        code, out = self.run_close(project, "088", "B-03")
+        self.assertTrue(out["closed"])
+        self.assertEqual(self.inbox(project), ["done/004-brainstorm-greeting.md"])  # no plan, deferred or question
+        self.assertIn(self.HISTORY.encode("utf-8"), (project / out["brainstorm"]).read_bytes())
+        self.assertEqual(self.run_close(self.with_history(), "087", "B-09")[0], 2)
+
+    def test_what_was_put_off_becomes_history_without_a_question(self):
+        items = ("- A mascot. Recommended: no.\n  It slows the page. (put off)\n- Dark mode (put off: next year)\n"
+                 "- Which languages first?")
+        project = self.project(items)
+        code, out = self.run_close(project, "087", "B-01,B-03")
+        self.assertEqual((out["closed"], out["open_items"]), (False, True))
+        text = (project / "loc" / "inbox" / "004-brainstorm-greeting.md").read_text(encoding="utf-8")
+        self.assertIn("## Open\n- Which languages first?\n\n## Not planned\n- A mascot. Recommended: no.\n"
+                      "  It slows the page. (not planned)\n- Dark mode (not planned: next year)\n\n## Resolution", text)
+        project = self.project("- A mascot. (put off)")
+        code, out = self.run_close(project, "087", "B-01,B-03")
+        self.assertTrue(out["closed"])
+        self.assertIn("- A mascot. (not planned)", (project / out["brainstorm"]).read_text(encoding="utf-8"))
+
+    def test_what_is_put_off_joins_the_history_there_is(self):
+        project = self.with_history("- Dark mode (put off)")
+        self.run_close(project, "087", "B-01")
+        text = (project / "loc" / "inbox" / "004-brainstorm-greeting.md").read_text(encoding="utf-8")
+        self.assertIn(self.HISTORY + "- Dark mode (not planned)\n\n## Resolution", text)
+        self.assertEqual(text.count("## Not planned"), 1)
+
+    def test_a_note_without_a_marker_is_left_alone(self):
+        project = self.with_history()
+        path = project / "loc" / "inbox" / "004-brainstorm-greeting.md"
+        path.write_bytes(path.read_bytes().replace(b"- The browser sends", b"- We put off lunch (put off). The browser sends"))
+        self.run_close(project, "087", "B-01")
+        self.assertIn("- We put off lunch (put off). The browser sends", path.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()
