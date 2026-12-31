@@ -4,10 +4,12 @@
 Acts on an `Agent` (or `Task`) call whose `subagent_type` is `masterskills:planner` or
 `masterskills:orchestrator` (the OpenCode plugin adds the prefix to its `task` calls), and on a
 `SendMessage` that resumes the planner (its message holds `Input: <key>` or "continue from the note"; one
-without `Input:` is denied); every other tool and agent, a project's own `planner` included, passes
+without `Input:` is denied) or the orchestrator ("continue from the same state file"); every other tool and agent, a project's own `planner` included, passes
 untouched. Denies when:
   - the frame is not ok (`scripts/frame.py`);
   - `loc/` is in an older format than `scripts/migrate.py` `FORMAT`;
+  - a `quick` file is in `loc/inbox/`, also one that waits for an answer: `loc-debug` finishes it before any
+    planning or building (the only check of an orchestrator's resume);
   - an open `PRD:` question waits in `loc/inbox/`: for the orchestrator one the plan depends on (its
     `**Source:**` names the plan's number or an input of the plan's own `**Source:**`, or the plan cannot be
     read, so the dependency is unknown); for the planner one whose `**Source:**` names its input's number;
@@ -56,6 +58,8 @@ PLAN_LINE = re.compile(r"(?m)^Plan:[ \t]*\S*?(\d{3,})-plan-[^\s/\\]*\.md")
 START = re.compile(r"(?m)^Procedure:.*(?:loc-orchestrate/references/run|loc-planning/references/plan)\.md")
 NAMED_PLAN = re.compile(r"(?<!\d)(\d{3,})-plan-|loc[/\\]+state[/\\]+(\d{3,})\.json")
 RESUME = re.compile(r"continue from the note", re.I)
+ORCHESTRATOR_RESUME = re.compile(r"(?m)^Answers:|continue from the (?:same )?state file", re.I)
+QUICK = re.compile(r"\d{3,}-quick-.*\.md")
 
 
 def deny(reason: str) -> None:
@@ -159,6 +163,16 @@ def input_problem(project: Path, key):
     return None
 
 
+def quick_problem(project: Path, agent: str):
+    """Why nothing is planned or built while a quick is unfinished, or None."""
+    inbox = project / "loc" / "inbox"
+    quick = next((path for path in sorted(inbox.glob("*-quick-*.md")) if QUICK.fullmatch(path.name)), None)
+    if quick is None:
+        return None
+    return (f"loc/inbox/{quick.name} is unfinished; /masterskills:loc-debug finishes it before any planning or "
+            f"building (its answer first, when it waits for one), then start the {agent} again.")
+
+
 def check(project: Path, agent: str, prompt: str):
     """The reason to deny this start, or None."""
     gaps = frame.missing(project)
@@ -169,6 +183,8 @@ def check(project: Path, agent: str, prompt: str):
     if version is not None and version < FORMAT:
         return (f"loc/ is in format {version}; run /masterskills:loc-init to migrate it to format {FORMAT}, "
                 f"then start the {agent} again.")
+    if problem := quick_problem(project, agent):
+        return problem
     match = INPUT.search(prompt or "")
     key = match.group(1) if match else None
     for question in open_prd_questions(project):
@@ -216,11 +232,14 @@ def main() -> int:
         if reused:
             deny(reused)
             return 0
-        # Of the resumes only the planner's (loc-planning §4) is gated; the hook never sees the recipient, and the
-        # orchestrator and qa message their own workers too.
-        if not (INPUT.search(message) and RESUME.search(message)):
+        # The hook never sees the recipient, and the orchestrator and qa message their own workers too: a resume
+        # is known by its words (loc-planning §4, loc-orchestrate §3).
+        if INPUT.search(message) and RESUME.search(message):
+            reason = check(project, "planner", message)
+        elif ORCHESTRATOR_RESUME.search(message):
+            reason = quick_problem(project, "orchestrator")
+        else:
             return 0
-        reason = check(project, "planner", message)
         if reason:
             deny(reason)
         return 0

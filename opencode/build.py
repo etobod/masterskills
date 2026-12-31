@@ -148,6 +148,7 @@ TOOL_PERMISSIONS = {
     "Skill": ("skill",),
     "WebFetch": ("webfetch",),
     "WebSearch": ("websearch",),
+    "mcp__scrapling__*": ('"scrapling_*"',),  # OpenCode names an MCP tool `<server>_<tool>`
     # Only the orchestrator, the planner, the debugger, the reviewer and `qa` (its workers) start agents; every other agent has `task` denied.
     "Agent": ("task",),
 }
@@ -158,7 +159,7 @@ def agent(source: Path, out: Path) -> str:
     tools = {tool.strip() for tool in fields.get("tools", "").split(",")}
     edit = "allow" if tools & {"Write", "Edit"} else "deny"
     bash = "allow" if "Bash" in tools else "deny"
-    # As in Claude Code, a tool not listed is denied: no web and no MCP server.
+    # As in Claude Code, a tool not listed is denied: only the researcher lists the web and an MCP server.
     allowed = sorted({key for tool in tools for key in TOOL_PERMISSIONS.get(tool, ())})
     rules = "".join(f"  {key}: allow\n" for key in allowed)
     # "*" would also cover external_directory; keep the plugin's own files readable.

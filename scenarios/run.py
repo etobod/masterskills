@@ -10,7 +10,8 @@ A scenario is automated by two optional parts (scenarios/README.md):
 - `Check: `<command>` → `<text>`` at the end of an `- E<n>.` line: the item passes when the
   command's output contains the text. `(seeded)` in the line marks a seeded defect.
 
-Both run with `PLUGIN` (the plugin directory under test, POSIX form) in the environment.
+Both run with `PLUGIN` (the plugin directory under test, POSIX form) in the environment. A check also gets `RAW`:
+`"$RAW"-step1.jsonl` holds every message and tool call of step 1, the agents' included, as the CLI printed them.
 A step that ends with an unanswered question waiting for the user is answered "as recommended" in the same
 session, up to MAX_ANSWERS times a step, as a user taking every recommendation would; the report counts these
 answers. The answer is only recorded: a later scenario step must explicitly consume it and resume the work.
@@ -104,13 +105,14 @@ def env_for(plugin: Path) -> dict:
     return env
 
 
-def check(scenario: dict, project: Path, plugin: Path) -> list:
+def check(scenario: dict, project: Path, plugin: Path, label: str = "run") -> list:
     rows = []
+    env = {**env_for(plugin), "RAW": (RESULTS / f"{scenario['name'][:2]}-{label}").as_posix()}
     for item in scenario["items"]:
         if item["cmd"] is None:
             rows.append({"id": item["id"], "status": "MANUAL", "seeded": item["seeded"], "evidence": item["text"][:100]})
             continue
-        out = subprocess.run([bash(), "-c", item["cmd"]], cwd=project, env=env_for(plugin),
+        out = subprocess.run([bash(), "-c", item["cmd"]], cwd=project, env=env,
                              capture_output=True, text=True, encoding="utf-8", errors="replace")
         output = (out.stdout + out.stderr).strip()
         last = output.splitlines()[-1] if output else "(no output)"
@@ -206,16 +208,16 @@ def act(scenario: dict, project: Path, plugin: Path, label: str) -> dict:
         nonlocal sessions
         sessions += 1
         cmd = [claude, "-p"] + (["--continue"] if sessions > 1 else []) + [
-            "--plugin-dir", str(plugin), "--settings", str(SCENARIOS / "actor-settings.json"), "--output-format", "json"]
+            "--plugin-dir", str(plugin), "--settings", str(SCENARIOS / "actor-settings.json"), "--output-format", "stream-json", "--verbose"]
         start = datetime.datetime.now()
         out = subprocess.run(cmd, input=text, cwd=project, env=env_for(plugin), capture_output=True,
                              text=True, encoding="utf-8", errors="replace", timeout=STEP_TIMEOUT)
         total["seconds"] += (datetime.datetime.now() - start).total_seconds()
-        raw = RESULTS / f"{scenario['name'][:2]}-{label}-step{sessions}.json"
+        raw = RESULTS / f"{scenario['name'][:2]}-{label}-step{sessions}.jsonl"
         raw.write_text(out.stdout or out.stderr, encoding="utf-8")
         try:
-            result = json.loads(out.stdout)
-        except ValueError:
+            result = json.loads(out.stdout.strip().splitlines()[-1])  # the last line is the result
+        except (ValueError, IndexError):
             raise ScenarioError(f"step {sessions}: no JSON from claude (exit {out.returncode}), see {raw}")
         total["tokens"] += tokens(result)
         total["cost_usd"] += float(result.get("total_cost_usd") or 0)
@@ -252,7 +254,7 @@ def run_once(scenario: dict, plugin: Path, work: Path, label: str) -> tuple:
     project = work / f"{scenario['name'][:2]}-{label}"
     prepare(scenario, project, plugin)
     total = act(scenario, project, plugin, label)
-    return check(scenario, project, plugin), total
+    return check(scenario, project, plugin, label), total
 
 
 def worktree(ref: str, work: Path) -> Path:

@@ -38,13 +38,13 @@ Design plugin: none
 
 ## References
 
-With `References: on`, before the first UI milestone of a plan and when `loc-planning` offers visual directions to pick from, the `researcher` agent finds 3–5 good pages on the subject. Its query uses general words about the subject ("bike repair shop booking page"), never the project's name, files or the user's text. Screenshot each one:
+With `References: on`, before the first UI milestone of a plan and when `loc-planning` offers visual directions to pick from, the `researcher` agent, `Mode: references`, finds 3–5 good pages. Give it the subject in general words ("bike repair shop booking page"), never the project's name, files or the user's text. It uses Scrapling, and `WebSearch` or `WebFetch` only when Scrapling is missing or could not get the page. Screenshot each one it fetched:
 
 ```sh
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/ui_check.py --url <address> --widths 1440,375 --out loc/tmp/design/references --name ref-<k>
 ```
 
-Then a note per reference, `loc/tmp/design/references/ref-<k>.md`: its address, the principles worth taking (the grid, the type pairing, the density) and what not to take. References give principles, never assets: no images, code, logos or text are copied. They stay for the next plans.
+Then a note per reference, `loc/tmp/design/references/ref-<k>.md`: its address, its `Path:` and `Fallback:` lines as reported, the principles worth taking (the grid, the type pairing, the density) and what not to take. A page not fetched, or whose screenshot failed, is no reference: ask the same agent for another. Still fewer than 3: say so in the report, with the errors. References give principles, never assets: no images, code, logos or text are copied. They stay for the next plans.
 
 ## A UI milestone
 

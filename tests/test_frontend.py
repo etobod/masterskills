@@ -140,5 +140,19 @@ class ReadmeTest(unittest.TestCase):
             self.assertIn(part, body)
 
 
+class ReferencesTest(unittest.TestCase):
+    def test_a_reference_is_fetched_and_seen_scrapling_first(self):  # 035 B-15
+        text = section(read("skills/loc-orchestrate/references/design.md"), "## References")
+        for part in ("`Mode: references`", "3–5", "Scrapling", "only when Scrapling", "`Path:`", "`Fallback:`",
+                     "is no reference", "what not to take"):
+            self.assertIn(part, text)
+        self.assertLess(text.index("ui_check.py"), text.index("Then a note per reference"))
+
+    def test_the_visual_variants_start_from_the_references(self):
+        variants = read("skills/loc-planning/references/divergent.md").split("3. **Variants.**", 1)[1].split("\n4. ", 1)[0]
+        self.assertIn("With `References: on`", variants)
+        self.assertIn("references/design.md", variants)
+
+
 if __name__ == "__main__":
     unittest.main()

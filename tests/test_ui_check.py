@@ -7,6 +7,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import urllib.request
 from pathlib import Path
@@ -148,6 +149,28 @@ class ToolTest(unittest.TestCase):
         result = self.run_tool("--url", "http://127.0.0.1:9/", "--widths", "375", "--check")
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
         self.assertIn("cannot open", json.loads(result.stdout)["error"])
+
+    @unittest.skipUnless(HAS_PLAYWRIGHT, "Playwright is not installed: page checks are skipped")
+    def test_an_error_page_is_no_screenshot(self):  # 035 B-15: a blocked page is no reference
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        serve = f'"{sys.executable}" -m http.server {port} --bind 127.0.0.1 --directory "{self.dir}"'
+        server = subprocess.Popen(serve, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.addCleanup(server.wait)
+        self.addCleanup(server.kill)
+        base = f"http://127.0.0.1:{port}"
+        for _ in range(50):
+            try:
+                urllib.request.urlopen(base, timeout=1).close()
+                break
+            except OSError:
+                time.sleep(0.2)
+        shots = self.dir / "refs"
+        result = self.run_tool("--url", f"{base}/gone.html", "--widths", "375", "--out", str(shots), "--name", "ref-1")
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("answered 404", json.loads(result.stdout)["error"])
+        self.assertEqual(list(shots.glob("*.png")) if shots.exists() else [], [])
 
 
 if __name__ == "__main__":

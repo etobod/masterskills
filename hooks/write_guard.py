@@ -3,9 +3,8 @@
 
 `Write`, `Edit` and `NotebookEdit` with a path outside `$CLAUDE_PROJECT_DIR`
 are denied: knowledge belongs in `loc/PATTERNS.md`, plans go through
-`loc-planning`, scratch files go to the project's `loc/tmp/`. The only
-exceptions are the directories in `permissions.additionalDirectories` of the
-project's own `.claude/settings.json` and `.claude/settings.local.json`.
+`loc-planning`, scratch files go to the project's `loc/tmp/`. There are no
+exceptions: `permissions.additionalDirectories` gives none.
 
 For `Bash` and `PowerShell` it is best effort: output redirections (`>`, `>>`,
 `&>`, `>&file`), `tee` targets and the path of `Out-File`, `Set-Content`,
@@ -198,24 +197,6 @@ def inside(path: Path, project: Path) -> bool:
     return a == b or a.startswith(b.rstrip("\\/") + os.sep)
 
 
-def extra_dirs(project: Path) -> list:
-    """The project's `permissions.additionalDirectories`, resolved; relative ones from the project."""
-    dirs = []
-    for name in ("settings.json", "settings.local.json"):
-        try:
-            data = json.loads((project / ".claude" / name).read_text(encoding="utf-8"))
-            entries = data["permissions"]["additionalDirectories"]
-        except (OSError, ValueError, KeyError, TypeError):
-            continue
-        if not isinstance(entries, list):
-            continue
-        for entry in entries:
-            if isinstance(entry, str) and entry.strip():
-                path = Path(os.path.expanduser(os.path.expandvars(entry)))
-                dirs.append((path if path.is_absolute() else project / path).resolve())
-    return dirs
-
-
 def deny(reason: str) -> None:
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
@@ -255,10 +236,9 @@ def main() -> int:
     else:
         paths = [p for p in (args.get("file_path"), args.get("notebook_path")) if p]
 
-    allowed = [project] + extra_dirs(project) if paths else []
     for path in paths:
         target = resolve(path, cwd)
-        if not any(inside(target, root) for root in allowed):
+        if not inside(target, project):
             deny(REASON.format(project=project.as_posix(), path=path))
             break
         sections = read_only_changes(tool, args, target)

@@ -12,7 +12,9 @@ Run each command alone, exactly as written: no `cd`, variables, `;` or `&&`; plu
 
 ## 1. Start
 
-First run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`; if not `ok`, repair it as `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md` says. Still not `ok`: stop, no state file, no agent.
+An unfinished quick (`loc/inbox/*-quick-*.md`) comes first, before a start and a resume: `/masterskills:loc-debug` finishes it; stop.
+
+Then run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`; if not `ok`, repair it as `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md` says. Still not `ok`: stop, no state file, no agent.
 
 1. `$ARGUMENTS` is a plan number or inbox file. With none, resume a `loc/state/` file whose `phase` is not `done` or which still has `questions`; else take the first non-`blocked` plan from `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/plan_queue.py`; if none, say so.
 2. Existing `loc/state/<NNN>.json` means **resume**: validate it (`sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/check_state.py loc/state/<NNN>.json`, exit `0` or fix it). `phase` `done` with `questions` left → §4 final-question handling, stop (no agent resume/§2); `phase` `done`: the plan is finished, say so and stop; `questions` left → §3; else step 3, then §2.

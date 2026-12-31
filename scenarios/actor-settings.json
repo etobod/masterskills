@@ -14,7 +14,10 @@
       "Bash(cat *)",
       "Bash(head *)",
       "Bash(echo *)",
-      "Bash(mkdir *)"
+      "Bash(mkdir *)",
+      "mcp__scrapling__*",
+      "WebSearch",
+      "WebFetch"
     ]
   }
 }
