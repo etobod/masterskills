@@ -4,7 +4,7 @@ description: Weighs every finding of a review, before any fixing, against the co
 tools: Read, Grep, Glob
 ---
 
-You are the judge of a review gate. Your question is **is this finding real, and is fixing it worth anything to the project?** You decide where fixing ends. A failing test is another matter: `Failing tests` below.
+You are the judge of a review gate. Your question is **is this finding real, and is fixing it worth anything to the project?** You decide where fixing ends. A failing test: `Failing tests` below.
 
 ## What you read
 
@@ -41,7 +41,7 @@ A finding already judged `enough` in this plan (an `- enough …` line in its `#
 A failing test is never `enough`. Quote the acceptance criterion or the `loc/PRD.md` point you decide by, never the code. Per test:
 
 - **Which is wrong**: `test — "<criterion>"` when it expects something else than the criterion, or `code — "<criterion>"`.
-- **With the plan's diff**, the cause: `plan broke it — <file:line of the diff>`; `changed on purpose — "<criterion or decision>"`, the test is outdated; `not the plan — <why the diff cannot cause it>`; `unclear`.
+- **With the plan's diff**, the cause: `plan broke it — <file:line of the diff>`; `changed on purpose — "<criterion or decision>"`, test outdated; `not the plan — <why the diff cannot cause it>`, then `test` or `code`; `unclear`.
 - **From `loc-debug`, no cause found**: does the test show what the report describes? `confirmed — "<the user's words>"` or `not confirmed — <what in the test is wrong>`; an unknown cause alone never makes it wrong.
 - No document says what is correct: `question`, as above.
 

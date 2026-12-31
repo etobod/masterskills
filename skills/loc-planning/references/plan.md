@@ -37,7 +37,9 @@ Record every finding that is not in a milestone in the plan's `## Review notes` 
 - enough (planning): 014 #3 — the model added its own heading above the list. Reason: cosmetic, the list itself is correct [plan Goal]
 ```
 
-The last form is an observation from a manual check: no `file:line` when it names none. `## Out of scope` gets: `Input findings without a fix verdict: ## Review notes.` In the plan's gate, a critic finding that repeats one of these lines goes to `## Risks and decisions` citing the verdict and is not blocking. Later reviews see the lines, so a finding judged here is not raised again without a new argument.
+A plan made from a `review` also lists **every** finding of it in `## Review traceability`: `### loc/inbox/<its file>`, then `- 003 #1: fix → AC-02`, `- 003 #2: enough — <the judge's reason>`, `- 003 #3: question — <the answered question file>` or `- 003 #4: out of scope — <why>`. QA proves the `fix` ones from this list and opens no other review; `check_plan.py` fails a missing one. No review among the inputs: leave the section out.
+
+The last form of a review note is an observation from a manual check: no `file:line` when it names none. `## Out of scope` gets: `Input findings without a fix verdict: ## Review notes.` In the plan's gate, a critic finding that repeats one of these lines goes to `## Risks and decisions` citing the verdict and is not blocking. Later reviews see the lines, so a finding judged here is not raised again without a new argument.
 
 **No `fix` at all**: write no plan. Under the input's `## Resolution` write `→ no plan (<date>): the judge gave no fix`, then the lines; close the input (step 7, items 2–3). The journal entry points to `loc/inbox/done/<input>`. The report numbers the `enough` lines and ends without an orchestrate step.
 

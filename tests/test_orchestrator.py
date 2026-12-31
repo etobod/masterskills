@@ -51,7 +51,7 @@ class OrchestratorAgentTest(unittest.TestCase):
                      "It splits a scope of over 150 files into batches itself: never ask the user to narrow it"):
             self.assertIn(part, review)
         qa = read("skills/loc-qa/SKILL.md")
-        self.assertIn("suite_size.py --record <NNN or ->", qa)
+        self.assertIn("suite_size.py --record <NNN>", qa)
         self.assertIn("`due: true` → row **INFO** `suite review due`", qa)
         run_qa = read("skills/loc-orchestrate/references/qa.md")
         self.assertIn("`/masterskills:loc-review tests`; never start it", run_qa)
@@ -207,7 +207,10 @@ class OrchestrateSkillTest(unittest.TestCase):
         self.assertIn("run `loc-qa` again, once", qa)
         self.assertIn("`waiting for question`", qa)
         self.assertIn("add its file to the state's `questions`", qa)
-        self.assertIn("`waiting for question`, with its `question`", read("skills/loc-orchestrate/references/state.md"))
+        state = read("skills/loc-orchestrate/references/state.md")
+        self.assertIn("`waiting for question`, with its `question`", state)
+        for part in ("`independent_tests_saved`", "`first_reads`", "`loc/state/<NNN>-findings.md`", "`closed`"):  # 035 B-13
+            self.assertIn(part, state)
 
     def test_the_checkpoint_and_a_failed_commit_are_reported_as_they_are(self):  # 035 B-12, PRD 4.3.9
         run = read("skills/loc-orchestrate/references/run.md")

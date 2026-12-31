@@ -43,23 +43,29 @@ When every review of §2 has reported, give each finding a category and a verdic
 - `fix`;
 - `enough`;
 - `challenges D-NN`;
-- `fix` with a new criterion: a real defect that breaks no criterion. Keep it as `"criterion"` in the finding (§4), not in the plan: `loc-qa` adds it there when its own tests miss the defect.
+- `fix` with a new criterion: a real defect that breaks no criterion. Keep it as `**Criterion:**` in the finding (§4), not in the plan: `loc-qa` adds it there when its own tests miss the defect.
 
 `question` (no document settles it): `pre_user.py` first (core rule 3), the judge's text as the recommendation; `ask_user`: its `question` file, and the finding goes into the list (§4) as `waiting for question`. Dependent work waits for its answer; only independent work may continue.
 
 ## 4. The findings file
 
-Fix nothing here. Write every `fix` into `loc/state/<NNN>/findings.json`, a list (`[]` when there is none):
+Fix nothing here. Write **every** finding, whatever its verdict, into `loc/state/<NNN>-findings.md`, a `## <id>` each (`None.` when there is none):
 
-```json
-[
-  {"id": "F1", "where": "export.py:41", "what": "an empty list writes no header", "status": "open"}
-]
+```
+# <NNN> — Findings
+
+## F1
+**Status:** open
+**Verdict:** fix — <the judge's reason>
+**Where:** export.py:41
+**What:** an empty list writes no header
+**Source:** code-review
+**Evidence:** `export.py:41` returns before the header is written; confirmed
 ```
 
-Each `enough` becomes a review note, gate `review` (`references/gates.md`).
+`**Status:**` is `open` for a `fix` and `closed` for `enough` and `challenges D-NN`. Each `enough` becomes a review note too, gate `review` (`references/gates.md`).
 
-Then the gate `review` gets `rounds: 1`, `passed: true` and `"findings": "loc/state/<NNN>/findings.json"`. A report lost for good (§2): `passed` is `false`, with `left`; a finding the `judge` never weighed goes into the list as `open`.
+Then the gate `review` gets `rounds: 1`, `passed: true` and `"findings": "loc/state/<NNN>-findings.md"`. A report lost for good (§2): `passed` is `false`, with `left`; a finding the `judge` never weighed is `open` with the verdict `none — never judged`.
 
 `loc-qa` gives each finding its outcome, and `check_state.py` refuses `journal` and `done` while one is `open`.
 
@@ -74,7 +80,7 @@ Then the gate `review` gets `rounds: 1`, `passed: true` and `"findings": "loc/st
 - runs the other tests the change can break; they no longer change the verdict;
 - records what is left.
 
-Its prompt is that line alone: never tell it what the review found, or its tests are written for the bugs instead of the behaviour.
+Its prompt is that line alone: never tell it what the review found or where that is written, or its tests are written for the bugs instead of the behaviour.
 
 It returns the verdict and each criterion `met`, `not met` or `for a person`. Record the gate `qa` from it: `rounds` its rounds, `passed` true on APPROVED, `left` the file it named. A finding `waiting for question`: add its file to the state's `questions`. One still `open` after its report: run `loc-qa` again, once; it goes on from the list. Still `open`: `leftover.py --part errors` and status `left`. Never run its steps yourself, and never review its changes.
 

@@ -66,10 +66,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import frame  # noqa: E402
 from inbox_summary import answered  # noqa: E402
+from qa_state import traceability  # noqa: E402
 
 REQUIRED = ["Goal", "Acceptance criteria", "Out of scope", "Not defended against", "Code context", "Milestones", "Risks and decisions"]
 DEFENCE = "Not defended against"
-HISTORY = {"Plan gate", "Review notes", "PRD fragment", "Resolution", "User's section"}
+HISTORY = {"Plan gate", "Review notes", "Review traceability", "PRD fragment", "Resolution", "User's section"}
 FORBIDDEN = [
     "do ustalenia", "do decyzji", "do rozstrzygnięcia", "do sprawdzenia", "sprawdzić, czy",
     "zobaczymy", "jeśli się okaże", "ewentualnie", "być może", "prawdopodobnie",
@@ -349,6 +350,55 @@ def check_review(text: str, issues: list) -> None:
                     f"`- {category.lower()} (planning): {ref} …`")})
 
 
+def check_traceability(text: str, issues: list) -> None:
+    """`## Review traceability` names each source review and every finding of it: loc-qa reads the accepted ones."""
+    def issue(problem: str) -> None:
+        issues.append({"line": 0, "format": True, "problem": f"## Review traceability: {problem}"})
+
+    source = re.search(r"^\*\*Source:\*\*(.*)$", text, re.MULTILINE)
+    traced = traceability(text) or []
+    own = set(AC_ID.findall("\n".join(sections_of(text).get(ACCEPTANCE, []))))
+    named = "\n".join(sections_of(text).get("Review traceability", []))
+    for match in INPUT.finditer(source.group(1) if source else ""):
+        path = find_input(match.group(0)) if match.group(1) == "review" else None
+        if not path:
+            continue
+        number = match.group(0).split("-", 1)[0]
+        if not re.search(rf"^### loc/inbox/(?:done/)?{number}-(?:U-)?review-\S+\.md\s*$", named, re.M):
+            issues.append({"line": 0, "format": True, "problem": f"## Review traceability does not name "
+                           f"loc/inbox/{path.name}: `### <its path>`, then a line for every finding of it"})
+            continue
+        review = sections_of(path.read_text(encoding="utf-8", errors="replace"))
+        findings = [line for line in review.get("Findings", []) if line.startswith("- ")]
+        lines = {}
+        for ref, what, rest in traced:
+            if not ref.startswith(f"{number} "):
+                continue
+            if ref in lines:
+                issue(f"{ref} is there twice")
+            lines[ref] = what
+            index = int(ref.split("#")[1])
+            if not 1 <= index <= len(findings):
+                issue(f"{ref}: the review has no such finding")
+            elif what is None:
+                issue(f"{ref}: expected `fix → AC-NN`, `enough — <the judge's reason>`, `question — <the answered "
+                      "file>` or `out of scope — <why>`")
+            elif what == "fix":
+                for name in sorted(set(rest.split(", ")) - own):
+                    issue(f"{ref}: the plan has no {name}")
+            elif what == "enough" and "Judge: fix —" in findings[index - 1]:
+                issue(f"{ref}: the judge said `fix`; it is never overruled, only out of scope with its reason")
+            elif what == "question":
+                asked = find_input(file.group(0)) if (file := INPUT.search(rest)) and file.group(1) == "question" else None
+                if not (asked and answered(asked.read_text(encoding="utf-8", errors="replace"))):
+                    issue(f"{ref}: no answered question file in `{rest}`")
+        resolution = "\n".join(review.get("Resolution", []))
+        for index in range(1, len(findings) + 1):
+            ref = f"{number} #{index}"
+            if ref not in lines and not re.search(rf"\b{re.escape(ref)}(?!\d)", resolution):
+                issue(f"{ref} is missing")
+
+
 BRAINSTORM_DECISION = re.compile(r"^- (~~)?(B-\d{2,})\b", re.M)
 
 
@@ -537,6 +587,7 @@ def own_issues(path: Path) -> list:
     text = path.read_text(encoding="utf-8", errors="replace")
     result = check(text)
     check_review(text, result["issues"])
+    check_traceability(text, result["issues"])
     check_decisions(text, result["issues"], drafts=False)
     check_ready(text, result["issues"])
     return [issue["problem"] for issue in result["issues"] if not issue.get("format")]
@@ -596,6 +647,7 @@ def main() -> int:
         return 2
     result = check(text)
     check_review(text, result["issues"])
+    check_traceability(text, result["issues"])
     check_decisions(text, result["issues"], drafts=not args.ready)
     check_brainstorm(text, result["issues"])
     check_stuck(text, result["issues"])

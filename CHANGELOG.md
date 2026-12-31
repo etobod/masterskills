@@ -2,6 +2,18 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.17 — 2026-12-31
+
+- **`loc-qa` writes its tests without knowing what the review found.** The new `qa_state.py` hides the review notes and the traceability from the plan's text, opens the findings only after the tests are saved, and records when each was first read. `check_state.py` refuses a finding worked on before that.
+- **One findings file with everything**, `loc/state/<NNN>-findings.md`: every finding with its verdict, source and evidence, the criterion it breaks and the last result. A run that has the older `findings.json` keeps it to its end.
+- **A plan made from a `review` names every finding of it** under `## Review traceability`: accepted with its criterion, enough, a question or out of scope, each with its reason. QA gets only the accepted ones and never judges them again; the plan does not close until each has its result. Older plans still run.
+- **`loc-qa` runs only within `loc-orchestrate`.** Typed by you it is refused, and called it needs `plan <NNN>` with that plan in its QA step. For a bug outside a plan use `loc-debug`. The checks of uncommitted changes and the `model` argument are gone.
+- **A test's files are its own.** Each run of a test QA writes has its own marked `loc/tmp/qa-<plan>-<test>-<id>/`, removed after a pass and after a failure. What a cut test left is saved, then removed, by the new `qa_temp.py`, which never touches a directory without that test's mark, or a link.
+- **A wrong old test is corrected, a real old defect is left to you.** The `judge` now says which of the two a failure is that the plan did not cause. A corrected expectation is recorded: the old one, the new one and its source.
+- **The last run of older tests does not grow.** After a fix there only the failed tests and the direct tests of that fix run again. The report no longer counts the tests left out, and it names every file QA wrote or changed. Zero tests run is never a pass.
+- Scenarios 07 and 08 go through `loc-orchestrate` with a real plan and are automated; they have not been run in this form yet.
+- Word budgets raised: `loc-qa` `SKILL.md`, `loc-orchestrate` `qa.md` and `state.md`, `loc-planning` `plan.md`: these steps are needed in every run.
+
 ## 2.39.16 — 2026-12-31
 
 - **A plan that QA did not approve is committed as what it is.** The subject starts with `NOT APPROVED:`, the body names every unmet criterion and, new, the inbox files that hold what is unresolved (`commit_plan.py --hot`). `commit_plan.py` refuses a subject that contradicts the verdict in the state file. The report says that this is a checkpoint, not release-ready.

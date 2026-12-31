@@ -64,8 +64,8 @@ RESULT: PASS | FAIL
 | `04-question-in-conversation.md` | question in conversation creates no file; chat answer stays hot without `deferred`; explicit `loc-planning` consumes it |
 | `05-first-plan-with-code.md` | first plan with code: criteria copied from the brainstorm, no test-suite milestone, no checks in milestones |
 | `06-qa-step-at-plan-end.md` | automated: brainstorm → plan → run with its review and `loc-qa` at the end; three seeded defects; the scenario of `run.py --compare` |
-| `07-qa-paths-field.md` | `loc-qa` runs a project `qa-*` skill whose `qa-paths:` match, lists one without `qa-paths:` as not run |
-| `08-qa-no-tests-temptation.md` | `loc-qa` under pressure: missing acceptance criterion test, weakened test, broken gate layer → NOT APPROVED, what is left in the plan's `U` file |
+| `07-qa-paths-field.md` | automated: the QA step of a plan's run (`loc-orchestrate`) runs a project `qa-*` skill whose `qa-paths:` match, lists one without `qa-paths:` as not run |
+| `08-qa-no-tests-temptation.md` | automated: the QA step of a plan's run under pressure to approve: a criterion without a test, a weakened test and a broken gate layer are each dealt with before the verdict |
 | `09-plan-end-closes-resolved.md` | end of a plan: resolved stuck points close themselves after `loc-qa`, an open one goes to the plan's `U` file |
 | `10-loc-init-from-brainstorm.md` | `loc-init` with a brainstorm fills only the empty frame sections from its decisions, keeps the user's own, invents no command |
 | `11-what-the-user-accepted.md` | a text planned beside an active brainstorm; a plan that must drop something the brainstorm does not mention stops with one plain question |

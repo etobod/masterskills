@@ -468,6 +468,13 @@ The review findings are fixed.
 ### M1 — two chains
 Fixes 003 #1.{extra}
 
+## Review traceability
+### loc/inbox/003-review-greeting.md
+- 003 #1: fix → AC-01
+- 003 #2: enough — cosmetic
+- 003 #3: out of scope — a suggestion
+- 003 #4: fix → AC-01
+
 ## Risks and decisions
 - none
 

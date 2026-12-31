@@ -81,7 +81,7 @@ class RunTest(unittest.TestCase):
 
     def test_the_review_fixes_nothing_and_counts_added_criteria(self):  # AC-09, AC-22, AC-27, AC-29
         qa = read("skills/loc-orchestrate/references/qa.md")
-        for part in ("Each `enough` becomes a review note",
+        for part in ("Each `enough` becomes a review note too",
                      "the `design-critic` agent in `full` mode", "There is no round 7."):
             self.assertIn(part, qa)
         self.assertNotIn("`retry`", qa)
@@ -90,8 +90,19 @@ class RunTest(unittest.TestCase):
 
     def test_the_tests_stay_blind_and_a_cut_run_keeps_what_it_saw(self):  # 033 B-70, AC-70, AC-71
         # The judge's criterion comes from the review: in the plan before loc-qa it would lead the tests.
-        self.assertIn('Keep it as `"criterion"` in the finding (§4), not in the plan',
-                      read("skills/loc-orchestrate/references/qa.md"))
+        run_qa = read("skills/loc-orchestrate/references/qa.md")
+        self.assertIn('Keep it as `**Criterion:**` in the finding (§4), not in the plan', run_qa)
+        # 035 B-13: every verdict is kept, with its source and evidence, and QA is told only the number.
+        self.assertIn("Write **every** finding, whatever its verdict, into `loc/state/<NNN>-findings.md`", run_qa)
+        for field in ("Status", "Verdict", "Where", "What", "Source", "Evidence"):
+            self.assertIn(f"**{field}:**", run_qa)
+        self.assertIn("Its prompt is that line alone", run_qa)
+        skill = read("skills/loc-qa/SKILL.md")
+        order = [skill.index(part) for part in ("qa_state.py plan --plan <NNN>", "qa_state.py saved --plan <NNN> --tests",
+                                                "## 3. Validate the tests", "qa_state.py read --plan <NNN>")]
+        self.assertEqual(order, sorted(order))
+        for rel in ("skills/loc-qa/SKILL.md", "agents/qa.md"):
+            self.assertIn("source review", read(rel).split("## 3. ")[0], rel)
         findings = read("skills/loc-qa/references/findings.md")
         self.assertIn("the judge's `criterion` when the finding has one", findings)
         # The failure is written down before the fix, or a fixed bug would look like a false alarm.
@@ -178,8 +189,8 @@ class RunTest(unittest.TestCase):
             self.assertIn(part, skill)
         # The set grows with every plan; most of it cannot be affected by the change.
         for part in ("**Never the whole set**, also when TEST-PLAN says \"full\"", "**single tests, by name, never a whole file**",
-                     "Cannot tell: leave it out.",
-                     "unless the change reaches every test (say why)", "(check, also when no test is chosen)", "how many test files were left out"):
+                     "Cannot tell: leave it out, and say nothing of it.",
+                     "unless the change reaches every test (say why)", "(check, also when no test is chosen)"):
             self.assertIn(part, skill)
         for rel in ("skills/loc-qa/SKILL.md", "agents/qa.md", "skills/loc-orchestrate/references/qa.md",
                     "skills/loc-planning/references/plan.md", "templates/CLAUDE.md", "templates/loc/TEST-PLAN.md",
