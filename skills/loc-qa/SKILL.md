@@ -108,7 +108,7 @@ Each failing test goes to the `judge` with its output, the plan path and the pla
 
 - `plan broke it`, or `unclear`: fix the code by the golden rule (step 4). Run again the failed tests, and a passed one only when the fix changed its code.
 - `changed on purpose`: update the test to the plan; name the criterion in the report. That does not weaken it.
-- `not the plan`: unfixed, `--part old` (step 9), and in the report `old error, not caused by this plan: <test>`.
+- `not the plan`: unfixed, a record with `--part old` (step 9), and in the report `old error, not caused by this plan: <test>`.
 
 A test changed here: step 7's comparison again.
 
@@ -122,15 +122,16 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/suite_size.py --record <NNN or 
 
 ## 9. What is left
 
-With a plan, each point goes to its file; never pick the file yourself:
+With a plan, each point goes to its file; never pick it yourself. A failing test, stuck (`errors`) or `old`, is a record: `loc/tmp/failure.json` with the keys the first command prints, output unchanged:
 
 ```sh
-sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --plan <plan path> --part errors --text "<test> — <failure line>; judge: <its word and reason>; suggest: <what to do>"
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/failure_signature.py --keys
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --plan <plan path> --part <errors|old> --record loc/tmp/failure.json
 ```
 
-A `judge` or `architect` report lost for good (`failed_round`, core rule 6a): the same `leftover.py` line with its `summary`; what it had to decide stays unfixed, its criterion `not met`, the verdict **NOT APPROVED**.
+`"known": true`: an open file already has this failure; name it. `problems`: complete the record.
 
-`--part old` for an old error (always the `U` file), `--part look` for what a person must see. A failure an open `loc/inbox/*-U-user-*.md` already lists (the same test): add `--file <that file>`, so it stays in one file.
+Anything else: `--text "<where> — <what is wrong>; judge: <its word and reason>; suggest: <what to do>"`, `--part errors`, or `look` for what a person must see. A `judge` or `architect` report lost for good (`failed_round`, core rule 6a): its `summary` through `leftover.py --text`; what it had to decide stays unfixed, its criterion `not met`, the verdict **NOT APPROVED**.
 
 Each `question` gets its own file, never two in one, filled with the problem, where it is and the options, the judge's recommended first:
 

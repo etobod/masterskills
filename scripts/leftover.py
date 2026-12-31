@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Record what a plan leaves for later, by the golden rule: one `U` file per plan, or a stuck file.
 
-    leftover.py --plan <plan path> --part errors|old|look --text "<the entry>"
-    leftover.py --source "loc-debug: <bug>" --part errors --text "<the entry>"
-    leftover.py --plan <plan path> --file loc/inbox/<NNN>-U-user-....md --part errors --text "<the entry>"
+    leftover.py --plan <plan path> --part errors|old --record loc/tmp/failure.json
+    leftover.py --plan <plan path> --part errors|look --text "<the entry>"
+    leftover.py --source "loc-debug: <bug>" --part errors --record loc/tmp/failure.json
+    leftover.py --ci-run <databaseId>
 
 Every loop that fixes in rounds (the plan check, the review, loc-qa's tests, loc-debug)
 gets 3 rounds alone and 3 with the architect. What is still wrong after that is an
@@ -23,23 +24,38 @@ creates it with `next_number.py`, so a second failure never makes a second file.
 entry is one `- ` line: what the problem is, where it is, what to do about it.
 
 Work outside a plan (`loc-debug`) names itself with `--source` in place of `--plan`; its file
-is found by that `**Source:**`. `--file` adds the entry to an open `U` file of an earlier plan
-instead: the same failure found again stays in one file.
+is found by that `**Source:**`.
+
+A failing test is a record (`--record`, always for `old`): a JSON file with the keys that
+`failure_signature.py --keys` prints. Its signature is worked out here, and an open file of any
+work item that already has it owns the failure: that file gets one `seen again` line and is
+named, `"known": true`, and no other file is made. Any other signature is a new problem.
+
+`--ci-run` takes a failed GitHub Actions run after a push, with or without a course: it reads the
+log of its failed steps with `gh`, splits it into single tests and compares each the same way. The
+new ones go as records into one `stuck` file of that run, its address in `**Source:**`; with none
+new there is no file. Prints {"run": <url>, "file": <path or null>, "new": [<test>], "known":
+[{"test", "file"}]}; exit 1 with {"error"} and no file when `gh` cannot be used.
 
 Prints JSON {"file": "loc/inbox/031-U-user-plan-030.md", "part": "errors", "kind": "user",
-"created": true}. Exit 1 when the plan file does not exist, 2 on a bad argument.
+"created": true}, for a record also "known" and "signature". Exit 1 when the plan file does not
+exist or the record is incomplete (`problems` names what lacks, nothing is written), 2 on a bad
+argument.
 """
 
 import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import course  # noqa: E402
+import failure_signature  # noqa: E402
 
 PARTS = {"errors": "## Errors", "old": "## Errors", "look": "## To look at"}
 STUCK_PART = "### What remains"
@@ -54,8 +70,8 @@ NEXT_NUMBER = Path(__file__).resolve().parent / "next_number.py"
 
 
 def _section_text(text: str, heading: str) -> str:
-    lines = text.splitlines()
-    start = next((i for i, line in enumerate(lines) if line.strip() == heading), None)
+    lines = text.split("\n")
+    start = next((i for i, line in enumerate(lines) if line.rstrip() == heading), None)
     if start is None:
         return ""
     is_sub = heading.startswith("### ")
@@ -97,17 +113,23 @@ def validate_handoff(path: Path) -> list:
     if not source_val or PLACEHOLDER.match(source_val):
         problems.append("missing non-empty **Source:**")
     is_stuck = bool(STUCK_NAME.match(path.name))
+    headings = [STUCK_PART] if is_stuck else ["## Errors", "## To look at"]
+    records, entries = [], []
+    for heading in headings:
+        found, rest = failure_signature.records_in(_section_text(text, heading))
+        records += found
+        entries += _clean_entries(rest)
+    for record in records:
+        problems += [f"failing test {record['test']}: {problem}" for problem in failure_signature.problems(record)]
     if is_stuck:
-        entries = _clean_entries(_section_text(text, STUCK_PART))
-        has_problem = any(SUGGEST.sub("", e).strip(" -—–;:,.") for e in entries)
+        has_problem = bool(records) or any(SUGGEST.sub("", e).strip(" -—–;:,.") for e in entries)
         if not has_problem:
             problems.append("missing non-empty ### What remains")
     else:
-        entries = _clean_entries(_section_text(text, "## Errors")) + _clean_entries(_section_text(text, "## To look at"))
-        has_problem = any(SUGGEST.sub("", e).strip(" -—–;:,.") for e in entries)
+        has_problem = bool(records) or any(SUGGEST.sub("", e).strip(" -—–;:,.") for e in entries)
         if not has_problem:
             problems.append("missing problem/evidence under ## Errors or ## To look at")
-    has_suggest = False
+    has_suggest = bool(records)  # a record names its next action itself
     for entry in entries:
         match = SUGGEST.search(entry)
         if match:
@@ -167,10 +189,14 @@ def create(project: Path, kind: str, plan_path: Path = None, source: str = None)
         source = f"loc/inbox/{'done/' if plan_path.parent.name == 'done' else ''}{plan_path.name}"
     else:
         name, slug = source, slug_of(source)
-    title = f"{name}: for you" if kind == "user" else f"{name}: left after round 6"
+    return new_file(project, kind, slug, f"{name}: for you" if kind == "user" else f"{name}: left after round 6",
+                    source, "leftover.py")
+
+
+def new_file(project: Path, kind: str, slug: str, title: str, source: str, by: str) -> Path:
     result = subprocess.run(
         [sys.executable, "-B", str(NEXT_NUMBER), "--project", str(project), "--type", kind,
-         "--slug", slug, "--title", title, "--source", source, "--by", "leftover.py"],
+         "--slug", slug, "--title", title, "--source", source, "--by", by],
         capture_output=True, text=True, encoding="utf-8")
     data = json.loads(result.stdout or "{}")
     if result.returncode != 0 or not data.get("path"):
@@ -181,7 +207,7 @@ def create(project: Path, kind: str, plan_path: Path = None, source: str = None)
 def add(path: Path, heading: str, entry: str) -> None:
     text = path.read_text(encoding="utf-8")
     lines = text.split("\n")
-    start = next(i for i, line in enumerate(lines) if line.strip() == heading)
+    start = next(i for i, line in enumerate(lines) if line.rstrip() == heading)
     end = next((i for i in range(start + 1, len(lines))
                 if lines[i].startswith("## ") or (heading.startswith("### ") and lines[i].startswith("### "))),
                len(lines))
@@ -191,6 +217,57 @@ def add(path: Path, heading: str, entry: str) -> None:
     path.write_text("\n".join(lines), encoding="utf-8")
 
 
+def seen_again(path: Path, record: dict) -> None:
+    """One line in the record that already holds this failure: who met it again and how."""
+    lines = path.read_text(encoding="utf-8").split("\n")
+    line = f"  - seen again: {record['source']} — {' '.join(record['evidence'].split())}"
+    at = lines.index(f"  - signature: {record['signature']}") + 1
+    end = at
+    while end < len(lines) and lines[end].startswith("  - seen again: "):
+        end += 1
+    if line not in lines[at:end]:
+        lines.insert(end, line)
+        path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def gh(project: Path, *args) -> tuple:
+    """(exit code, output, error) of the GitHub CLI; OSError when it is missing."""
+    result = subprocess.run([shutil.which("gh") or "gh", *args], cwd=project, capture_output=True, timeout=300)
+    return result.returncode, result.stdout.decode("utf-8", "replace"), result.stderr.decode("utf-8", "replace")
+
+
+def ci_run(project: Path, run: str) -> tuple:
+    """(exit code, answer) for one failed CI run: a `stuck` file only for failures no open file has."""
+    try:
+        code, out, error = gh(project, "run", "view", run, "--json", "workflowName,url,status")
+        data = json.loads(out) if code == 0 else {}
+        if not data:
+            return 1, {"error": f"gh cannot read run {run}: {error.strip()}"}
+        if data["status"] != "completed":
+            return 1, {"error": f"run {run} is {data['status']}, not completed"}
+        code, log, error = gh(project, "run", "view", run, "--log-failed")
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as problem:
+        return 1, {"error": f"gh cannot be used: {problem}"}
+    if code == 4:  # `gh help exit-codes`: authentication required
+        return 1, {"error": f"gh has no access: {error.strip()}"}
+    workflow, url = data["workflowName"] or "CI", data["url"]
+    path, new, known = None, [], []
+    for record in failure_signature.ci_failures(log if code == 0 else "", workflow, run, error.strip()):
+        jobs = ", ".join(record.pop("jobs"))
+        record.update(source=url, evidence=f"{time.strftime('%Y-%m-%d')}, CI after a push, {workflow}: {jobs}")
+        owner = failure_signature.known(project, record["signature"])
+        if owner is not None:
+            seen_again(owner, record)
+            known.append({"test": record["test"], "file": owner.relative_to(project).as_posix()})
+            continue
+        if path is None:
+            path = new_file(project, "stuck", f"ci-{slug_of(workflow)}"[:50], f"CI failed: {workflow}",
+                            f"git push: {url}", "CI check after push")
+        add(path, STUCK_PART, failure_signature.render(record))
+        new.append(record["test"])
+    return 0, {"run": url, "file": path.relative_to(project).as_posix() if path else None, "new": new, "known": known}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--project", type=Path,
@@ -198,12 +275,24 @@ def main() -> int:
     whose = parser.add_mutually_exclusive_group(required=True)
     whose.add_argument("--plan", help="the plan's path, in loc/inbox/ or loc/inbox/done/")
     whose.add_argument("--source", help="work outside a plan, e.g. 'loc-debug: <bug>'")
-    parser.add_argument("--file", help="an open U file of an earlier plan that has the same failure")
-    parser.add_argument("--part", required=True, choices=sorted(PARTS))
-    parser.add_argument("--text", required=True)
+    whose.add_argument("--ci-run", metavar="ID", help="the databaseId of a failed GitHub Actions run")
+    parser.add_argument("--part", choices=sorted(PARTS))
+    what = parser.add_mutually_exclusive_group()
+    what.add_argument("--text")
+    what.add_argument("--record", type=Path, help="a JSON file with one failing test")
     args = parser.parse_args()
-    if not args.text.strip():
-        parser.error("--text is empty")
+    if args.ci_run is not None:
+        if args.part or args.text is not None or args.record or not re.fullmatch(r"\d+", args.ci_run):
+            parser.error("--ci-run takes the run's databaseId and nothing else")
+        code, answer = ci_run(args.project.resolve(), args.ci_run)
+        print(json.dumps(answer, ensure_ascii=False))
+        return code
+    if args.part is None or (args.record is None and not (args.text or "").strip()):
+        parser.error("--part and a non-empty --text or --record are required")
+    if args.part == "old" and args.record is None:
+        parser.error("an old error is a failing test: give --record")
+    if args.part == "look" and args.record is not None:
+        parser.error("a failing test is never `look`")
     project = args.project.resolve()
     plan_path = None
     if args.plan:
@@ -211,26 +300,41 @@ def main() -> int:
         if plan_path is None:
             print(json.dumps({"error": f"no plan {args.plan}"}))
             return 1
-    if args.file:
-        path = project / "loc" / "inbox" / Path(args.file).name
-        if not USER_NAME.match(path.name) or not path.is_file():
-            print(json.dumps({"error": f"{args.file} is no open user file (U or non-U) in loc/inbox/"}))
+    result = {}
+    if args.record is not None:
+        try:
+            given = failure_signature.load(project / args.record, project, args.source or f"loc/inbox/{plan_path.name}")
+        except (OSError, ValueError) as error:
+            print(json.dumps({"error": f"{args.record} cannot be read: {error}"}))
             return 1
-        stuck, kind, created = False, "user", False
+        record, problems = failure_signature.complete(given)
+        if problems:
+            print(json.dumps({"error": "the record is incomplete, nothing is written", "problems": problems},
+                             ensure_ascii=False))
+            return 1
+        owner = failure_signature.known(project, record["signature"])
+        result = {"known": owner is not None, "signature": record["signature"]}
+        if owner is not None:
+            seen_again(owner, record)
+            print(json.dumps({"file": owner.relative_to(project).as_posix(), "part": args.part,
+                              "kind": "stuck" if STUCK_NAME.match(owner.name) else "user", "created": False, **result},
+                             ensure_ascii=False))
+            return 0
+        text = failure_signature.render(record)
     else:
-        stuck = (args.part == "errors" and in_course(project)
-                 and not (plan_path and from_stuck(plan_path.read_text(encoding="utf-8", errors="replace"))))
-        kind = "stuck" if stuck else "user"
-        path = find(project, kind, plan_path.name if plan_path else "", args.source or "")
-        created = path is None
-        if created:
-            path = create(project, kind, plan_path, args.source)
-    text = args.text.strip()
-    if not text.startswith("- "):
-        text = f"- {text}"
+        text = args.text.strip()
+        if not text.startswith("- "):
+            text = f"- {text}"
+    stuck = (args.part == "errors" and in_course(project)
+             and not (plan_path and from_stuck(plan_path.read_text(encoding="utf-8", errors="replace"))))
+    kind = "stuck" if stuck else "user"
+    path = find(project, kind, plan_path.name if plan_path else "", args.source or "")
+    created = path is None
+    if created:
+        path = create(project, kind, plan_path, args.source)
     add(path, STUCK_PART if stuck else PARTS[args.part], text)
     print(json.dumps({"file": path.relative_to(project).as_posix(), "part": args.part, "kind": kind,
-                      "created": created}))
+                      "created": created, **result}, ensure_ascii=False))
     return 0
 
 

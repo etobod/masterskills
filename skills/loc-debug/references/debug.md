@@ -22,7 +22,7 @@ List two or three possible causes, each with a check that tells it apart: a valu
 
 Temporary logging and probe scripts go to `loc/tmp/` or are marked in the code so you can find them again; step 5 removes them all.
 
-Rounds of hypotheses go by the golden rule (rule 6): 3 alone; before each of rounds 4–6 the `architect` agent in Triage mode (the rounds so far, what was ruled out) says `continue` or `stuck`. Stuck, or round 6 shows no cause: stop changing code: write what was ruled out, with the checks and their results, what is left, the reproduction and the failing test's full text through `leftover.py` (below); then remove the test from the tree.
+Rounds of hypotheses go by the golden rule (rule 6): 3 alone; before each of rounds 4–6 the `architect` agent in Triage mode (the rounds so far, what was ruled out) says `continue` or `stuck`. Stuck, or round 6 shows no cause: stop changing code: the reproduction, what was ruled out by which check and the failing test's full text go through `leftover.py` (below); then remove the test from the tree.
 
 ## 4. Fix the cause
 
@@ -34,13 +34,14 @@ When the right fix is larger than one change (a design flaw, several modules, a 
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type deferred --slug "<bug>" --title "<bug>" --source "loc-debug" --by loc-debug --what "<cause, reproduction, test, fix>" --why "larger than one change" --when "next planning"
 ```
 
-No cause after round 6:
+No cause after round 6: a record, `loc/tmp/failure.json`, with every key the first command prints, `quick_item`, `ruled_out` and `test_text` too. No test possible: `test` is the reproduction command, `test_text` its steps.
 
 ```sh
-sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --source "loc-debug: <bug, few words>" --part errors --text "<bug, reproduction, ruled out, failing test>; suggest: <fix>"
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/failure_signature.py --keys
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --source "loc-debug: <bug, few words>" --part errors --record loc/tmp/failure.json
 ```
 
-The `architect`'s report lost for good (`failed_round`, core rule 6a): the same `leftover.py` line with its `summary` added, never a fix without a shown cause.
+`"known": true`: the file it names already has this failure. `problems`: complete the record. The `architect`'s report lost for good (`failed_round`, core rule 6a): the same `leftover.py` line, its `summary` in `evidence`, never a fix without a shown cause.
 
 Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`, so the plugin's permissions cover it.
 

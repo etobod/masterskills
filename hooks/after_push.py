@@ -4,8 +4,9 @@
 When the `Bash` or `PowerShell` command was a plain `git push ...` and the
 project has GitHub Actions workflows (`.github/workflows/*.yml` or `*.yaml`),
 adds one instruction to the context: run `gh run list` once for the pushed
-commit (branch and sha, so an older run is never taken for it), record a failed
-run as a `stuck` inbox file, and do not wait for a run in progress. A commit has
+commit (branch and sha, so an older run is never taken for it), hand each failed
+run to `leftover.py --ci-run`, which reads its log and makes a `stuck` inbox file
+only for a failure no open file has, and do not wait for a run in progress. A commit has
 one run per workflow, so all of them are listed. When
 `loc/state/` exists it also writes `loc/state/ci-check.json` (branch, sha): a
 final result of every run deletes it, a queued or running one leaves it, and the
@@ -73,12 +74,15 @@ def context(name: str, sha: str, pending: bool) -> str:
         "## CI after push\n"
         f"A push of `{name}` ({sha[:7]}) went to a project that runs GitHub Actions. Check CI once, "
         "with this command alone in the Bash tool:\n\n"
-        f"gh run list --branch {name} --commit {sha} --limit 20 --json workflowName,status,conclusion,url\n\n"
+        f"gh run list --branch {name} --commit {sha} --limit 20 --json databaseId,workflowName,status,conclusion,url\n\n"
         "It lists one run per workflow; read them all.\n"
-        "- Any `conclusion` of `failure`, `timed_out` or `startup_failure` → create one inbox file, add each such run's `url` to it and tell the user "
-        "in one sentence:\n"
-        f'  `{script_command("scripts/next_number.py")} --type stuck --slug "ci {name}" '
-        f'--title "CI failed on {name}" --source "git push" --by "CI check after push"`\n'
+        "- Any `conclusion` of `failure`, `timed_out` or `startup_failure` → for each such run, alone in the "
+        "Bash tool:\n"
+        f'  `{script_command("scripts/leftover.py")} --ci-run <databaseId>`\n'
+        "  It reads the run's log and compares each failing test with the open inbox files. `file` is null: every "
+        "failure is already known; one sentence naming the files of `known`, no new file. Otherwise one sentence "
+        "with `file` and its new tests. An `error`: say it in one sentence; the log is `gh run view <databaseId> "
+        "--log-failed`.\n"
         "- Otherwise a run not `completed`, or no run yet → one sentence to the user; do not wait or poll.\n"
         "- All `completed`, none failed → one sentence with the result.\n"
         f"{keep}"

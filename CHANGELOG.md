@@ -2,6 +2,14 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.9 — 2026-12-31
+
+- **One failure, one file.** A failing test gets a signature from its id, the failure type and the message without times, line numbers, temporary paths, run ids and memory addresses (the new `failure_signature.py`). `leftover.py` compares it with every open `user` and `stuck` file: a known failure adds one `seen again` line to the file that has it, anything else is a new problem. `--file`, by which an agent chose the file by eye, is gone.
+- **A complete handoff.** A failing test is handed over as a record: test, command, failure, unchanged output, expected behavior, related files, overlap scope, evidence and next action; from `loc-debug` also the bug, the hypotheses ruled out and the whole test. `leftover.py` refuses an incomplete one, and a run cannot close on one.
+- **CI makes a file only for a new failure.** After a push, `leftover.py --ci-run <databaseId>` reads the log of a failed run, splits it into tests and writes one `stuck` file for the new ones; when all are known it makes none.
+- A standalone review names the open file of a known failing test instead of reporting it again, and `loc-director` holds back work by the related files and scope of an error.
+- Four word budgets raised by 15 to 30 words (`loc-qa`, its orchestrate reference, `review.md`, `debug.md`): the record's commands need the room.
+
 ## 2.39.8 — 2026-12-31
 
 - **A lost report follows one procedure everywhere.** An empty, cut or short report is asked for again from the same agent: attempts 1–3 alone, then the `architect` before each of 4–6. A whole report ends it at once; `stuck` or a lost sixth fails the round. There is no seventh attempt and no replacement agent. A lost `architect` assesses itself.

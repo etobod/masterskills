@@ -10,6 +10,8 @@ Before any fixing the `judge` weighs every review finding: `fix`, nobody drops i
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --plan <plan path> --part errors --text "<file:line> — <what is wrong>; judge: <its word and reason>; suggest: <what to do>"
 ```
 
+A failing test: `--record loc/tmp/failure.json` instead of `--text`, its keys from `scripts/failure_signature.py --keys`. `"known": true`: the named file already has this failure.
+
 **A question** gets its own file, never two in one: the problem, where it is, the options, the recommended first:
 
 ```sh

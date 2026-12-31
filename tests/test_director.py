@@ -347,7 +347,7 @@ class SkillTest(unittest.TestCase):
         skill = (ROOT / "skills" / "loc-director" / "SKILL.md").read_text(encoding="utf-8")
         run = skill.split("## 2. Run it", 1)[1].split("\n## ", 1)[0]
         for part in ("a course's `stuck` file goes in at once, without asking", "failing again, it leaves a `U` file",
-                     "holds back only items whose plan's `## Code context` names a file of those errors",
+                     "holds back only items whose plan's `## Code context` names one of its `related files` or touches its `overlap scope`",
                      "the plans from its input wait on that `U` file until answered; the rest goes on"):
             self.assertIn(part, run)
         self.assertIn("an open `PRD:` question named as the cause", skill)
@@ -356,7 +356,7 @@ class SkillTest(unittest.TestCase):
         self.assertIn("only a later explicit `loc-orchestrate <NNN>` resumes the paused plan", run)
         self.assertIn("Rejecting a recommendation alone creates no `deferred`", run)
         qa = (ROOT / "skills" / "loc-qa" / "SKILL.md").read_text(encoding="utf-8")
-        self.assertIn("add `--file <that file>`, so it stays in one file", qa)
+        self.assertIn("an open file already has this failure", qa)
         orchestrate = (ROOT / "skills" / "loc-orchestrate" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("an open `PRD:` `question` names this plan or its input in its `**Source:**`", orchestrate)
     def test_answered_files_route_by_source_without_duplicates(self):

@@ -9,8 +9,8 @@ Allows exactly these `Bash` commands, each run on its own:
 - `mv` or `git mv` of one file from `loc/inbox/` to `loc/inbox/done/`;
 - `rm loc/state/plan-<key>.md`, the planner's note, deleted when the plan is written,
   and `rm loc/state/ci-check.json`, the CI check once it has a final result;
-- `gh run list --branch <branch> [--commit <sha>] --limit 20 --json workflowName,status,conclusion,url`,
-  the CI check that `after_push.py` asks for.
+- `gh run list --branch <branch> [--commit <sha>] --limit 20 --json databaseId,workflowName,status,conclusion,url`
+  and `gh run view <databaseId> --log-failed`, the CI check that `after_push.py` asks for.
 
 Also allows `Read` of a file inside the plugin's own directory (the skills'
 references and templates), and `Glob` or `Grep` whose `path` is inside it,
@@ -111,7 +111,9 @@ def allowed(words: list) -> bool:
         if rest[:1] == ["--commit"] and len(rest) > 1 and re.fullmatch(r"[0-9a-f]{40}", rest[1]):
             rest = rest[2:]
         return (len(words) >= 9 and words[3] == "--branch" and BRANCH.fullmatch(words[4]) is not None
-                and rest == ["--limit", "20", "--json", "workflowName,status,conclusion,url"])
+                and rest == ["--limit", "20", "--json", "databaseId,workflowName,status,conclusion,url"])
+    if words[:3] == ["gh", "run", "view"]:
+        return len(words) == 5 and re.fullmatch(r"\d+", words[3], re.A) is not None and words[4] == "--log-failed"
     if words[0] == "date":
         return len(words) > 1 and all(word.startswith("+") for word in words[1:])
     if words[0] == "rm":
