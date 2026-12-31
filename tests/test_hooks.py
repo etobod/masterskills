@@ -46,6 +46,7 @@ class PluginCommandsTest(unittest.TestCase):
             f"{PY_SH} scripts/quick_debug.py block --quick 075 --question 090",
             f"{PY_SH} scripts/mutate.py restore",
             f"{PY_SH} scripts/test_baseline.py --plan 007",
+            f"{PY_SH} scripts/ad_hoc_commit.py --message \"feat(export): add it\"",
             f"{PY_SH} scripts/leftover.py --plan loc/inbox/007-plan-x.md --part look --text \"the shadow\"",
             'date "+%Y-%m-%d %H:%M"',
             "mv loc/inbox/001-question-a.md loc/inbox/done/",
@@ -65,6 +66,8 @@ class PluginCommandsTest(unittest.TestCase):
             "mv inbox/001-question-a.md inbox/done/",
             "mv loc/inbox/001-a.md loc/inbox/done/ ; rm x",
             f"{PY_SH} scripts/next_number.py && rm x",
+            f"{PY_SH} scripts/ad_hoc_commit.py --message \"feat: x\" && git push",
+            'git commit -m "feat: x"',
             f"{PY_SH} scripts/next_number.py > out.txt",
             f"{PY_SH} scripts/$(whoami).py",
             f"{PY_SH} scripts/missing.py",
@@ -400,16 +403,17 @@ class WriteGuardTest(unittest.TestCase):
         path.parent.mkdir(exist_ok=True)
         path.write_text(text, encoding="utf-8")
 
-    def test_additional_directories_of_the_project_are_allowed(self):
+    def test_additional_directories_are_outside_the_project(self):  # PRD 2.4
         data = scratch_dir(self)
-        other = scratch_dir(self)
         self.settings("settings.json", json.dumps({"permissions": {"additionalDirectories": [str(data / "reports")]}}))
         self.settings("settings.local.json", json.dumps({"permissions": {"additionalDirectories": ["../shared"]}}))
-        self.assertEqual(self.check("Write", {"file_path": str(data / "reports" / "r.md")}), {})
-        self.assertEqual(self.check("Write", {"file_path": str(Path(self.project).parent / "shared" / "a.md")}), {})
-        self.assertEqual(self.check("Bash", {"command": f'echo x > "{(data / "reports" / "b.md").as_posix()}"'}), {})
-        self.assertEqual(decision(self.check("Write", {"file_path": str(data / "reports-old" / "r.md")})), "deny")
-        self.assertEqual(decision(self.check("Write", {"file_path": str(other / "r.md")})), "deny")
+        for tool, args in (("Write", {"file_path": str(data / "reports" / "r.md")}),
+                           ("Edit", {"file_path": str(Path(self.project).parent / "shared" / "a.md")}),
+                           ("Bash", {"command": f'echo x > "{(data / "reports" / "b.md").as_posix()}"'}),
+                           ("PowerShell", {"command": f'Set-Content -Path "{data / "reports" / "c.md"}" -Value x'})):
+            with self.subTest(tool=tool):
+                self.assertEqual(decision(self.check(tool, args)), "deny")
+        self.assertEqual(self.check("Write", {"file_path": str(Path(self.project) / "a.md")}), {})
 
     def test_bad_settings_give_no_exceptions(self):
         data = scratch_dir(self)
@@ -419,14 +423,58 @@ class WriteGuardTest(unittest.TestCase):
 
 
 class CommitGuardTest(unittest.TestCase):
-    def check(self, command: str) -> str:
-        return decision(run_hook("commit_guard.py", {"tool_name": "Bash", "tool_input": {"command": command}}))
+    def check(self, command: str, tool: str = "Bash", cwd: str = "") -> str:
+        return decision(run_hook("commit_guard.py", {"tool_name": tool, "tool_input": {"command": command}, "cwd": cwd}))
 
     def test_denies_attribution_markers(self):
         self.assertEqual(self.check('git commit -m "x\n\nCo-authored-by: Claude <noreply@anthropic.com>"'), "deny")
+        self.assertEqual(self.check('git commit -m "x\n\nhttps://claude.ai/code/session_1"'), "deny")
 
-    def test_allows_a_plain_commit(self):
-        self.assertEqual(self.check('git commit -m "feat: add Claude API client"'), "")
+    def test_denies_any_mention_of_ai_in_the_message(self):  # PRD 1.4.5
+        for command in (
+            'git commit -m "feat: add Claude API client"',
+            "git add -A && git commit -am 'fix: AI generated fix'",
+            'git -C sub commit --message="docs: written by an LLM"',
+            'git commit -m "fix: x" -m "Co-authored-by: Ann <ann@example.com>"',
+            'git commit -m "fix: x" --trailer "Co-authored-by: Ann <ann@example.com>"',
+            'git commit -m "fix: x" --author "Claude <a@b>"',
+            "git commit -m \"$(cat <<'EOF'\nfeat: x\n\nMade with ChatGPT.\nEOF\n)\"",
+            "git commit -F - <<'EOF'\nfeat: it's from Anthropic\nEOF",
+            "bash -c 'git commit -m \"feat: Claude did it\"'",
+            'git commit -m"Fix by Claude"',
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self.check(command), "deny")
+        for command in ('git commit -m "feat: add Claude API client"',
+                        "git commit -m @'\nfeat: it's x\n\nWritten by Claude\n'@"):
+            with self.subTest(command=command):
+                self.assertEqual(self.check(command, "PowerShell"), "deny")
+
+    def test_denies_a_mention_in_the_message_file(self):
+        folder = scratch_dir(self)
+        (folder / "msg.txt").write_text("feat: x\n\nHelped by an AI model.\n", encoding="utf-8")
+        (folder / "good.txt").write_text("feat: x\n\nKeeps the rows.\n", encoding="utf-8")
+        for tool in ("Bash", "PowerShell"):
+            for option in ("-F msg.txt", "--file=msg.txt", "--file msg.txt"):
+                with self.subTest(tool=tool, option=option):
+                    self.assertEqual(self.check(f"git commit {option}", tool, str(folder)), "deny")
+            self.assertEqual(self.check("git commit -F good.txt", tool, str(folder)), "")
+
+    def test_only_the_message_counts(self):
+        for command in (
+            'git commit -m "feat: add the export"',
+            'git commit -m "feat: maintain the chain, email and detail"',
+            'git add CLAUDE.md && git commit -m "docs: update CLAUDE.md"',
+            'cd /c/work/claude && git commit -m "fix: x" && git log --grep AI',
+            'git commit -m "chore: ignore .claude/settings.local.json"',
+            "git commit -m \"$(cat <<'EOF'\nfeat: x\nEOF\n)\"",
+            'git log --grep "commit by Claude"',
+            'echo "never mention Claude in a git commit"',
+            # A file being written is no commit, whatever it holds.
+            "cat > notes.md <<'EOF'\ngit commit -m \"feat: written by Claude\"\nEOF",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self.check(command), "")
 
 
 class SessionStartTest(unittest.TestCase):

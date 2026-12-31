@@ -4,6 +4,7 @@
 - `--detect`: which tools the machine has: {"playwright": bool, "scrapling": bool, "install": "<command>"}.
 - `--url <address or file> --widths 375,768,1440 --out <dir> [--name page]`: a full-page screenshot
   per width, `<out>/<name>-<width>.png`. Used for the project's own pages and for references.
+  An address that answers 400 or more gets no screenshot and exits 2 (with `--check` it is measured).
 - `--check` (with `--url`): in the same run, measures the page at each width: horizontal scroll,
   text cut off in its box, text contrast below WCAG AA (4.5:1, large text 3:1; a background image
   or gradient behind the text is skipped), and no visible focus after Tab. Exit 1 on a defect.
@@ -189,9 +190,11 @@ def run_pages(url: str, widths: list, out, name: str, check: bool) -> dict:
             for width in widths:
                 page = browser.new_page(viewport={"width": width, "height": 900})
                 try:
-                    page.goto(target_url(url), wait_until="load")
+                    answer = page.goto(target_url(url), wait_until="load")
                 except Exception as error:  # a timeout or a refused address: keep the JSON contract
                     return {**result, "error": f"cannot open {url} at {width} px: {str(error).splitlines()[0]}"}
+                if answer is not None and answer.status >= 400 and not check:
+                    return {**result, "error": f"{url} answered {answer.status}: no screenshot of an error page"}
                 try:  # a page with a websocket or polling never goes idle; settle briefly, then go on
                     page.wait_for_load_state("networkidle", timeout=5000)
                 except Exception:

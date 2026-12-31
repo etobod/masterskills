@@ -139,6 +139,34 @@ class ScenarioRunnerTest(unittest.TestCase):
         self.assertFalse((project / "loc" / "inbox" / "done").exists(), "the answer remains a hot file")
         self.assertEqual(state.read_text(encoding="utf-8"), state_text, "explicit consumption is a later step")
 
+    def test_the_raw_tool_calls_are_kept_and_given_to_the_checks(self):  # 035 B-15
+        lines = ('{"type": "assistant", "message": {}}\n'
+                 '{"type": "result", "total_cost_usd": 0.5, "usage": {"input_tokens": 7}}\n')
+        commands = []
+
+        def reply(cmd, **kwargs):
+            commands.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, stdout=lines, stderr="")
+
+        results = self.work / "results"
+        with (mock.patch.object(run.shutil, "which", return_value="claude"),
+              mock.patch.object(run.subprocess, "run", side_effect=reply), mock.patch.object(run, "RESULTS", results)):
+            total = run.act({"name": "13-x", "steps": ["go"]}, self.work / "13", ROOT, "run")
+        self.assertIn("stream-json", commands[0])
+        self.assertEqual((total["tokens"], total["cost_usd"]), (7, 0.5))
+        self.assertEqual((results / "13-run-step1.jsonl").read_text(encoding="utf-8"), lines)
+        item = {"id": "E1", "text": "", "seeded": False, "cmd": 'cat "$RAW"-step1.jsonl', "expect": '"type": "result"'}
+        with mock.patch.object(run, "RESULTS", results):
+            rows = run.check({"name": "13-x", "items": [item]}, self.work, ROOT, "run")
+        self.assertEqual(rows[0]["status"], "PASS")
+
+    def test_scenarios_12_and_13_need_nobody_to_judge_them(self):  # 035 B-15
+        for number in ("12", "13"):
+            scenario = run.parse(run.find(number))
+            self.assertIsNotNone(scenario["setup"], number)
+            self.assertTrue(scenario["steps"], number)
+            self.assertEqual([item["id"] for item in scenario["items"] if item["cmd"] is None], [], number)
+
     def test_scenario_04_separates_answer_from_explicit_consumption(self):
         scenario = run.parse(run.find("04"))
         self.assertEqual(scenario["steps"][1], "About question 001: use an exclamation mark, not a period.")

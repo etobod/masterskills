@@ -4,7 +4,7 @@ First the review, once: gate `review`, `phase: review`. It fixes nothing. Then `
 
 ## The golden rule
 
-Before any fixing the `judge` weighs every review finding: `fix`, nobody drops it later, or `enough`, recorded and closed. A failing test is never `enough`. One round is a fix and a rerun of what failed: rounds 1–3 alone; before each of rounds 4–6 the `architect` says `continue` or `stuck`. Stuck, or still wrong after round 6: `leftover.py`, and the work goes on. There is no round 7.
+Before any fixing the `judge` weighs every review finding: `fix`, nobody drops it later, or `enough`, recorded and closed. A failing test is never `enough`. One round is a fix and a rerun of what failed: rounds 1–3 alone; before each of rounds 4–6 the `architect` says `continue` or `stuck`. Stuck, or still wrong after round 6: `leftover.py` (`stuck — changed fact`: `pre_user.py changed-fact`), and the work goes on. There is no round 7.
 
 ```sh
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --plan <plan path> --part errors --text "<file:line> — <what is wrong>; judge: <its word and reason>; suggest: <what to do>"

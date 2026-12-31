@@ -2,6 +2,18 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.18 — 2026-12-31
+
+- **Behaviour that is required and missing is always fixed.** The `judge` never calls such a finding `enough` because the code does not show it, and it judges a failing test anew whatever an older note says.
+- **A decision whose facts changed is no fourth round.** The `architect` reports `stuck — changed fact` with the old fact, the new one and the source of both; the question goes to you through `pre_user.py`, not to the leftovers.
+- **Design references are pages really fetched.** The `researcher` collects them with Scrapling first; the built-in web tools step in only when it is missing or could not get the page, and the note says why. `ui_check.py` no longer takes a screenshot of an address that answers with an error.
+- **An unfinished `quick` stops planning and building**, also while it waits for your answer: the start and the resume of the `planner` and the `orchestrator` are denied until `loc-debug` finishes it.
+- **No mention of AI in commits.** `commit_guard` now refuses any mention in the message, the author, a trailer or the message file, not only attribution. Only the message counts: the file name `CLAUDE.md`, a path or a file that merely quotes a commit passes.
+- **A commit you ask for outside a plan takes everything.** The new `ad_hoc_commit.py` commits every current change in one commit and refuses unresolved conflicts.
+- **Changed: `permissions.additionalDirectories` no longer opens a way out of the project.** `write_guard` denies writes there too.
+- Scenarios 12 (`judge` and `architect`) and 13 (design references) are new and automated; `scenarios/run.py` keeps every tool call of a run for its checks.
+- Word budgets raised: the always-loaded rules, `loc-planning` and `loc-orchestrate` `SKILL.md`, `loc-orchestrate` `qa.md`, `architect`, `judge` and `researcher`: these steps are needed in every run.
+
 ## 2.39.17 — 2026-12-31
 
 - **`loc-qa` writes its tests without knowing what the review found.** The new `qa_state.py` hides the review notes and the traceability from the plan's text, opens the findings only after the tests are saved, and records when each was first read. `check_state.py` refuses a finding worked on before that.

@@ -55,7 +55,15 @@ from snapshot import git, snapshot  # noqa: E402
 CONVENTIONAL = re.compile(r"^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([\w./-]+\))?!?: \S")
 NOT_APPROVED = "NOT APPROVED: "
 HOT = re.compile(r"^loc/inbox/\d{3,}-[^/]+\.md$")
-AI_MENTION = re.compile(r"co-authored-by|\bclaude\b|anthropic|\bai\b|\bllm\b|generated (by|with)", re.IGNORECASE)
+AI_MENTION = re.compile(r"co-authored-by|\bclaude\b|anthropic|\bai\b|\bllms?\b|generated (by|with)|chatgpt|openai|"
+                        r"\bcopilot\b|\bgpt-?\d", re.IGNORECASE)
+AI_FILES = re.compile(r"\bCLAUDE(\.local)?\.md\b|(?<!\w)\.claude\b")
+
+
+def ai_mention(message: str) -> str:
+    """The words of the message that mention AI, or ""; the names CLAUDE.md and .claude are files."""
+    found = AI_MENTION.search(AI_FILES.sub("", message))
+    return found.group(0) if found else ""
 
 
 def load_quick(path: Path) -> dict:
@@ -83,7 +91,7 @@ def message_problem(message: str, hot: list, data: dict, project: Path) -> str:
     if not CONVENTIONAL.match(message.removeprefix(NOT_APPROVED)):
         return ("the message must follow Conventional Commits, e.g. 'feat(export): add CSV export', "
                 f"after NOT APPROVED '{NOT_APPROVED}feat(export): add CSV export'")
-    if AI_MENTION.search(message):
+    if ai_mention(message):
         return "the message must not mention AI, a model or Co-authored-by"
     gates = data.get("gates")
     qa = gates.get("qa") if isinstance(gates, dict) else None

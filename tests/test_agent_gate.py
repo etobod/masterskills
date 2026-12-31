@@ -312,6 +312,38 @@ class AgentGateTest(unittest.TestCase):
         self.assert_denied(run_hook(project, self.resume("Input: 014\ncontinue from the note")), "no file 014")
         self.assertNotEqual(decision(run_hook(project, self.resume("Thanks, all done."))), "deny")
 
+    def test_a_quick_comes_before_any_standard_work(self):  # PRD 2.3, 4.6.1
+        project = self.project()
+        (project / "loc" / "inbox" / "016-plan-x.md").write_text(
+            "# 016\n\n**Type:** plan\n**Source:** loc/inbox/014-brainstorm-x.md\n", encoding="utf-8")
+        quick = project / "loc" / "inbox" / "075-quick-export.md"
+        done = project / "loc" / "inbox" / "done" / quick.name
+        done.write_text("# 075\n\n**Status:** done\n", encoding="utf-8")
+        resumes = (self.resume("Input: 014\ncontinue from the note"),
+                   self.resume("Answers: loc/inbox/done/030-question-cache.md\ncontinue from the same state file"))
+        starts = (planner("014"), orchestrator(), {**orchestrator(), "tool_name": "Task"}, *resumes)
+        for data in starts:
+            with self.subTest(finished=data):
+                self.assertNotEqual(decision(run_hook(project, data)), "deny")
+        # Waiting for the user's answer or not: the quick is unfinished while it is in the inbox.
+        for status in ("open", "waiting"):
+            quick.write_text(f"# 075\n\n**Status:** {status}\n", encoding="utf-8")
+            for data in starts:
+                with self.subTest(status=status, data=data):
+                    self.assert_denied(run_hook(project, data), "loc/inbox/075-quick-export.md", "/masterskills:loc-debug")
+        for data in (agent_start("masterskills:debugger", "Quick: loc/inbox/075-quick-export.md"),
+                     agent_start("masterskills:judge", "Findings: x"), agent_start("planner", "Input: 014"),
+                     self.resume("Answer: yes, both rows"), self.resume("Fix the two findings.")):
+            with self.subTest(passes=data):
+                self.assertNotEqual(decision(run_hook(project, data)), "deny")
+
+    def test_the_skills_check_the_quick_before_the_start(self):
+        for name in ("loc-planning", "loc-orchestrate"):
+            text = (ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+            line = next((line for line in text.splitlines() if "loc/inbox/*-quick-*.md" in line), "")
+            self.assertIn("/masterskills:loc-debug", line, name)
+            self.assertLess(text.find("loc/inbox/*-quick-*.md"), text.find("Agent(subagent_type"), name)
+
     def test_a_new_plan_never_goes_to_an_agent_of_an_earlier_one(self):
         project = self.project()
         state = project / "loc" / "state" / "016.json"

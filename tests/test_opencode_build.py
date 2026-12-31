@@ -122,6 +122,14 @@ class OpenCodeBuildTest(unittest.TestCase):
             if "Skill" not in front(path.read_text(encoding="utf-8")):  # qa and orchestrator run skills
                 self.assertIn("Never read the plugin's skills", path.read_text(encoding="utf-8"), path.name)
 
+    def test_only_the_researcher_reaches_the_web(self):  # 035 B-15
+        out = self.built()
+        web = ('  "scrapling_*": allow', "  webfetch: allow", "  websearch: allow")
+        for path in (out / "agents").glob("*.md"):
+            lines = front(path.read_text(encoding="utf-8")).splitlines()
+            with self.subTest(agent=path.stem):
+                self.assertEqual([line for line in web if line in lines], list(web) if path.stem == "researcher" else [])
+
     def test_only_the_orchestrator_and_planner_start_agents(self):
         # The orchestrator and the planner run workers with `task`; code-review is one of them, so no third level.
         out = self.built()

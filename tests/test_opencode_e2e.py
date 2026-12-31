@@ -100,7 +100,7 @@ class OpenCodeHooksTest(unittest.TestCase):
     def test_commit_with_ai_attribution_is_refused(self):
         answer = self.run_tool("bash", {"command": f'git commit --allow-empty -m x -m "{ATTRIBUTION}"',
                                         "description": "commit"})
-        self.assertIn("commits carry no AI attribution", answer)
+        self.assertIn("a commit never mentions AI", answer)
         self.assertEqual(self.commits(), 0)
         self.run_tool("bash", {"command": "git commit --allow-empty -m x", "description": "commit"})
         self.assertEqual(self.commits(), 1)

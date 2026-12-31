@@ -27,7 +27,7 @@ An answered `PRD:` or `Pick:` question whose `**Source:**` names another inbox f
 
 ### An answered `user` file
 
-First `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/planning_resume.py resume --user <NNN>`; `ok: false`: do what `problems` says. `same_plan: false`: an input like any other. `same_plan: true`: the plan that failed its gate goes on, never a new plan: `key` is the key of the run. Check the frame (§2), then resume the same agent with `SendMessage`: `Input: <key>`, `Answered: <user>`, "continue from the note". Only a `SendMessage` that fails (the agent is gone) starts one fresh planner with §3's prompt. The answer alone resumes nothing.
+First `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/planning_resume.py resume --user <NNN>`; `ok: false`: do what `problems` says. `same_plan: false`: an input like any other. `same_plan: true`: the plan that failed its gate goes on, never a new plan: `key` is the key of the run. Check the quick and the frame (§2), then resume the same agent with `SendMessage`: `Input: <key>`, `Answered: <user>`, "continue from the note". Only a `SendMessage` that fails (the agent is gone) starts one fresh planner with §3's prompt. The answer alone resumes nothing.
 
 ### The hidden brainstorm
 
@@ -45,6 +45,8 @@ It names an unplanned hidden brainstorm instead: the same matter → go on with 
 - `## Acceptance criteria`: `- AC-01 (B-01): <a check seen as met or not>`, at least one per decision that changes something.
 
 ## 2. Before the planner
+
+An unfinished quick (`loc/inbox/*-quick-*.md`) comes first: `/masterskills:loc-debug` finishes it; stop, no planner.
 
 1. **The frame**: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`; not `ok`: repair it as `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md` says. Still not `ok`: stop, no planner.
 2. **An open brainstorm**: calling this skill on it accepts its decisions. Only what it leaves open or contradicts is asked, all in one `AskUserQuestion` call, the recommended answer first. Each matter becomes a decision `B-NN`, or moves unchanged to `## Not planned`, marked `(not planned)`. An old `(put off)` becomes that without a question. Then set `**Status:** approved <date>` (date from `date "+%Y-%m-%d"`) and run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/inbox_owner.py --number <NNN> --director`.

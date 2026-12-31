@@ -1,6 +1,6 @@
 # Stuck work and closing what the plan resolved
 
-What is stuck by the golden rule (the `architect` says so before one of rounds 4–6, or round 6 failed; `references/qa.md`) goes to `leftover.py`. Outside a `loc-director` course it lands in the plan's one `U` file, and the user decides. In a course it lands in the plan's stuck file. The director plans and builds a stuck file once more. A plan made from a stuck file that fails again leaves a `U` file, never a second stuck file, and that is the director's sign to stop on this work. `leftover.py` makes that choice; never pick the file yourself.
+What is stuck by the golden rule (the `architect` says so before one of rounds 4–6, or round 6 failed; `references/qa.md`) goes to `leftover.py`; a `stuck — changed fact` is asked with `pre_user.py changed-fact` instead. Outside a `loc-director` course it lands in the plan's one `U` file, and the user decides. In a course it lands in the plan's stuck file. The director plans and builds a stuck file once more. A plan made from a stuck file that fails again leaves a `U` file, never a second stuck file, and that is the director's sign to stop on this work. `leftover.py` makes that choice; never pick the file yourself.
 
 ## Stuck search milestone
 

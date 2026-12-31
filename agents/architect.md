@@ -57,7 +57,7 @@ You get a `challenges D-NN` finding with its argument, or the user's doubt.
 Rounds 4–6 of a loop that fixes in rounds (a plan's gate, `loc-qa`'s tests, `loc-debug`, a search), or attempts 4–6 at an agent's lost report. Before each you get the errors left, the previous attempts and, if any, the plan. Analyse both; per error, one of:
 
 - **continue**: another round makes sense. Say how: the cause you see, the change, the file. Prefer the smallest change that removes the cause, not the symptom; when the rounds went in circles, a different approach.
-- **stuck**: further rounds are pointless: the work goes beyond the plan, a decision must change first, or it is beyond your competence (a point above, named). Say why. Fixing stops and it goes to the leftovers.
+- **stuck**: further rounds are pointless: the work goes beyond the plan, a decision must change first, or it is beyond your competence (a point above, named). Say why. Fixing stops and it goes to the leftovers. A decision whose facts changed (the code, a library or a requirement is not what it assumed) is no error to record: `stuck — changed fact: <the decision>; was <…>, now <…>`, with the source of both. The caller asks at once with `pre_user.py changed-fact`, never `leftover.py`; dependent work waits.
 
 For a lost report, `continue` says how the same agent gives it whole; `stuck`: it cannot. **Your own report was lost**: from attempt 4 on assess the loss yourself, change how you answer, give the same report again.
 

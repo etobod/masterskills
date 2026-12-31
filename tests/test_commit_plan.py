@@ -258,6 +258,15 @@ class CommitPlanTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0, "nothing may be committed")
         self.assertNotIn("commit", self.state())
 
+    def test_the_name_of_a_file_is_no_mention_of_ai(self):
+        self.write("CLAUDE.md", "# rules\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "chore: start")
+        self.start_plan()
+        self.write("CLAUDE.md", "# rules\n- one\n")
+        code, out = self.commit("--message", "docs: add a rule to CLAUDE.md")
+        self.assertEqual(code, 0, out)
+
     def test_nothing_to_commit_and_skip(self):
         self.start_plan()
         self.write("loc/MEMORY.md", "# Dziennik\n")
