@@ -62,7 +62,7 @@ def leftovers(paths, project=None) -> list:
     """The documents an earlier failed restoration left changed."""
     return [f"{shown(path, project)} was left changed by a write that failed; its original is "
             f"{shown(beside(path, '.old'), project)}: run `{COMMAND} restore {shown(path, project)}` first"
-            for path in (Path(p).resolve() for p in paths) 
+            for path in (Path(p).resolve() for p in paths)
             if beside(path, ".old").exists() and current(path) != current(beside(path, ".old"))]
 
 
