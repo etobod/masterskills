@@ -44,26 +44,28 @@ class WalkthroughTest(unittest.TestCase):
         self.assertIn("`Dropped: <its numbers>`", read("skills/loc-init/references/frame.md"))
         self.assertIn("except the numbers in `Dropped:`", read("skills/loc-init/references/draft.md"))
         self.assertLess(text.index("1. Copy the old text"), text.index("2. Change `loc/PATTERNS.md`"))
-        self.assertIn("Only when a `Scope:` line is `Patterns`", step)  # else a plan's review rewrites the notes
+        self.assertIn("Only for the scope `patterns`", step)  # else a plan's review rewrites the notes
         self.assertIn("an entry not shown wrong or useless is `not allowed`", read("agents/judge.md"))
 
     def test_all_tests_run_only_when_the_user_asks(self):
         # loc-qa and loc-debug run only what a change can break: the review is the one place left for the whole set.
         self.assertIn("this one is its own question in the same call", self.skill)
         step = read("skills/loc-review/references/review.md").split("## 5. Run all tests", 1)[1].split("\n## ", 1)[0]
-        for part in ("Only when a `Scope:` line is `Run all tests`", "fixing nothing", "never `rejected`", "**Long commands**", "§6 waits for every result"):
+        for part in ("Only for the scope `run-tests`", "fixing nothing", "never `rejected`", "**Long commands**", "§6 waits for every result"):
             self.assertIn(part, step)
         self.assertIn("only for the scope `Run all tests`", read("agents/reviewer.md"))
 
     def test_each_scope_has_its_own_diff_file(self):  # 033 B-68: all diffs are made before the one agent starts
         skill = (ROOT / "skills" / "loc-review" / "SKILL.md").read_text(encoding="utf-8")
-        self.assertIn("--out loc/review/<NNN or date>-<scope>.diff", skill)
-        self.assertNotIn("<NNN or date>.diff", skill)
+        # review_run.py writes them, one per batch (tests/test_review_run.py); the skill makes none of its own.
+        self.assertIn("review_run.py start", skill)
+        self.assertNotIn("review_diff.py", skill)
+        self.assertIn('f"loc/review/{', read("scripts/review_run.py"))
 
     def test_no_diff_needed_and_the_requirements(self):
         # AC-37
         scope = self.skill.split("  - `Walkthroughs`", 1)[1].split("\n", 1)[0]
-        self.assertIn("skip `review_diff.py` and the empty-diff stop", scope)
+        self.assertIn("No diff: only its name and requirements", scope)
         self.assertIn("the input named (a brainstorm, a plan, a PRD fragment), else `loc/PRD.md`", scope)
         self.assertIn("`CLAUDE.md`", scope)
 

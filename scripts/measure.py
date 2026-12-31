@@ -48,7 +48,7 @@ OVERRIDES = {
     "skills/loc-debug/references/debug.md": 1260,
     "skills/loc-orchestrate/references/qa.md": 925,
     "skills/loc-orchestrate/references/state.md": 855,
-    "skills/loc-review/references/review.md": 975,
+    "skills/loc-review/references/review.md": 1095,
     "agents/qa.md": 625,
     "agents/architect.md": 990,
     "agents/design-critic.md": 800,

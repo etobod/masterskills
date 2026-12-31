@@ -1,21 +1,19 @@
 # {NNN} — {TITLE}
 
 **Type:** review
-**Status:** open
+**Status:** <done, done — no findings, or incomplete>
 **Created:** {DATE}
 **Source:** {SOURCE}
 **Created by:** {BY}
 
 ## Scope
-<what was assessed: range of changes, files, requirements>
+<the original scope and level: per scope its files or range, batches and requirements; files not read, by rule>
 
 ## Findings
-- **[level]** `<file:line>` — <problem> → <proposed fix>
-
-<"No findings" is a valid result.>
+- **[<category>]** `<file:line>` — <problem> → <proposed fix> [<source>] Judge: <verdict> — <reason>
 
 ## Missing coverage
-<only when `**Status:** incomplete`, else remove this section. Per lost report: agent; not checked: <test, directory or batch>; covered: <what>; attempts and last error: <summary>; findings saved without verdicts; Next action: <only the missing part>>
+<only when `**Status:** incomplete`, else no such section. Per missing check: its agent, test, directory or batch; attempts and last error; then what was covered; Next action: `loc-review <this number>`, only the missing part>
 
 ## Resolution
 <empty until handled: the plan that came from this, or the user's decision>

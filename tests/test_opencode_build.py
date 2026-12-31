@@ -381,7 +381,7 @@ console.log(JSON.stringify(report))
             for path in (out / top).rglob("*.md"):
                 self.assertNotIn("py.sh", path.read_text(encoding="utf-8"), path)
         review = (out / "skills" / "loc-review" / "SKILL.md").read_text(encoding="utf-8")
-        self.assertRegex(review, r'\S -B "' + re.escape(out.resolve().as_posix()) + r'/masterskills/scripts/review_diff\.py"')
+        self.assertRegex(review, r'\S -B "' + re.escape(out.resolve().as_posix()) + r'/masterskills/scripts/review_run\.py"')
 
     def test_divergent_choices_translate_unchanged(self):
         # plan 86: the new scripts and the critic's divergent mode need nothing of their own in OpenCode.

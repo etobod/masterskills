@@ -2,6 +2,15 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.14 — 2026-12-31
+
+- **`loc-review` splits a large review by itself.** A scope of over 150 files is cut into parts by directory, reviewed one after another by one `reviewer`, with one merged list and one `review` file. It no longer asks you to narrow the scope or writes a file per directory. The new `review_run.py` makes the parts and their diffs.
+- **A cut review goes on where it stopped.** Every finished check, finding and verdict is saved in `loc/state/review/` before the next part starts, and none is done twice.
+- **An incomplete review is never clean.** A lost critic, or a test layer with no command, no tests, no start, no result or over the time limit, gives `Status: incomplete` with `## Missing coverage`, also with no findings. `loc-review <NNN>` finishes only that, in the same file, without asking for the scope or the level.
+- **The `judge` gets every finding.** The `reviewer` merges duplicates and marks what the code contradicts, but drops nothing. A question or a challenged decision goes to the `architect` first.
+- **Named files are reviewed whole**, not only their uncommitted changes. An empty scope no longer stops the others; when all are empty the review ends with `Status: stopped: empty scope` and no file.
+- Word budget of the `loc-review` procedure `review.md` raised to 1095: saving, going on and finishing are steps of every review.
+
 ## 2.39.13 — 2026-12-31
 
 - **`loc-director` finishes an open bug run first.** The new `director_work.py` looks for unfinished `quick` files before the table and before every step. One that another running session works on is waited for; one that was cut is resumed before any other work; one that cannot go on becomes a question asked at once. Whether a session still runs is read from `claude agents --json`, never guessed from the file.

@@ -300,7 +300,7 @@ STARTERS = {
     "skills/loc-init/references/frame.md": ("loc/tmp/frame-lost.md", "never a second framer"),
 }
 WORKERS = {
-    "agents/planner.md": "your note", "agents/orchestrator.md": "the state file", "agents/reviewer.md": "your note",
+    "agents/planner.md": "your note", "agents/orchestrator.md": "the state file", "agents/reviewer.md": "the run",
     "agents/debugger.md": "the quick", "agents/qa.md": "loc/state/<NNN>.json",
 }
 
