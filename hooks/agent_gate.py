@@ -14,6 +14,10 @@ untouched. Denies when:
   - (planner) the prompt's `Input:` line names no inbox number, or no file has it: every input is an inbox
     file, a text or a talk too (`loc-planning` makes a hidden brainstorm of it first);
   - (planner) the input is a question without an answer, or a plan not marked `needs rework`;
+  - (planner) the input is a review without `**Status:** done`: an incomplete one is finished first. One closed by
+    planning passes only while the note of its own run, `loc/state/plan-<key>.md`, is there;
+  - (planner) the input is the answered `user` file of a plan with a failed gate, or that plan's own input while its
+    note still waits (`**Stopped:** the answer in <user file>`): `planning_resume.py resume` goes on with that plan;
   - (planner) the input brainstorm is still `**Status:** open`: a plan stands on what the user approved;
   - (planner) the input is a hidden brainstorm that does not hold the user's words: a decision with neither a
     quote nor `(assumption)`, or no acceptance criteria;
@@ -44,6 +48,7 @@ from check_plan import source_numbers  # noqa: E402
 from frame_draft import ANY_NUMBER, FACT_HELP, fact_problems, hidden_problems, inbox_file, kind_of, ownership_problem  # noqa: E402
 from inbox_summary import answered, is_hidden, open_prd_questions  # noqa: E402
 from migrate import FORMAT, read_format  # noqa: E402
+from planning_resume import Refused, failed_gate  # noqa: E402
 
 GATED = ("masterskills:planner", "masterskills:orchestrator")
 INPUT = re.compile(r"(?m)^Input:[ \t]*([\w.-]+)[ \t]*$")
@@ -87,6 +92,25 @@ def plan_depends(project: Path, prompt: str, source: str) -> bool:
     return token is None or bool(plan_token and plan_token.group(1) == token.group(1))
 
 
+WAITS = re.compile(r"(?m)^\*\*Stopped:\*\* the answer in (\S+-user-\S+)[ \t]*$")
+REVIEW_STATUS = re.compile(r"(?m)^\*\*Status:\*\*[ \t]*(.*?)[ \t]*$")
+
+
+def review_problem(project: Path, path: Path, text: str, key: str):
+    """Why a review is no planning input (PRD 4.2.1: only `Status: done`), or None."""
+    found = REVIEW_STATUS.search(text)
+    status = found.group(1) if found else ""
+    if re.match(r"done\b", status):
+        return None
+    if status.startswith("closed") and (project / "loc" / "state" / f"plan-{key}.md").is_file():
+        return None
+    said = f"has the status `{status}`" if found else "has no `**Status:**`"
+    help_ = ("it was planned already." if status.startswith("closed") else
+             f"/masterskills:loc-review {key} finishes an incomplete one. One written before that status existed, "
+             "whole and without `## Missing coverage`: set it to `done`.")
+    return f"{path.name} {said}; only a review with `Status: done` is planned: {help_}"
+
+
 def input_problem(project: Path, key):
     """Why the planner's input is nothing to plan from yet, or None."""
     if not key or not key.isdigit():
@@ -103,6 +127,21 @@ def input_problem(project: Path, key):
             return f"{path.name} has no answer yet: ask the user, record it (core rule 8), then start the planner."
         if problem := ownership_problem(path):
             return problem
+    if kind == "user" and path.parent.name == "inbox":
+        try:
+            plan = failed_gate(project, path)
+        except Refused as refusal:
+            return str(refusal)
+        if plan:
+            return (f"{path.name} answers the failed gate of {plan.name}: no second plan. Run scripts/planning_resume.py "
+                    f"resume --user {key} and start with the `key` it prints (skills/loc-planning/SKILL.md §1).")
+    note = project / "loc" / "state" / f"plan-{key}.md"
+    waits = WAITS.search(note.read_text(encoding="utf-8", errors="replace")) if note.is_file() else None
+    if waits:
+        return (f"a plan from {path.name} failed its gate and waits for the answer in {waits.group(1)}. Answered: run "
+                "scripts/planning_resume.py resume --user <its number> first. The user gave that plan up: delete the note.")
+    if kind == "review":
+        return review_problem(project, path, text, key)
     if kind == "plan" and not frame.REWORK.search(text):
         return (f"{path.name} is a plan already: masterskills:loc-orchestrate builds it. Only one marked "
                 "`**Status:** needs rework` is planned again.")

@@ -5,7 +5,7 @@
     frame_draft.py check    --key <NNN>                    list the changes, refuse one without a valid basis
     frame_draft.py reviewed --key <NNN> --by architect|judge
     frame_draft.py apply    --key <NNN> --plan <NNN> [<NNN>…]   write both real files, or neither
-    frame_draft.py discard  --key <NNN>                    drop the copies (no plan came of it)
+    frame_draft.py discard  --key <NNN>                    drop the copies (no plan came of it, none waits for an answer)
 
 `<key>` is the inbox number of the planning run's input. The copies are `loc/state/draft-<key>/PRD.draft.md`
 and `CLAUDE.draft.md`; never `CLAUDE.md`, which Claude Code would load as instructions. The planner edits the
@@ -666,7 +666,7 @@ def plan_problems(project: Path, key: str, number: str) -> tuple:
     if key not in ANY_NUMBER.findall(source.group(1) if source else ""):
         problems.append(f"{path.name}: its Source does not name the input {key}")
     if re.search(r"(?m)^\*\*Status:\*\*.*gate failed", text):
-        problems.append(f"{path.name} did not pass its gate: the files stay as they are (discard)")
+        problems.append(f"{path.name} did not pass its gate: the files stay as they are until it does")
     if not gate_rounds(text):
         problems.append(f"{path.name}: ## Plan gate records no round, the gate comes first")
     result = check_plan.check(text)

@@ -235,6 +235,13 @@ class PlanGateTriageTest(unittest.TestCase):
         pm = read("agents/pm.md")
         for marker in ("`deferred`", "`stuck`", "`review`", "`question`", "`user`", "`## Resolution`", "`U`"):
             self.assertIn(marker, pm)
+    def test_pm_leaves_an_incomplete_review_out(self):  # 035 B-11
+        pm = read("agents/pm.md")
+        self.assertIn("a `review` only with `**Status:** done`", pm)
+        self.assertIn("Any other review is no work yet: leave it out entirely", pm)
+        self.assertIn("`U` or unanswered files wait for the user", pm)
+        self.assertIn("No changes: say so and give no command", pm)
+
     def test_pm_routes_answers_by_source_and_active_state(self):
         pm = read("agents/pm.md")
         self.assertIn("an answered file whose `**Source:**` plan has active state (`phase` other than `done`)", pm)

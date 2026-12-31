@@ -398,6 +398,11 @@ class SkillTest(unittest.TestCase):
             self.assertIn(part, crash)
         self.assertLess(skill.index("director_work.py status"), skill.index("Call `pm`"))
 
+    def test_only_a_complete_review_is_planned(self):  # 035 B-11
+        skill = (ROOT / "skills" / "loc-director" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("`review` with `**Status:** done`", skill)
+        self.assertIn("an `incomplete` one goes on with `/masterskills:loc-review <NNN>`", skill)
+
     def test_a_file_only_question_is_never_asked_later(self):
         skill = (ROOT / "skills" / "loc-director" / "SKILL.md").read_text(encoding="utf-8")
         run = skill.split("## 3. Run it", 1)[1].split("\n## ", 1)[0]

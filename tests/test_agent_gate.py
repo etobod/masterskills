@@ -155,6 +155,55 @@ class AgentGateTest(unittest.TestCase):
                 else:
                     self.assertNotEqual(decision(output), "deny")
 
+    def test_only_a_complete_review_is_input(self):  # 035 B-11
+        review = "# 021 — x\n\n**Type:** review\n{}**Source:** conversation\n\n## Findings\n- none\n"
+        resume = {"tool_name": "SendMessage", "tool_input": {
+            "to": "a1", "message": "Input: 021\nAnswered: loc/inbox/022-question-x.md\ncontinue from the note"}}
+        cases = (("**Status:** done\n", ""), ("**Status:** done — no findings\n", ""),
+                 ("**Status:** incomplete\n", "loc-review 021"), ("", "no `**Status:**`"),
+                 ("**Status:** open\n", "`open`"), ("**Status:** not done\n", "`not done`"))
+        for status, phrase in cases:
+            for call in (planner("021"), resume):
+                with self.subTest(status=status, tool=call["tool_name"]):
+                    project = self.project(inputs=())
+                    path = project / "loc" / "inbox" / "021-review-x.md"
+                    path.write_text(review.format(status), encoding="utf-8")
+                    before = path.read_bytes()
+                    output = run_hook(project, call)
+                    if phrase:
+                        self.assert_denied(output, "021-review-x.md", phrase, "Status: done")
+                    else:
+                        self.assertNotEqual(decision(output), "deny")
+                    self.assertEqual(path.read_bytes(), before)
+
+    def test_a_closed_review_is_input_only_of_the_run_that_closed_it(self):  # 035 B-11
+        project = self.project(inputs=())
+        (project / "loc" / "inbox" / "done" / "021-review-x.md").write_text(
+            "# 021 — x\n\n**Type:** review\n**Status:** closed 2026-12-31\n", encoding="utf-8")
+        self.assert_denied(run_hook(project, planner("021")), "`closed 2026-12-31`")
+        (project / "loc" / "state" / "plan-021.md").write_text("# Planning note 021\n", encoding="utf-8")
+        self.assertNotEqual(decision(run_hook(project, planner("021"))), "deny")
+
+    def test_the_answer_to_a_failed_gate_starts_no_second_plan(self):  # 035 B-11
+        project = self.project(inputs=())
+        inbox, note = project / "loc" / "inbox", project / "loc" / "state" / "plan-014.md"
+        (inbox / "done" / "014-brainstorm-x.md").write_text(BRAINSTORM, encoding="utf-8")
+        (inbox / "016-plan-1-easy-x.md").write_text(
+            "# 016 — x\n\n**Status:** open — gate failed\n**Source:** loc/inbox/done/014-brainstorm-x.md\n", encoding="utf-8")
+        user = inbox / "019-U-user-plan-016.md"
+        text = "# 019 — x\n\n**Type:** user\n**Source:** loc/inbox/016-plan-1-easy-x.md\n\n## Resolution\n{}\n"
+        user.write_text(text.format("<empty until answered>"), encoding="utf-8")
+        note.write_text("# Planning note 014\n\n**Stopped:** the answer in loc/inbox/019-U-user-plan-016.md\n", encoding="utf-8")
+        self.assert_denied(run_hook(project, planner("014")), "019-U-user-plan-016.md", "planning_resume.py resume")
+        user.write_text(text.format("Yes (2026-12-31)"), encoding="utf-8")
+        user.rename(inbox / "019-user-plan-016.md")
+        self.assert_denied(run_hook(project, planner("019")), "016-plan-1-easy-x.md", "planning_resume.py resume --user 019")
+        self.assert_denied(run_hook(project, planner("014")), "planning_resume.py resume")  # the answer alone resumes nothing
+        note.write_text("# Planning note 014\n\n**Resumed:** loc/inbox/019-user-plan-016.md, gate lines 6\n", encoding="utf-8")
+        for call in (planner("014"), {"tool_name": "SendMessage", "tool_input": {
+                "to": "a1", "message": "Input: 014\nAnswered: loc/inbox/019-user-plan-016.md\ncontinue from the note"}}):
+            self.assertNotEqual(decision(run_hook(project, call)), "deny")
+
     def test_a_hidden_brainstorm_holds_the_users_words(self):  # B-61
         project = self.project()
         path = project / "loc" / "inbox" / "014-brainstorm-x.md"

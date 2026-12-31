@@ -2,6 +2,15 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.15 — 2026-12-31
+
+- **Your answer to a failed plan gate goes on with the same plan.** `loc-planning <number of the user file>` corrects that plan, with its note, its used rounds and its lost-report counters, through the new `planning_resume.py`. A second plan is never made. With all six rounds used the gate runs once more, without a new round of fixes.
+- **A passed gate opens the plan** and archives your answer. Another failure gives you the same `user` file back with the issues left now; the earlier errors and answers stay in it, quoted.
+- **Nothing is chosen for you when it is unclear.** A missing plan or note, two plans, two open `user` files or a plan already being built is refused with what to do, and no file is changed.
+- **Only a finished review is planned.** `loc-planning`, the start gate, the `pm` and `loc-director` leave out a `review` that is `incomplete` or has no status; `loc-review <NNN>` finishes it. A review written by an older version without a status needs `**Status:** done`.
+- **`agent_gate` guards it**: no planner starts from the `user` file of a failed gate as if it were new work, nor from that plan's input while the answer is awaited.
+- Word budgets raised: `loc-planning` `SKILL.md`, `plan.md` and `prd.md`, and `loc-director` `SKILL.md`: which input goes on with an old plan is decided in every run.
+
 ## 2.39.14 — 2026-12-31
 
 - **`loc-review` splits a large review by itself.** A scope of over 150 files is cut into parts by directory, reviewed one after another by one `reviewer`, with one merged list and one `review` file. It no longer asks you to narrow the scope or writes a file per directory. The new `review_run.py` makes the parts and their diffs.
