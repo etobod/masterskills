@@ -16,7 +16,8 @@ at the top of the diff file and an entry in `skipped`.
 
     review_diff.py --from <rev|empty> [--to <rev>] --out loc/review/018.diff [--paths a.py b/] [--exclude tests/]
 
-Prints JSON {"from", "to", "out", "files", "skipped", "empty"}. Exit 0, or 2 when git fails.
+Prints JSON {"from", "to", "out", "selected", "files", "skipped", "empty"}; `selected` is every changed
+file in the paths asked for: each is in `files` or in `skipped`. Exit 0, or 2 when git fails.
 """
 
 import argparse
@@ -116,6 +117,28 @@ def head_exists(project: Path) -> bool:
         return False
 
 
+def start_point(project: Path, start: str) -> str:
+    """`start`, or the empty tree: always for `empty`, for HEAD when there are no commits yet."""
+    if start == "empty" or (start == "HEAD" and not head_exists(project)):
+        return git(["hash-object", "-t", "tree", "--stdin"], project, stdin="")
+    return start
+
+
+def selected_files(project: Path, start: str, end: str, paths: list = None, exclude: list = ()) -> list:
+    scope = ["--", *(paths or ["."]), ":!loc", *(f":!{path}" for path in exclude)]
+    return git(["-c", "core.quotePath=false", "diff", "--name-only", start, end, *scope], project).splitlines()
+
+
+def diff_text(project: Path, start: str, end: str, files: list) -> str:
+    """In groups of files, so no command line grows with the project."""
+    return "".join(git(["diff", start, end, "--", *(f":(literal){path}" for path in files[i:i + BATCH])],
+                       project, strip=False) for i in range(0, len(files), BATCH))
+
+
+def skipped_lines(skipped: list) -> str:
+    return "".join(f"skipped: {item['file']} ({item['size']}, {item['reason']})\n" for item in skipped)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--project", type=Path,
@@ -134,27 +157,20 @@ def main() -> int:
     out = args.out if args.out.is_absolute() else project / args.out
     try:
         end = args.end or snapshot(project)
-        if args.start == "empty" or (args.start == "HEAD" and not head_exists(project)):
-            # No commits yet: everything in the project is the change.
-            args.start = git(["hash-object", "-t", "tree", "--stdin"], project, stdin="")
-        scope = ["--", *(args.paths or ["."]), ":!loc", *(f":!{path}" for path in args.exclude)]
-        files = git(["-c", "core.quotePath=false", "diff", "--name-only", args.start, end, *scope],
-                    project).splitlines()
-        skipped = skipped_files(project, end, files)
+        args.start = start_point(project, args.start)
+        selected = selected_files(project, args.start, end, args.paths, args.exclude)
+        skipped = skipped_files(project, end, selected)
         left_out = {item["file"] for item in skipped}
-        files = [path for path in files if path not in left_out]
-        # The kept files in batches, so no command line grows with the project.
-        diff = "".join(git(["diff", args.start, end, "--", *(f":(literal){path}" for path in files[i:i + BATCH])],
-                           project, strip=False) for i in range(0, len(files), BATCH))
-        header = "".join(f"skipped: {item['file']} ({item['size']}, {item['reason']})\n" for item in skipped)
+        files = [path for path in selected if path not in left_out]
+        diff = diff_text(project, args.start, end, files)
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_bytes((header + diff).encode("utf-8"))
+        out.write_bytes((skipped_lines(skipped) + diff).encode("utf-8"))
     except (RuntimeError, OSError) as error:
         print(json.dumps({"ok": False, "error": str(error)}))
         return 2
     print(json.dumps({"from": args.start, "to": end, "out": out.relative_to(project).as_posix()
                       if out.is_relative_to(project) else out.as_posix(),
-                      "files": files, "skipped": skipped, "empty": not files}, indent=2))
+                      "selected": selected, "files": files, "skipped": skipped, "empty": not files}, indent=2))
     return 0
 
 

@@ -271,13 +271,45 @@ class LeanReviewTest(unittest.TestCase):
     def test_a_bare_review_asks_what_to_cover(self):
         review = self.read("skills/loc-review/SKILL.md")
         for part in ("**No range, paths or requirements**", "`AskUserQuestion`",
-                     "To review everything (recommended), tick all four", "one `review` file", "`Whole product`: `--from empty --exclude <test paths>`",
-                     "`Whole test suite`: `--from empty --paths <test paths>`", "can it fail on wrong code",
-                     "first says how many files `files` holds", "`**/tests/`",
-                     "`Whole test suite` says the project has no tests and stops",
+                     "To review everything (recommended), tick all four", "one `review` file", "`Whole product`: `\"from\": \"empty\", \"exclude\": [<test paths>]`",
+                     "`Whole test suite`: `\"from\": \"empty\", \"paths\": [<test paths>]`", "can it fail on wrong code",
+                     "Say how many files and batches each scope has", "name the `unmatched` paths", "`**/tests/`",
+                     "`Whole test suite` says the project has no tests and is left out",
                      "else, when requirements were named, everything uncommitted from `HEAD`",
-                     "over 150, ask with `AskUserQuestion`", "[--exclude <paths>]"):
+                     "over 150 files into batches itself: never ask the user to narrow it",
+                     "the named paths, whole (`\"from\": \"empty\", \"paths\"`)"):
             self.assertIn(part, review)
+
+    def test_a_review_goes_on_from_its_run(self):  # 035 B-10
+        skill = self.read("skills/loc-review/SKILL.md")
+        for part in ("argument-hint: \"[<NNN> | plan <NNN>", "review_run.py resume --review <NNN>",
+                     "scope and level are the saved ones, ask nothing", "review_run.py start --scopes loc/tmp/review-scopes.json",
+                     "An empty scope (only `loc/` changed) does not stop the others",
+                     "`Status: stopped: empty scope`; no agent, no file", 'prompt: "Run: <run>', "One agent for the whole review"):
+            self.assertIn(part, skill)
+        steps = self.read("skills/loc-review/references/review.md")
+        for part in ("one batch at a time", "never repeated", "with `done` before the next part starts",
+                     "once for the whole review, after the last batch", "review_run.py finish --run <run>",
+                     "never create one by hand or per batch", "a resumed one moves to `loc/inbox/done/`"):
+            self.assertIn(part, steps)
+        merge = steps.split("## 6. Merge", 1)[1].split("\n## ", 1)[0]
+        for part in ("duplicates merged (`merge`) before the judge", "both go to the judge", "None is dropped",
+                     "in one call", "`pre_user.py`"):
+            self.assertIn(part, merge)
+        agent = self.read("agents/reviewer.md")
+        self.assertIn("none is dropped, the `judge` gets every one", agent)
+        self.assertNotIn("is dropped,", agent.replace("none is dropped,", ""))
+
+    def test_the_readme_and_the_template_tell_of_batches_and_resume(self):  # 035 B-10
+        row = next(l for l in self.read("README.md").splitlines() if l.startswith("| `loc-review` |"))
+        for part in ("over 150 files", "one after another", "one merged review", "`loc-review <NNN>`", "only what is missing"):
+            self.assertIn(part, row)
+        agent = next(l for l in self.read("README.md").splitlines() if "| **Reviewer** |" in l)
+        self.assertIn("saves each part", agent)
+        template = self.read("templates/loc/inbox/review.md")
+        for part in ("done — no findings, or incomplete", "original scope and level", "## Missing coverage",
+                     "`loc-review <this number>`, only the missing part"):
+            self.assertIn(part, template)
 
     def test_tests_are_reviewed_as_tests(self):
         # A review of a real project found tests comparing with literals copied from the source and

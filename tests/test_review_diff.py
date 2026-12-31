@@ -44,6 +44,8 @@ class SkippedFilesTest(unittest.TestCase):
                                    "schema/types.py": "Generated: in CLAUDE.md",
                                    "vendor/out.js": "linguist-generated"})
         self.assertIn("app.py", result["files"])
+        # Every selected file is accounted for: read, or named with its reason (035 B-10).
+        self.assertEqual(sorted(result["selected"]), sorted(result["files"] + list(reasons)))
         for name in reasons:
             self.assertNotIn(name, result["files"])
             self.assertNotIn(f"+++ b/{name}", diff)

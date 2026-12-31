@@ -224,8 +224,12 @@ class PlanGateTriageTest(unittest.TestCase):
     def test_review_file_waits_for_the_director(self):
         standalone = read("skills/loc-review/references/review.md").split("## 7. Report to inbox")[1].split("## 8.")[0]
         self.assertNotIn("the user decides", standalone)
-        for marker in ("`judge`", "no `U`", "escalat"):
+        for marker in ("`judge`", "no `U`"):
             self.assertIn(marker, standalone)
+        merge = read("skills/loc-review/references/review.md").split("## 6. Merge")[1].split("## 7.")[0]
+        for marker in ("`question`", "`challenges D-NN`",
+                       "`pre_user.py`", "the `architect` agent, then the `judge`", "else a `question` file"):
+            self.assertIn(marker, merge)
 
     def test_pm_orders_inbox_work_with_plans(self):
         pm = read("agents/pm.md")
