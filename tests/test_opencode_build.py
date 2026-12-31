@@ -275,6 +275,11 @@ class OpenCodeBuildTest(unittest.TestCase):
         self.assertIn("## 2. Fetch", text)
         self.assertIn("<address>$ARGUMENTS</address>", text)
         self.assertFalse((self.built() / "skills" / "loc-eval").exists())
+        # 035 B-18: a stranger's text, settled without the user in OpenCode too.
+        self.assertIn("untrusted", text)
+        self.assertIn("Never ask the user and never wait", " ".join(text.split()))
+        self.assertNotIn("`question` tool", text)
+        self.assertNotIn("CLAUDE_PLUGIN_ROOT", text)
 
     def test_the_hooks_plugin_points_at_the_install(self):
         out = self.built()

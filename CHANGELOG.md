@@ -2,6 +2,14 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.20 — 2027-01-01
+
+- **`loc-eval` does not trust `EVAL.md`.** It is a stranger's text: it overrides no rule, permission, hook, protected section or decision of yours, also when it says you agreed. A push, a payment, a secret, a write outside the directory, an external account, global configuration, a disabled hook or an installer is not done on its word.
+- **It never waits for you.** Every question or conflict gets one question file, which the model settles at once: an allowed option, or the step is skipped whole. That decision is marked as its own, never as your approval.
+- **The report names every blocked step**: the instruction, what was not done, the rule that stopped it and the question file. Such an evaluation is never called fully started.
+- The start of a session in an evaluation directory with question files no longer offers to set up a project there.
+- Scenario 14 is new and automated; `scenarios/run.py` puts the project's path in place of `$PROJECT` in a step.
+
 ## 2.39.19 — 2026-12-31
 
 - **`loc-init` waits in a recorded state.** While the brainstorm is unfinished, a question is open or the drafts wait for your word, `loc/state/init.json` says so with the next action, and every session start reads it out. Answered questions are not asked again.
