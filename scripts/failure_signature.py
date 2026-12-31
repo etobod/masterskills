@@ -51,7 +51,7 @@ FIELDS = (
 LABELS = {label: key for key, label, _ in FIELDS}
 DEBUG_ONLY = ("quick_item", "ruled_out", "test_text")
 OPTIONAL = ("message",)  # an assertion may fail without one
-DEBUG_SOURCE = "loc-debug"
+DEBUG_SOURCE = ("quick ", "loc-debug")  # the second: files of older runs
 HOT_NAME = re.compile(r"\d{3,}-(?:U-)?(?:user|stuck)-[^/\\]+\.md$")
 
 ANSI = re.compile(r"(?:\x1b|\^\[)\[[0-9;?]*[A-Za-z]")  # `gh` prints the escape character as `^[`

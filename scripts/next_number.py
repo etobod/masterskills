@@ -43,7 +43,7 @@ from inbox_summary import is_hidden, read_title  # noqa: E402
 
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES = PLUGIN_ROOT / "templates" / "loc" / "inbox"
-TYPES = ["brainstorm", "plan", "question", "deferred", "review", "stuck", "user"]
+TYPES = ["brainstorm", "plan", "question", "deferred", "review", "stuck", "user", "quick"]
 USER_TYPES = {"question", "brainstorm", "user"}  # always wait for the user when created
 NUMBER = re.compile(r"^(\d{3,})-")
 BRAINSTORM = re.compile(r"^\d{3,}-(?:U-)?brainstorm-")

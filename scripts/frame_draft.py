@@ -26,8 +26,8 @@ Two keys need no plan gate, only both reviews:
 - the number of an answered `question` about a decision whose facts changed. `apply --plan <NNN>` names the running
   plan the question is about (it keeps its gate and gets the old wording); a question about no plan: no `--plan`,
   and the question file keeps the old wording.
-- `debug-<bug>`, for loc-debug: the basis is `user: "<words>"`, word for word from the report in
-  `loc/tmp/debug-<bug>.md`; no `--plan`, and that note keeps the old wording.
+- the number of an open `quick`, for loc-debug: the basis is `user: "<words>"`, word for word from its `## Report`; no
+  `--plan`, and the quick keeps the old wording. (`debug-<bug>` with `loc/tmp/debug-<bug>.md`: a run of an older version.)
 
 Prints JSON with `ok`; exit 0 when `ok`, 1 when refused, 2 on a wrong call.
 """
@@ -94,8 +94,21 @@ def draft_dir(project: Path, key: str) -> Path:
     return project / "loc" / "state" / f"draft-{key}"
 
 
-def debug_note(project: Path, key: str) -> Path:
-    return project / "loc" / "tmp" / f"{key}.md"
+def debug_note(project: Path, key: str):
+    """The file of a loc-debug run: the quick `key`, or the note of an older run; None for any other input."""
+    if DEBUG.fullmatch(key):
+        return project / "loc" / "tmp" / f"{key}.md"
+    path = inbox_file(project, key)
+    return path if path and kind_of(path) == "quick" else None
+
+
+def reported(note: Path) -> str:
+    """The user's words in it: a quick holds them quoted under `## Report`, beside the agent's own notes."""
+    text = read(note)
+    if kind_of(note) != "quick":
+        return text
+    report = check_plan.sections_of(text).get("Report", [])
+    return "\n".join(line[1:] for line in report if line.startswith(">"))
 
 
 def drop(folder: Path) -> None:
@@ -460,12 +473,12 @@ def origins(project: Path, path) -> list:
 
 def weigh(project: Path, key: str, basis: str) -> tuple:
     """(strength, problem): `user` for the user's own word, `assumption`, `finding`, or None with the problem."""
-    if DEBUG.fullmatch(key):
+    if note := debug_note(project, key):
         said = REPORTED.match(basis.strip())
         if not said:
             return None, 'in loc-debug the basis is the user\'s report: `user: "<their words>"`'
-        if " ".join(said["words"].split()) not in " ".join(read(debug_note(project, key)).split()):
-            return None, f"these words are not in {debug_note(project, key).name}: quote the report word for word"
+        if " ".join(said["words"].split()) not in " ".join(reported(note).split()):
+            return None, f"these words are not in {note.name}: quote the report word for word"
         return "user", None
     tokens = BASIS.findall(DATE.sub("", basis.split(" — ")[0]))
     if not tokens:
@@ -621,8 +634,8 @@ def reviewed(project: Path, key: str, by: str) -> dict:
 
 def without_gate(project: Path, key: str, plans: list) -> tuple:
     """(whether the set needs no plan gate, the file that gets the old wording, problems)."""
-    if DEBUG.fullmatch(key):
-        return True, debug_note(project, key), ["loc-debug has no plan: no --plan"] if plans else []
+    if note := debug_note(project, key):
+        return True, note, ["loc-debug has no plan: no --plan"] if plans else []
     question = inbox_file(project, key)
     if not question or kind_of(question) != "question":
         return False, None, []
@@ -754,7 +767,7 @@ def main() -> int:
     parser.add_argument("--project", type=Path, default=Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()))
     args = parser.parse_args()
     if not re.fullmatch(r"\d{3,}", args.key) and not DEBUG.fullmatch(args.key):
-        parser.error("--key: the inbox number of the input, e.g. 014, or debug-<bug> in loc-debug")
+        parser.error("--key: the inbox number of the input, e.g. 014; in loc-debug the number of its quick")
     project = args.project.resolve()
     check_plan.PROJECT = project
     if args.command == "reviewed" and not args.by:

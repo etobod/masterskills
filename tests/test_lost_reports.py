@@ -295,13 +295,13 @@ STARTERS = {
     "skills/loc-planning/SKILL.md": ("loc/state/plan-<key>.md", "never a second planner"),
     "skills/loc-orchestrate/SKILL.md": ("loc/state/<NNN>.json", "never start a second orchestrator"),
     "skills/loc-review/SKILL.md": ("loc/tmp/review-", "never a second reviewer"),
-    "skills/loc-debug/SKILL.md": ("loc/tmp/debug-", "never a second debugger"),
+    "skills/loc-debug/SKILL.md": ("loc/inbox/<NNN>-quick-<slug>.md", "never a second debugger"),
     "skills/loc-diagram/SKILL.md": ("loc/tmp/diagram-", "never a second diagrammer"),
     "skills/loc-init/references/frame.md": ("loc/tmp/frame-lost.md", "never a second framer"),
 }
 WORKERS = {
     "agents/planner.md": "your note", "agents/orchestrator.md": "the state file", "agents/reviewer.md": "your note",
-    "agents/debugger.md": "your note", "agents/qa.md": "loc/state/<NNN>.json",
+    "agents/debugger.md": "the quick", "agents/qa.md": "loc/state/<NNN>.json",
 }
 
 

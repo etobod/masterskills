@@ -172,6 +172,9 @@ class ArchitectFirstTest(unittest.TestCase):
             for line in path.read_text(encoding="utf-8").splitlines():
                 if "--type question" in line:
                     found += 1
+                    # What a bug needs to be reproduced is a fact only the user has: nobody recommends an answer (PRD 4.6.1).
+                    if '--source "quick <NNN>" --by loc-debug' in line:
+                        continue
                     # Who recommends: the architect, or the judge when no document says what is correct.
                     self.assertRegex(line, r'--by ("<?architect \(|judge|"judge)',
                                      f"{path.relative_to(ROOT)}: {line[:80]}")

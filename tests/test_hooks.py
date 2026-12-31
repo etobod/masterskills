@@ -459,6 +459,18 @@ class SessionStartTest(unittest.TestCase):
         self.assertIn("brainstorm/question/user", ownership)
         self.assertIn("--director", ownership)
 
+    def test_an_unfinished_quick_and_its_answer_name_loc_debug(self):  # PRD 4.6.1, 4.6.6
+        project = scratch_dir(self)
+        inbox = project / "loc" / "inbox"
+        (inbox / "done").mkdir(parents=True)
+        (inbox / "031-quick-x.md").write_text("# 031 — X\n\n**Status:** open\n", encoding="utf-8")
+        (inbox / "032-question-y.md").write_text("# 032 — Y\n\n**Source:** quick 031\n\n## Resolution\nYes\n", encoding="utf-8")
+        lines = self.context(project).splitlines()
+        for number in ("031-quick", "032-question"):
+            line = next(line for line in lines if number in line)
+            self.assertIn("/masterskills:loc-debug", line)
+        self.assertIn("unfinished", next(line for line in lines if "031-quick" in line))
+
     def test_runs_on_a_resumed_session(self):
         hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
         matchers = [g["matcher"] for g in hooks["SessionStart"]

@@ -39,7 +39,7 @@ Checks, in order:
     plan (`**Replanned:** NNN`) has `**Approved by user:** <date> — <words>`;
   - with `--ready` (before execution): `## Plan gate` records a round, the
     input file named in `**Source:**` is no longer open in `loc/inbox/`, and
-    the plan is not `**Status:** needs rework` (an older format's plan,
+    the plan is not `**Paused:**` by a `quick` and not `**Status:** needs rework` (an older format's plan,
     reworked by `loc-planning <NNN>` first);
   - the file name gives the queue group and the difficulty,
     `NNN-plan-<group>-<easy|medium|hard>-<topic>.md` (`scripts/plan_queue.py`),
@@ -265,6 +265,10 @@ def check_ready(text: str, issues: list) -> None:
     if status:
         issues.append({"line": 0, "problem": f"{status.group(0).strip()}: the plan was written for an older "
                        "loc/ format; rework it first: /masterskills:loc-planning <its number>"})
+    paused = re.search(r"^\*\*Paused:\*\*.*$", text, re.MULTILINE)
+    if paused:
+        issues.append({"line": 0, "problem": f"{paused.group(0).strip()}: a loc-debug run is doing its work; it gives the plan "
+                       "back when it closes (quick_debug.py): /masterskills:loc-debug goes on with it"})
     section, record = None, []
     for line in text.splitlines():
         if line.startswith("## "):

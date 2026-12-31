@@ -120,6 +120,11 @@ def summarize(project: Path) -> dict:
         for path in sorted([*inbox_dir.glob("*.md"), *inbox_dir.glob("*-checks.html")]):
             match = NAME.match(path.name)
             waiting = False
+            of_quick = None
+            if match and match.group(3) == "question":
+                source = SOURCE.search(path.read_text(encoding="utf-8", errors="replace"))
+                found = re.match(r"quick (\d{3,})", source.group(1).strip()) if source else None
+                of_quick = found.group(1) if found else None
             if match and not match.group(2) and match.group(3) in ("question", "user"):
                 try:
                     waiting = not answered(path.read_text(encoding="utf-8"))
@@ -134,6 +139,7 @@ def summarize(project: Path) -> dict:
                 "title": read_title(path),
                 "template": bool(match) and is_template(path, match.group(3)),
                 "hidden": bool(match) and match.group(3) == "brainstorm" and is_hidden(path),
+                "quick": of_quick,  # the loc-debug run that asks it
             })
         inbox.sort(key=lambda item: not item["user"])
 

@@ -65,6 +65,10 @@ def inbox_section(summary: dict, project: Path) -> str:
                     "Not the active brainstorm")
         elif item["type"] == "brainstorm" and not item.get("user"):
             user = " — approved, waits for `/masterskills:loc-planning`; still the active brainstorm until everything in it is planned: a new topic goes here"
+        elif item["type"] == "quick":
+            user = " — an unfinished loc-debug run; `/masterskills:loc-debug` goes on with it, before other planning or building"
+        elif item["type"] == "question" and item.get("quick") and not item.get("user"):
+            user = f" — answered; `/masterskills:loc-debug` goes on with quick {item['quick']} at once"
         elif item["type"] in ("question", "user") and not item.get("user"):
             user = " — answered, work for a consumer"
         lines.append(f"- `{item['path']}` ({kind}) {item['title']}".rstrip() + user + empty)
