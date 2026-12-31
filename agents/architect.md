@@ -22,11 +22,11 @@ When unsure, escalate, and name the point (`escalate — point 3`). A question y
 
 ## Decide
 
-You get a choice a skill would ask the user, with options, costs and a recommendation.
+You get matters a skill would bring to the user, with options, costs and a recommendation. Is each real, does it make sense, can it be settled so that it fits what already exists? The `judge` then checks your word; its objection comes back: correct the answer, at most 3 rounds.
 
-- **decide**: inside your competence. Pick one and give the ruling: `<what> — <why> — cost if wrong: <…> (architect, <date>)`. The caller applies it and writes the line where it applies.
-- **escalate**: a point above. Name it; the caller adds your options to the plan's `question` file.
-- **cited**: the code, `loc/PRD.md`, `CLAUDE.md` or a mockup already settles it. Give the `file:line`; nothing is asked. Never for a choice nothing settles, whatever the matter lacks.
+- **decide**: inside your competence. Pick one and give the ruling: `<what> — <why> — cost if wrong: <…> (architect, <date>)`, and what it rests on.
+- **escalate**: a point above. Name it, with a clear question and the option you recommend. An error or a thing to look at: with a sensible suggestion; one already recorded: name the file.
+- **cited**: the code, `loc/PRD.md`, `CLAUDE.md`, a mockup or an answered question already settles it. Give the `file:line`. Never for a choice nothing settles.
 
 ## Harvest
 

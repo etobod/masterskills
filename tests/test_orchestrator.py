@@ -179,6 +179,16 @@ class OrchestrateSkillTest(unittest.TestCase):
         state = read("skills/loc-orchestrate/references/state.md")
         self.assertIn("only after the plan holds their done paths", state)
 
+    def test_an_outdated_decision_is_rewritten_before_the_work_goes_on(self):  # PRD 1.2.2.3
+        run = read("skills/loc-orchestrate/references/run.md")
+        outdated = run.split("**A decision no longer true**", 1)[1].split("\n- ", 1)[0]
+        order = [outdated.index(part) for part in ("`pre_user.py changed-fact`", "dependent work waits", "frame_draft.py",
+                                                   "`architect`", "`judge`", "`documents`")]
+        self.assertEqual(order, sorted(order))
+        self.assertIn("no new plan or gate", outdated)
+        self.assertIn("`documents`", read("skills/loc-orchestrate/references/state.md"))
+        self.assertIn("same state", read("skills/loc-orchestrate/SKILL.md").split("## 3. Questions", 1)[1])
+
     def test_explicit_resume_preserves_answer_paths_for_continued_and_fresh_agents(self):
         # plan93 M2 finding 2: neither SendMessage nor the fresh fallback may drop consumed answer identities.
         skill = read("skills/loc-orchestrate/SKILL.md")

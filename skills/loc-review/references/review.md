@@ -48,7 +48,7 @@ With findings: create the file and fill `## Scope` (range, files, requirements) 
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type review --slug "<scope>" --title "<what was reviewed>" --source "<range or plan>" --by loc-review
 ```
 
-Fix nothing. The file has no `U`: `loc-planning` plans each `fix` from those verdicts, with no second `judge`; only an architect escalation reaches the user. With no findings, or only `rejected` or Unrealistic ones judged `enough`, create no file.
+Fix nothing. The file has no `U`: `loc-planning` plans each `fix` from those verdicts, with no second `judge`; a `question` verdict or an architect escalation goes through `pre_user.py` (core rule 3; a note in `loc/tmp/`): agreed, its `line` ends the finding; else a `question` file. A decision whose facts changed: `pre_user.py changed-fact` and its `question` file at once. With no findings, or only `rejected` or Unrealistic ones judged `enough`, create no file.
 
 **Missing coverage.** A report lost for good makes the review incomplete, never clean: write the file also with no findings, with `**Status:** incomplete`. `## Missing coverage` gets one entry per lost report: the agent; the test, directory or batch not checked; what was covered; the attempts and last error (the script's `summary`); the findings saved without verdicts, when the `judge` was lost; `Next action:` only the missing part. A resumed run removes what it filled; nothing left: `open` again, or `closed <date>` with nothing to plan.
 

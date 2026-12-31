@@ -10,7 +10,11 @@
 Options in the `User language` of `CLAUDE.md` (English when it is empty).
 Only options get letters; points inside one option are not lettered (use `-`).
 One question per file, never two. Say what the problem is, where it is and what
-you suggest doing about it. -->
+you suggest doing about it.
+A changed fact (a decision rests on something no longer true): Context says what it
+was based on and what is true now, with the source of both; the decision in the
+user's own words, with its number; the proposed new wording and why it solves the
+problem; what happens if it stays. -->
 
 ## Question
 <one question; the first sentence says what it is about>

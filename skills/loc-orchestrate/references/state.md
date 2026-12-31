@@ -28,6 +28,8 @@ One entry in `milestones` per `### ` heading under `## Milestones`, in order:
 - `mode`: `agent`, the `orchestrator` agent runs the plan. Older runs have `inline` or `subagent`.
 - `questions` (optional): `{"file": "loc/inbox/NNN-U-question-....md", "ask": "<one line>"}` (older: plan's U file). Answers stay non-U in `loc/inbox/`; `questions` and `next_action` stay unchanged. Explicit resume archives and clears only after the plan holds their done paths and `next_action` appends them (keeping its text).
 - `lost` (optional): the attempts at lost agent reports, written only by `lost_report.py`; a resume goes on from their `next_action`. A `failed` one needs a gate's `left`.
+- `pre_user` (optional): matters checked before the user, written only by `pre_user.py`; none is half checked at `journal`.
+- `documents` (optional): `{"answer": "<question file>", "files": ["loc/PRD.md"]}`, what an answered outdated decision changed (`references/run.md` §3).
 - `milestone`, `phase`: where the run is. Phases in order: `start`, then per milestone `implement` (a search milestone: `search`), then `review`, `qa`, `journal`, `done`.
 - `milestones[].status`: `pending`, `in_progress`, `done` (built) or `stuck` (a gate gave up; the run went on). `start` and `end` are snapshot hashes, written only by the snapshot script:
 

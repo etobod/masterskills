@@ -19,7 +19,15 @@ answered `question` about the input. The number of a `review`, `deferred`, `stuc
 idea`, `Scenarios` or `Priorities`, and an assumption removes nothing.
 
 `apply` needs a clean `check`, the architect's and then the judge's review of exactly these changes, a plan
-that passed its gate and no waiting question. It moves the old wording into the first plan's `## PRD fragment`.
+that passed its gate and no waiting question. It moves the old wording into the first plan's `## PRD fragment`. A failed write is told whole (document_update.py): what still holds
+the new text, what was put back, the files kept and how to recover.
+
+Two keys need no plan gate, only both reviews:
+- the number of an answered `question` about a decision whose facts changed. `apply --plan <NNN>` names the running
+  plan the question is about (it keeps its gate and gets the old wording); a question about no plan: no `--plan`,
+  and the question file keeps the old wording.
+- `debug-<bug>`, for loc-debug: the basis is `user: "<words>"`, word for word from the report in
+  `loc/tmp/debug-<bug>.md`; no `--plan`, and that note keeps the old wording.
 
 Prints JSON with `ok`; exit 0 when `ok`, 1 when refused, 2 on a wrong call.
 """
@@ -37,14 +45,17 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import check_plan  # noqa: E402
+import document_update  # noqa: E402
 import prd_lint  # noqa: E402
 import read_only  # noqa: E402
+from document_update import WriteFailed, write_all  # noqa: E402
 from inbox_summary import NAME, SOURCE, answered, open_prd_questions  # noqa: E402
 
 FILES = {"loc/PRD.md": "PRD", "CLAUDE.md": "CLAUDE"}
 CHANGES, REVIEW = "changes.md", "review.json"
 OWN = [f"{stem}.{kind}.md" for stem in FILES.values() for kind in ("draft", "before")] + [CHANGES, REVIEW]
-GUARDED = {"Goal", "Core idea", "Scenarios", "Priorities"}  # of loc/PRD.md: only on the user's own word
+ORDERED = {"Goal", "Core idea", "Scenarios", "Priorities"}  # of loc/PRD.md: the order of their points counts
+GUARDED = ORDERED | {"Decisions"}  # of loc/PRD.md: only on the user's own word
 HEADER = "(top of the file)"
 FENCE = re.compile(r"^\s*(```|~~~)")
 ITEM = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
@@ -57,6 +68,8 @@ QUOTE = re.compile(r"[Tt]he user: [\"\u201e\u201c\u00ab][^\"\u201d\u00bb]*\w")
 ENTRY = re.compile(r"^### \d+\. (?P<file>\S+) `(?P<section>.*)` — (?P<kind>added|changed|removed)$")
 BASIS = re.compile(r"\b(B-\d{2,})\b|(?<![\w-])(\d{3,})(?!\w)(?:\s*#(\d+))?")
 DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+DEBUG = re.compile(r"debug-[\w-]+")
+REPORTED = re.compile(r"""^user: ["\u201e\u201c](?P<words>.+)["\u201d]\s*$""")
 ANY_NUMBER = re.compile(r"(?<![\w-])(\d{3,})-(?:U-)?[a-z]+-")
 
 
@@ -77,33 +90,12 @@ def styled(text: str, like: Path) -> bytes:
     return (b"\xef\xbb\xbf" if raw.startswith(b"\xef\xbb\xbf") else b"") + text.encode("utf-8")
 
 
-def write_all(contents: dict) -> None:
-    """Every file or none: new contents are prepared beside the files, and a failed swap puts the old ones back.
-    A link stays a link: the file it points to is written."""
-    contents = {path.resolve(): content for path, content in contents.items()}
-    old = {path: path.read_bytes() if path.is_file() else None for path in contents}
-    temporary = {path: path.with_name(path.name + ".new") for path in contents}
-    swapped = []
-    try:
-        for path, content in contents.items():
-            temporary[path].write_bytes(content)
-        for path in contents:
-            os.replace(temporary[path], path)
-            swapped.append(path)
-    except OSError:
-        for path in swapped:
-            if old[path] is None:
-                path.unlink()
-            else:
-                path.write_bytes(old[path])
-        raise
-    finally:
-        for path in temporary.values():
-            path.unlink(missing_ok=True)
-
-
 def draft_dir(project: Path, key: str) -> Path:
     return project / "loc" / "state" / f"draft-{key}"
+
+
+def debug_note(project: Path, key: str) -> Path:
+    return project / "loc" / "tmp" / f"{key}.md"
 
 
 def drop(folder: Path) -> None:
@@ -266,7 +258,7 @@ def related(old: str, new: str) -> float:
 
 def has_order(name: str, section: str, found: list) -> bool:
     """Whether the order of the section's points says something: a guideline or a numbered list."""
-    return is_guarded({"file": name, "section": section}) or any(re.match(r"\d", point) for point in found)
+    return in_sections(name, section, ORDERED) or any(re.match(r"\d", point) for point in found)
 
 
 def changes_of(name: str, before: str, draft: str) -> list:
@@ -468,6 +460,13 @@ def origins(project: Path, path) -> list:
 
 def weigh(project: Path, key: str, basis: str) -> tuple:
     """(strength, problem): `user` for the user's own word, `assumption`, `finding`, or None with the problem."""
+    if DEBUG.fullmatch(key):
+        said = REPORTED.match(basis.strip())
+        if not said:
+            return None, 'in loc-debug the basis is the user\'s report: `user: "<their words>"`'
+        if " ".join(said["words"].split()) not in " ".join(read(debug_note(project, key)).split()):
+            return None, f"these words are not in {debug_note(project, key).name}: quote the report word for word"
+        return "user", None
     tokens = BASIS.findall(DATE.sub("", basis.split(" — ")[0]))
     if not tokens:
         return None, "no basis: name the decision (B-NN) or the answered question (its number) it follows from"
@@ -515,8 +514,17 @@ def weigh(project: Path, key: str, basis: str) -> tuple:
     return next(name for name in ("user", "finding", "assumption") if name in strengths), None
 
 
+def in_sections(name: str, section: str, names: set) -> bool:
+    return name == "loc/PRD.md" and section.split(" / ")[0][3:] in names
+
+
 def is_guarded(entry: dict) -> bool:
-    return entry["file"] == "loc/PRD.md" and entry["section"].split(" / ")[0][3:] in GUARDED
+    return in_sections(entry["file"], entry["section"], GUARDED)
+
+
+def drops(entry: dict) -> bool:
+    """A point gone, or shorter than it was: something the user accepted may be lost."""
+    return entry["kind"] == "removed" or (entry["kind"] == "changed" and len(entry["new"].split()) < len(entry["old"].split()))
 
 
 def problems_of(project: Path, key: str, folder: Path, entries: list) -> list:
@@ -534,6 +542,8 @@ def problems_of(project: Path, key: str, folder: Path, entries: list) -> list:
                          "drop the change, or ask the user (a `PRD:` question)")
         elif strength == "assumption" and entry["kind"] != "added":
             found.append(f"{where}: an assumption only adds, it removes or rewrites nothing: keep the point, or ask the user (a `PRD:` question)")
+        elif strength == "finding" and drops(entry):
+            found.append(f"{where}: a finding removes nothing the user accepted and shortens no point: keep the point, or ask the user (a `PRD:` question)")
     kept = prd_lint.kept(project)
     for name, stem in FILES.items():
         known = {hit["text"] for hit in prd_lint.hits(read(folder / f"{stem}.before.md"), kept)}
@@ -609,6 +619,31 @@ def reviewed(project: Path, key: str, by: str) -> dict:
     return {"ok": True, "by": by, "changes": len(entries)}
 
 
+def without_gate(project: Path, key: str, plans: list) -> tuple:
+    """(whether the set needs no plan gate, the file that gets the old wording, problems)."""
+    if DEBUG.fullmatch(key):
+        return True, debug_note(project, key), ["loc-debug has no plan: no --plan"] if plans else []
+    question = inbox_file(project, key)
+    if not question or kind_of(question) != "question":
+        return False, None, []
+    source = SOURCE.search(read(question))
+    about = [path for number in ANY_NUMBER.findall(source.group(1) if source else "")
+             if (path := inbox_file(project, number)) and kind_of(path) == "plan" and path.parent.name == "inbox"]
+    if not plans:
+        problems = [f"{question.name} is about {about[0].name}: name it, --plan {about[0].name.split('-', 1)[0]}"] if about else []
+        return True, question, problems
+    running = next((path for path in about if [path.name.split("-", 1)[0]] == plans), None)
+    if not running:
+        return False, None, []  # a new plan made from the answer: its gate counts
+    passed = [] if gate_rounds(read(running)) else [f"{running.name}: ## Plan gate records no round: no run may have it yet"]
+    return True, running, passed
+
+
+def gate_rounds(text: str) -> list:
+    return [line for line in check_plan.sections_of(text).get("Plan gate", [])
+            if line.strip() and not re.match(r"^\s*(<.*>|<!--.*-->)\s*$", line)]
+
+
 def plan_problems(project: Path, key: str, number: str) -> tuple:
     path = inbox_file(project, number)
     if not path or kind_of(path) != "plan":
@@ -619,9 +654,7 @@ def plan_problems(project: Path, key: str, number: str) -> tuple:
         problems.append(f"{path.name}: its Source does not name the input {key}")
     if re.search(r"(?m)^\*\*Status:\*\*.*gate failed", text):
         problems.append(f"{path.name} did not pass its gate: the files stay as they are (discard)")
-    rounds = [line for line in check_plan.sections_of(text).get("Plan gate", [])
-              if line.strip() and not re.match(r"^\s*(<.*>|<!--.*-->)\s*$", line)]
-    if not rounds:
+    if not gate_rounds(text):
         problems.append(f"{path.name}: ## Plan gate records no round, the gate comes first")
     result = check_plan.check(text)
     check_plan.check_decisions(text, result["issues"])
@@ -661,6 +694,13 @@ def summary(entries: list) -> list:
 
 
 def apply(project: Path, key: str, plans: list) -> dict:
+    try:
+        return apply_set(project, key, plans)
+    except WriteFailed as error:
+        return {**error.result, "drafts": paths_of(project, draft_dir(project, key))}
+
+
+def apply_set(project: Path, key: str, plans: list) -> dict:
     folder = draft_dir(project, key)
     conflicts = refresh(project, folder)
     entries, problems = look(project, key, folder)
@@ -669,8 +709,13 @@ def apply(project: Path, key: str, plans: list) -> dict:
                                           "then check and review again" for place in conflicts] + problems}
     if problems:
         return {"ok": False, "problems": problems}
-    checked = [plan_problems(project, key, number) for number in plans]
-    problems = [problem for _, found in checked for problem in found]
+    gateless, receiver, problems = without_gate(project, key, plans)
+    if not gateless:
+        if not plans:
+            return {"ok": False, "problems": ["apply needs --plan: the plan or plans made from the input"]}
+        checked = [plan_problems(project, key, number) for number in plans]
+        receiver = checked[0][0]
+        problems = [problem for _, found in checked for problem in found]
     if entries:
         mark, record = fingerprint(entries), reviews(folder)
         for by in ("architect", "judge"):
@@ -687,14 +732,10 @@ def apply(project: Path, key: str, plans: list) -> dict:
     if problems:
         return {"ok": False, "problems": problems}
     if entries:
-        plan = checked[0][0]
         contents = {project / name: styled(read(folder / f"{stem}.draft.md"), project / name)
                     for name, stem in FILES.items() if any(entry["file"] == name for entry in entries)}
-        contents[plan] = styled(with_old_wording(read(plan), entries), plan)
-        try:
-            write_all(contents)
-        except OSError as error:
-            return {"ok": False, "problems": [f"nothing was written: {error}"]}
+        contents[receiver] = styled(with_old_wording(read(receiver), entries), receiver)
+        write_all(contents, project)
     drop(folder)
     return {"ok": True, "written": sorted({entry["file"] for entry in entries}), "summary": summary(entries)}
 
@@ -712,22 +753,28 @@ def main() -> int:
     parser.add_argument("--plan", nargs="+", default=[], help="apply: the plan or plans made from the input")
     parser.add_argument("--project", type=Path, default=Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()))
     args = parser.parse_args()
-    if not re.fullmatch(r"\d{3,}", args.key):
-        parser.error("--key: the inbox number of the input, e.g. 014")
+    if not re.fullmatch(r"\d{3,}", args.key) and not DEBUG.fullmatch(args.key):
+        parser.error("--key: the inbox number of the input, e.g. 014, or debug-<bug> in loc-debug")
     project = args.project.resolve()
     check_plan.PROJECT = project
     if args.command == "reviewed" and not args.by:
         parser.error("reviewed needs --by")
-    if args.command == "apply" and not args.plan:
-        parser.error("apply needs --plan")
-    if args.command not in ("start", "discard") and not (draft_dir(project, args.key) / "PRD.draft.md").is_file():
+    left = [] if args.command == "discard" else document_update.leftovers([project / name for name in FILES], project)
+    if left:
+        result = {"ok": False, "problems": left}
+    elif DEBUG.fullmatch(args.key) and not debug_note(project, args.key).is_file():
+        result = {"ok": False, "problems": [f"no loc/tmp/{args.key}.md: write the user's report there first, in their words"]}
+    elif args.command not in ("start", "discard") and not (draft_dir(project, args.key) / "PRD.draft.md").is_file():
         result = {"ok": False, "problems": [f"no drafts for {args.key}: run frame_draft.py start --key {args.key} first"]}
     elif args.command == "reviewed":
         result = reviewed(project, args.key, args.by)
     elif args.command == "apply":
         result = apply(project, args.key, args.plan)
     else:
-        result = {"start": start, "check": check, "discard": discard}[args.command](project, args.key)
+        try:
+            result = {"start": start, "check": check, "discard": discard}[args.command](project, args.key)
+        except WriteFailed as error:
+            result = error.result
     sys.stdout.reconfigure(encoding="utf-8")
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0 if result["ok"] else 1

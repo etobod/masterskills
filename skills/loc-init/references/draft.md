@@ -42,10 +42,10 @@ Only when the missing list has `patterns`: `${CLAUDE_PLUGIN_ROOT}/skills/loc-ini
 
 `Accepted:` names the drafts file; read it again. Write exactly what it holds, except the numbers in `Dropped:`; no such file means a clean review.
 
-1. The review: copy every old line that goes away or changes into `loc/state/prd-review.md` (nothing in `loc/` is in git), and each line that stays though `prd_lint.py` lists it as `Kept: <the line> — <reason>`.
-2. `loc/PRD.md`: replace a section's template comment or placeholder, keep the heading; a missing heading goes in from `${CLAUDE_PLUGIN_ROOT}/templates/loc/PRD.md`, before `## Directions`.
-3. `CLAUDE.md`, last and in one write of the whole file: the same, headings from `${CLAUDE_PLUGIN_ROOT}/templates/CLAUDE.md`; the test command as a line in `## Commands` (``- Tests: `<command>` ``).
+1. The review: copy every old line that goes away or changes into `loc/state/prd-review.md` (`loc/` is not in git), and each line that stays though `prd_lint.py` lists it as `Kept: <the line> — <reason>`.
+2. One set: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/document_update.py prepare --manifest loc/tmp/frame-set.json loc/PRD.md CLAUDE.md`. Edit only its `after` copies: replace a section's template comment or placeholder under its heading; a missing heading comes from `${CLAUDE_PLUGIN_ROOT}/templates/loc/PRD.md` (before `## Directions`) or `templates/CLAUDE.md`; the test command goes into `## Commands` (``- Tests: `<command>` ``).
+3. `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/document_update.py apply --manifest loc/tmp/frame-set.json`: both or neither. `ok: false`: follow `recover` or `problems`; still so: report it whole and stop.
 4. The patterns, as `patterns.md` says.
-5. After a review: run the project's tests (`Commands`: some pin PRD sentences) and fix what fails because of the new wording; then add the line `PRD review: done <date>` to `loc/state/prd-review.md`, also when nothing had to change.
+5. After a review: run the project's tests (`Commands`: some pin PRD sentences), fix what the new wording breaks, then add `PRD review: done <date>` to `loc/state/prd-review.md`, also when nothing had to change.
 6. An old format: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/migrate.py`; its `failed` goes into the report. Then `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py`.
 7. Delete the drafts file.

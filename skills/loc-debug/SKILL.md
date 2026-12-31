@@ -23,7 +23,7 @@ A lost report (core rule 6a): `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/
 
 ## 2. A question
 
-`Status: waiting: …`: the bug could not be reproduced. Ask the user that one question, with its example answer, in their language, and stop. With the answer, resume the same agent with `SendMessage`: `Answer: <the user's words>`. Only a `SendMessage` that fails (the agent is gone) starts one fresh debugger with the same prompt as §1 and the line `Answer: <the user's words>`: it goes on from the note.
+`Status: waiting: …`: the bug could not be reproduced, or a recorded decision rests on a fact that changed (its `question` file is named; the answer goes there first, core rule 8). Ask the user that one question, with its example answer, in their language, and stop. With the answer, resume the same agent with `SendMessage`: `Answer: <the user's words>`. Only a `SendMessage` that fails (the agent is gone) starts one fresh debugger with the same prompt as §1 and the line `Answer: <the user's words>`: it goes on from the note.
 
 ## 3. Report
 

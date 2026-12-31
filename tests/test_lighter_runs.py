@@ -121,6 +121,13 @@ class RunTest(unittest.TestCase):
         self.assertIn("It need not fail.", findings)
         self.assertNotIn("| `false` |", findings)
 
+    def test_the_first_test_command_is_the_one_that_ran(self):  # PRD 1.2.6, 4.4.12
+        setup = read("skills/loc-qa/SKILL.md").split("**No test suite yet**", 1)[1].split("\n\n", 1)[0]
+        order = [setup.index(part) for part in ("run it", "`architect`", "`judge`", "document_update.py first-command")]
+        self.assertEqual(order, sorted(order))
+        self.assertIn("existing command", setup)
+        self.assertIn("first-command", read("agents/qa.md"))
+
     def test_the_judge_says_what_a_failing_test_means(self):
         skill, judge = read("skills/loc-qa/SKILL.md"), read("agents/judge.md")
         self.assertIn('A failing test is never "enough".', skill)

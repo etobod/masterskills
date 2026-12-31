@@ -21,7 +21,11 @@ A question never comes here: each has its own file (`next_number.py --type quest
 
 The file of the plan is found by its `**Source:**` naming the plan's file; the first entry
 creates it with `next_number.py`, so a second failure never makes a second file. An
-entry is one `- ` line: what the problem is, where it is, what to do about it.
+entry is one `- ` line: where the problem is and what it is, then `; evidence: <what shows it is
+real>` (or `; judge: <its word>`), `; suggest: <what to do>` and, for `look`, `; no test: <why no
+test or screenshot that can be run here settles it>`: one that can is run first. One without them
+is refused, `problems` names what lacks: complete it and run again. An entry an open file already
+has gets one `seen again` line there, `"known": true`, and nothing is written twice.
 
 Work outside a plan (`loc-debug`) names itself with `--source` in place of `--plan`; its file
 is found by that `**Source:**`.
@@ -66,6 +70,7 @@ PLAN_NAME = re.compile(r"^(\d{3,})-plan-(.+)\.md$")
 COMMENT = re.compile(r"<!--.*?-->", re.S)
 PLACEHOLDER = re.compile(r"^<(?!!--)[^\n]*>$|^\{[A-Z_]+\}$")
 SUGGEST = re.compile(r"\bsuggest:\s*([^\n]+)", re.I)
+LABEL = re.compile(r"(?:^|;)\s*(evidence|judge|last error|no test|suggest):\s*", re.I)
 NEXT_NUMBER = Path(__file__).resolve().parent / "next_number.py"
 
 
@@ -217,6 +222,53 @@ def add(path: Path, heading: str, entry: str) -> None:
     path.write_text("\n".join(lines), encoding="utf-8")
 
 
+def fields_of(entry: str) -> tuple:
+    """(what is wrong and where, {label: value}) of one entry of text."""
+    text = " ".join(entry.strip().removeprefix("- ").split())
+    parts = LABEL.split(text)
+    values = {parts[i].lower(): parts[i + 1].strip(" ;") for i in range(1, len(parts), 2)}
+    return parts[0].strip(" ;"), {label: value for label, value in values.items()
+                                  if value and value.lower() != "none" and not PLACEHOLDER.match(value)}
+
+
+def entry_problems(entry: str, part: str) -> list:
+    """What an entry lacks before the user may get it (PRD 1.2.5): real, a suggestion, nothing else can settle it."""
+    what, fields = fields_of(entry)
+    problems = [] if what else ["what is wrong, and where, comes first"]
+    if not {"evidence", "judge", "last error"} & set(fields):
+        problems.append("evidence: <what shows it is real: a run, file:line, a screenshot> (or judge: <its word>)")
+    if "suggest" not in fields:
+        problems.append("suggest: <what to do about it>")
+    if part == "look" and "no test" not in fields:
+        problems.append("no test: <why no test or screenshot that can be run here settles it>; one that can is run first")
+    return problems
+
+
+def known_entry(project: Path, entry: str) -> tuple:
+    """(file, line index) of the open `user` or `stuck` file that already has this entry, or (None, None)."""
+    what = fields_of(entry)[0].lower()
+    for path in sorted((project / "loc" / "inbox").glob("*.md")):
+        if not (USER_NAME.match(path.name) or STUCK_NAME.match(path.name)):
+            continue
+        for index, line in enumerate(path.read_text(encoding="utf-8", errors="replace").split("\n")):
+            if line.startswith("- ") and fields_of(line)[0].lower() == what:
+                return path, index
+    return None, None
+
+
+def entry_again(path: Path, index: int, entry: str, source: str) -> None:
+    """One line under the entry that is already there: who met it again, in its words."""
+    lines = path.read_text(encoding="utf-8").split("\n")
+    text = " ".join(entry.strip().removeprefix("- ").split())
+    line = f"  - seen again: {source} — {text[LABEL.search(text).start():].strip(' ;')}"
+    end = index + 1
+    while end < len(lines) and lines[end].startswith("  "):
+        end += 1
+    if line not in lines[index:end]:
+        lines.insert(end, line)
+        path.write_text("\n".join(lines), encoding="utf-8")
+
+
 def seen_again(path: Path, record: dict) -> None:
     """One line in the record that already holds this failure: who met it again and how."""
     lines = path.read_text(encoding="utf-8").split("\n")
@@ -323,6 +375,18 @@ def main() -> int:
         text = failure_signature.render(record)
     else:
         text = args.text.strip()
+        problems = entry_problems(text, args.part)
+        if problems:
+            print(json.dumps({"error": "the entry is incomplete, nothing is written", "problems": problems},
+                             ensure_ascii=False))
+            return 1
+        owner, index = known_entry(project, text)
+        if owner is not None:
+            entry_again(owner, index, text, args.source or f"loc/inbox/{plan_path.name}")
+            print(json.dumps({"file": owner.relative_to(project).as_posix(), "part": args.part,
+                              "kind": "stuck" if STUCK_NAME.match(owner.name) else "user", "created": False,
+                              "known": True}, ensure_ascii=False))
+            return 0
         if not text.startswith("- "):
             text = f"- {text}"
     stuck = (args.part == "errors" and in_course(project)

@@ -24,6 +24,9 @@
       "updated": "YYYY-MM-DD HH:MM",
       "questions": [{"file": "loc/inbox/NNN-U-question-....md", "ask": "one line"}],  # optional
       "lost": [...]                              # optional: attempts at lost agent reports, written by lost_report.py
+      "pre_user": [...]                          # optional: matters checked before the user, written by pre_user.py
+      "documents": [{"answer": "loc/inbox/done/017-question-dll.md", "files": ["loc/PRD.md"]}]
+                                                 # optional: documents rewritten during the run after an answer
     }
 
 The current flow: no checks inside a milestone; the plan's end is the
@@ -81,10 +84,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import leftover  # noqa: E402
 import lost_report  # noqa: E402
+import pre_user  # noqa: E402
 
 KEYS = {"plan", "mode", "milestone", "phase", "milestones", "gates", "deviations",
         "next_action", "updated"}
-OPTIONAL = {"commit", "questions", "lost"}
+OPTIONAL = {"commit", "questions", "lost", "pre_user", "documents"}
 MODES = {"agent", "inline", "subagent"}
 PHASES = {"start", "implement", "proof", "search", "review", "qa", "journal", "done"}
 STATUSES = {"pending", "in_progress", "done", "stuck"}
@@ -106,7 +110,7 @@ NOTE = re.compile(r"^- (non-blocking|suggestion|unrealistic|enough|let go) \((M\
 PRODUCER = re.compile(r"Who produces it:\s*(.+)$")
 REASON = re.compile(r"Reason:\s*(.+)$")
 QUESTION = re.compile(r"^loc/inbox/(done/)?\d{3,}-(U-)?(question|user)-[^/]+\.md$")
-RULING = re.compile(r"\(architect, \d{4}-\d{2}-\d{2}\)")
+RULING = re.compile(r"\((?:architect|architect and judge|found), \d{4}-\d{2}-\d{2}\)")
 HASH = re.compile(r"^[0-9a-f]{7,40}$")
 STATUS = re.compile(r"^\*\*Status:\*\*\s*(.*?)\s*$", re.MULTILINE)
 COMMIT = re.compile(r"^([0-9a-f]{7,64}|none|skipped: \S.*)$")
@@ -148,6 +152,34 @@ def check_lost(data: dict, problems: list) -> None:
         elif record["status"] == "failed" and not left:
             problems.append(f"lost: the {record['role']} report of \"{task}\" is lost, but no gate names the file "
                             "leftover.py wrote in 'left' (references/qa.md)")
+
+
+def check_pre_user(data: dict, problems: list) -> None:
+    """What would go to the user (pre_user.py): a sound history, and no matter half checked at the end."""
+    records = data.get("pre_user")
+    if records is None:
+        return
+    found = pre_user.validate(records)
+    problems.extend(f"pre_user{problem}" for problem in found)
+    if not found and data.get("phase") in ("journal", "done"):
+        problems.extend(f"pre_user: \"{matter}\" is not settled yet: run `package` of pre_user.py or finish its rounds"
+                        for matter in pre_user.unsettled(records))
+
+
+def check_documents(data: dict, problems: list) -> None:
+    """The documents an answered outdated decision changed during the run (PRD and CLAUDE.md, frame_draft.py)."""
+    items = data.get("documents")
+    if items is None:
+        return
+    if not isinstance(items, list):
+        problems.append("documents: expected a list")
+        return
+    for item in items:
+        if not (isinstance(item, dict) and set(item) == {"answer", "files"} and QUESTION.match(str(item["answer"]))
+                and isinstance(item["files"], list) and item["files"]
+                and all(name in ("loc/PRD.md", "CLAUDE.md") for name in item["files"])):
+            problems.append(f'documents: {item!r}: expected {{"answer": "loc/inbox/done/NNN-question-....md", '
+                            '"files": ["loc/PRD.md", "CLAUDE.md"]}')
 
 
 def is_int(value) -> bool:

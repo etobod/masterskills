@@ -253,7 +253,116 @@ class FrameDraftTest(unittest.TestCase):
         self.assertFalse(data["ok"])
         self.assertEqual((self.text("loc/PRD.md"), self.text("CLAUDE.md")), (PRD, CLAUDE))
         self.assertEqual(self.text("loc/inbox/016-plan-1-easy-export.md"), PLAN)
+        self.assertEqual(data["changed"], [])
+        self.assertEqual({Path(p).name for p in data["kept"] if p.endswith(".new")}, {"PRD.md.new", "CLAUDE.md.new", "016-plan-1-easy-export.md.new"})
+        self.assertTrue(all((self.project / p).is_file() for p in data["kept"]), data)
+        self.assertEqual([p.name for p in self.project.rglob("*.old")], [])
+        self.accepted("apply", "--plan", "016")
         self.assertEqual([p.name for p in self.project.rglob("*.new")], [])
+
+    def both_changed(self) -> None:
+        self.add_goal()
+        self.edit("- no network", "- no network but the export", "CLAUDE")
+        self.basis("B-01", "B-01")
+        self.reviewed()
+
+    def test_a_failed_restoration_is_told_and_can_be_put_right(self):  # PRD 1.2.6.3
+        self.both_changed()
+        real, broken = os.replace, []
+
+        def failing(source, target):
+            if Path(target).name == "CLAUDE.md" or (broken and Path(target).name == "PRD.md"):
+                broken.append(target)
+                raise PermissionError("in use")
+            real(source, target)
+
+        def unwritable(path, data):
+            if broken and path.name == "PRD.md":
+                raise PermissionError("in use")
+            return write(path, data)
+
+        write = Path.write_bytes
+        frame_draft.check_plan.PROJECT = self.project
+        self.addCleanup(setattr, frame_draft.check_plan, "PROJECT", None)
+        with mock.patch.object(os, "replace", failing), mock.patch.object(Path, "write_bytes", unwritable):
+            data = frame_draft.apply(self.project, "014", ["016"])
+        self.assertFalse(data["ok"])
+        self.assertNotIn("nothing was written", json.dumps(data))
+        self.assertEqual([Path(p).name for p in data["changed"]], ["PRD.md"])
+        self.assertEqual((self.project / "loc" / "PRD.md.old").read_text(encoding="utf-8"), PRD)
+        self.assertTrue((self.project / self.folder / "PRD.draft.md").is_file())
+        self.assertIn("document_update.py restore", data["recover"])
+        self.refused("restore", command=("apply", "--plan", "016"))
+        restored = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "document_update.py"), "restore",
+                                   "--project", str(self.project), "loc/PRD.md"], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(restored.returncode, 0, restored.stdout + restored.stderr)
+        self.assertEqual(self.text("loc/PRD.md"), PRD)
+        self.accepted("apply", "--plan", "016")
+        self.assertIn("Export the visits to CSV.", self.text("loc/PRD.md"))
+        self.assertIn("but the export", self.text("CLAUDE.md"))
+
+    # ---- without a plan gate (PRD 1.2.2.3, 1.2.6)
+
+    def outdated(self, status: str = "in progress", source: str = "loc/inbox/016-plan-1-easy-export.md M1") -> None:
+        self.write("loc/inbox/016-plan-1-easy-export.md", PLAN.replace("**Status:** open", f"**Status:** {status}")
+                   .replace("- XML", "- <an older format>"))
+        self.write("loc/inbox/done/018-question-greetings.md", QUESTION.format(answer="Two files, as recommended.")
+                   .replace("loc/inbox/014-brainstorm-export.md", source))
+        self.key = "018"
+        self.accepted("start")
+        self.edit("- D-01: greetings live in one file. Reason: easy to edit. (2026-01-01)",
+                  "- D-01: greetings live in two files. Reason: the library reads two. (2026-12-31)")
+        self.edit("- one greeting file", "- two greeting files", "CLAUDE")
+        self.basis("018", "018")
+
+    def test_an_answered_outdated_decision_changes_during_the_run_without_a_new_gate(self):
+        self.outdated()
+        self.refused("architect", "judge", command=("apply", "--plan", "016"))
+        self.reviewed()
+        self.refused("--plan", command=("apply",))
+        self.accepted("apply", "--plan", "016")
+        self.assertIn("two files", self.text("loc/PRD.md"))
+        self.assertIn("- two greeting files", self.text("CLAUDE.md"))
+        plan = self.text("loc/inbox/016-plan-1-easy-export.md")
+        self.assertIn("> - D-01: greetings live in one file.", plan)
+        self.assertEqual(plan.count("- Round 1"), 1)
+
+    def test_that_way_needs_the_question_to_be_about_a_plan_that_passed_its_gate(self):
+        self.outdated(source="loc/inbox/015-review-app.md")
+        self.reviewed()
+        self.refused("016", command=("apply", "--plan", "016"))
+        plan = self.text("loc/inbox/016-plan-1-easy-export.md")
+        self.write("loc/inbox/done/018-question-greetings.md", self.text("loc/inbox/done/018-question-greetings.md")
+                   .replace("loc/inbox/015-review-app.md", "loc/inbox/016-plan-1-easy-export.md"))
+        self.write("loc/inbox/016-plan-1-easy-export.md", plan.replace("- Round 1: scan clean, critic has no blocking notes.", ""))
+        self.reviewed()
+        self.refused("Plan gate", command=("apply", "--plan", "016"))
+        self.assertEqual((self.text("loc/PRD.md"), self.text("CLAUDE.md")), (PRD, CLAUDE))
+
+    def test_a_question_without_a_plan_keeps_the_old_wording_itself(self):
+        self.outdated(source="loc-debug")
+        self.reviewed()
+        self.accepted("apply")
+        self.assertIn("> - D-01: greetings live in one file.", self.text("loc/inbox/done/018-question-greetings.md"))
+
+    def test_a_bug_report_is_a_basis_only_in_the_users_words(self):  # PRD 4.6.1
+        self.key = "debug-greeting"
+        self.refused("loc/tmp/debug-greeting.md", command=("start",))
+        (self.project / "loc" / "tmp").mkdir()
+        self.write("loc/tmp/debug-greeting.md", "Bug: the visitor should be greeted\nin Polish too\n")
+        self.accepted("start")
+        self.edit("1. A visitor is greeted.", "1. A visitor is greeted, in Polish too.")
+        self.basis('user: "greeted in German too"')
+        self.refused("not in")
+        self.basis("B-01")
+        self.refused('user: "')
+        self.basis('user: "greeted in Polish too"')
+        self.refused("architect", "judge", command=("apply",))
+        self.reviewed()
+        self.accepted("apply")
+        self.assertIn("in Polish too", self.text("loc/PRD.md"))
+        self.assertEqual(self.text("CLAUDE.md"), CLAUDE)
+        self.assertIn("> 1. A visitor is greeted.", self.text("loc/tmp/debug-greeting.md"))
 
     def test_no_changes_need_no_review(self):
         self.accepted("start")
@@ -315,14 +424,14 @@ class FrameDraftTest(unittest.TestCase):
         self.basis("B-02")
         self.refused("an assumption only adds")
         self.write(f"{self.folder}/CLAUDE.draft.md", CLAUDE)
-        for stem, old, new in (  # a rewrite removes as well
-                ("CLAUDE", "- one greeting file", "- one greeting"),
+        for stem, old, new, why in (  # a rewrite removes as well
+                ("CLAUDE", "- one greeting file", "- one greeting", "an assumption only adds"),
                 ("PRD", "- D-01: greetings live in one file. Reason: easy to edit. (2026-01-01)",
-                 "- D-01: visits go to CSV. Reason: a sheet reads them. (2026-12-02)")):
+                 "- D-01: visits go to CSV. Reason: a sheet reads them. (2026-12-02)", "not the user's word")):
             with self.subTest(rewritten=old):
                 self.edit(old, new, stem)
                 self.basis("B-02")
-                self.refused("an assumption only adds")
+                self.refused(why)
                 self.edit(new, old, stem)
         self.edit("2. A visitor changes the language.", "2. A visitor changes the language and the separator.")
         self.basis("B-02")
@@ -342,6 +451,23 @@ class FrameDraftTest(unittest.TestCase):
                 self.basis("015 #1")
                 self.refused("not the user's word")
                 self.write(f"{self.folder}/PRD.draft.md", PRD)
+        # What the user accepted: a decision, and any point a finding would remove or shorten.
+        for stem, old, new, why in (
+                ("PRD", "- D-01: greetings live in one file. Reason: easy to edit. (2026-01-01)",
+                 "- D-01: greetings live in two files. Reason: easy to edit. (2026-01-01)", "not the user's word"),
+                ("PRD", "Reason: easy to edit. (2026-01-01)", "Reason: easy to edit. (2026-01-01)\n- D-02: names are cut. "
+                 "Reason: they crash. (2026-12-02)", "not the user's word"),
+                ("CLAUDE", "- one greeting file\n", "", "removes nothing"),
+                ("CLAUDE", "- one greeting file", "- one greeting", "removes nothing")):
+            with self.subTest(rewritten=old):
+                self.edit(old, new, stem)
+                self.basis("015 #1")
+                self.refused(why)
+                self.write(f"{self.folder}/{stem}.draft.md", PRD if stem == "PRD" else CLAUDE)
+        self.edit("- one greeting file", "- one greeting file, never an empty one", "CLAUDE")
+        self.basis("015 #1")
+        self.accepted("check")
+        self.write(f"{self.folder}/CLAUDE.draft.md", CLAUDE)
         self.edit("- no network", "- no network\n- a name is never empty", "CLAUDE")
         self.basis("015 #1")
         self.accepted("check")

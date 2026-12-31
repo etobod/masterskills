@@ -2,6 +2,15 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.10 — 2026-12-31
+
+- **A question is checked before it reaches you.** Sources and tests first, then the `architect` decides and the `judge` (new `Mode: answer`) checks it, for at most three rounds of corrections. An agreed answer is applied and recorded with its source; only what stays open becomes a question. Matters no work waits for are checked once, at the end of the plan. The new `pre_user.py` keeps the rounds, and `check_state.py` refuses a run that ends with a matter half checked.
+- **A decision whose facts changed is asked at once.** `pre_user.py changed-fact` demands the decision in your words, what it was based on, what is true now, both sources, a new wording and what happens if it stays. Work that depends on it waits. After your answer the documents are corrected, the state's `documents` records them, and the same run resumes: no new plan, gate or count.
+- **Documents are written all or none.** The new `document_update.py` writes `loc/PRD.md` and `CLAUDE.md` as one set, for plans, `loc-init` and `loc-debug`. A failed write puts the originals back and keeps the drafts; a failed restoration names what still holds the new text and the command that restores it. A document without a change is not touched.
+- **An entry you did not accept is never let through as necessary.** It becomes a question. `## Decisions` and the removal of accepted text are protected like the goal and the scenarios.
+- Narrow exceptions without a plan gate: an answered question of a running plan, documents that contradict a reported bug, and the first test command of a project that names none.
+- Word budgets raised where the new steps need the room: the rules to 775 words in total, and eleven files.
+
 ## 2.39.9 — 2026-12-31
 
 - **One failure, one file.** A failing test gets a signature from its id, the failure type and the message without times, line numbers, temporary paths, run ids and memory addresses (the new `failure_signature.py`). `leftover.py` compares it with every open `user` and `stuck` file: a known failure adds one `seen again` line to the file that has it, anything else is a new problem. `--file`, by which an agent chose the file by eye, is gone.

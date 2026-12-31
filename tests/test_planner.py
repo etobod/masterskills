@@ -121,6 +121,9 @@ class PlannerProcedureTest(unittest.TestCase):
                         "## 6. Gate", "## 7. Write the documents, close the input", "## 8. Report"):
             self.assertIn(heading, plan)
         self.assertIn("`architect` agent in Decide mode", plan)
+        unknowns = plan.split("## 4.", 1)[1].split("## 5.", 1)[0]
+        self.assertLess(unknowns.index("`architect` agent in Decide mode"), unknowns.index("`judge` agent, `Mode: answer`"))
+        self.assertLess(unknowns.index("`judge` agent, `Mode: answer`"), unknowns.index("--type question"))
         for part in ("check_plan.py", "`rubber-duck`", "brainstorm_close.py", "memory_index.py", "plan_queue.py --set",
                      "6. **Divergent choices, before the plan.**", "There is no divergent milestone",
                      "`Status: waiting: questions`", "End of report.", "delete the note"):

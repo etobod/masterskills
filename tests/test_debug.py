@@ -48,6 +48,17 @@ class DebugSkillTest(unittest.TestCase):
                      "loc-journal", "CLAUDE.md", "loc/TEST-PLAN.md", "e.g."):
             self.assertIn(part, text)
 
+    def test_document_entries_come_before_the_findings_or_after_the_fix(self):  # PRD 4.6.1, 1.2.6
+        text = self.steps()
+        reproduce = text.split("## 1. Reproduce", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("contradicts or omits", reproduce)
+        self.assertIn("before", reproduce)
+        entries = text.split("## The documents", 1)[1].split("\n## ", 1)[0]
+        order = [entries.index(part) for part in ("frame_draft.py start --key debug-", "`architect`", "`judge`", "apply --key debug-")]
+        self.assertEqual(order, sorted(order))
+        self.assertIn('user: "', entries)
+        self.assertIn("The documents", text.split("## 4. Fix the cause", 1)[1])
+
     def test_a_fixed_bugs_test_enters_the_e2e_plan_and_an_unfixed_ones_leaves_the_tree(self):
         # 024 B-45, B-46, B-60 (029 #4).
         text = self.steps()

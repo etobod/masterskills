@@ -240,16 +240,16 @@ def validate(records) -> list:
     return problems
 
 
-def section(text: str) -> tuple:
-    """(before, records, after) around `## Lost reports` of a note."""
-    match = re.search(rf"(?m)^{re.escape(HEADING)}[ \t]*\n(.*?)(?=^## |\Z)", text, re.S | re.M)
+def section(text: str, heading: str = HEADING) -> tuple:
+    """(before, records, after) around a note's section of records."""
+    match = re.search(rf"(?m)^{re.escape(heading)}[ \t]*\n(.*?)(?=^## |\Z)", text, re.S | re.M)
     if not match:
         return (text.rstrip() + "\n\n" if text.strip() else ""), [], ""
     records = [json.loads(line[2:]) for line in match.group(1).splitlines() if line.startswith("- ")]
     return text[:match.start()], records, text[match.end():]
 
 
-def load(path: Path) -> list:
+def load(path: Path, key: str = "lost", heading: str = HEADING) -> list:
     if not path.exists():
         if path.suffix == ".json":
             raise Refused(f"{path.name} does not exist: the run writes its state file first; until then use a .md note in loc/tmp/")
@@ -259,24 +259,25 @@ def load(path: Path) -> list:
         data = json.loads(text)
         if not isinstance(data, dict):
             raise ValueError("expected a JSON object")
-        return data.get("lost", [])
-    return section(text)[1]
+        return data.get(key, [])
+    return section(text, heading)[1]
 
 
-def save(path: Path, records: list) -> None:
+def save(path: Path, records: list, key: str = "lost", heading: str = HEADING) -> None:
+    """Shared with pre_user.py, which names its own key and section."""
     path.parent.mkdir(parents=True, exist_ok=True)
     text = path.read_text(encoding="utf-8-sig") if path.exists() else ""
     if path.suffix == ".json":
         data = json.loads(text) if text else {}
-        data["lost"] = records
+        data[key] = records
         path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         return
-    before, _, after = section(text)
-    if not (before + after).strip() and all(record["status"] == "done" for record in records):
+    before, _, after = section(text, heading)
+    if not (before + after).strip() and all(record.get("status") == "done" for record in records):
         path.unlink(missing_ok=True)
         return
     lines = "\n".join("- " + json.dumps(record, ensure_ascii=False) for record in records)
-    path.write_text(f"{before}{HEADING}\n{lines}\n" + (f"\n{after}" if after else ""), encoding="utf-8")
+    path.write_text(f"{before}{heading}\n{lines}\n" + (f"\n{after}" if after else ""), encoding="utf-8")
 
 
 def store_path(project: Path, given: str) -> Path:
