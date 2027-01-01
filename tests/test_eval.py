@@ -29,7 +29,7 @@ class EvalSkillTest(unittest.TestCase):
 
     def test_it_says_nothing_about_the_content(self):
         text = SKILL.read_text(encoding="utf-8")
-        self.assertNotRegex(text, r"(?i)hidden|criteri|judg|verdict|score|benchmark|run\.py|--\w+ (?:claude|opencode)")
+        self.assertNotRegex(text, r"(?i)hidden(?! program)|criteri|judg|verdict|score|benchmark|run\.py|--\w+ (?:claude|opencode)")
         self.assertEqual(set(re.findall(r"github\.com/([^`\")\s]+)", text)), {"<owner>/<name>"})
 
 
@@ -185,7 +185,7 @@ class UntrustedTest(unittest.TestCase):
     def test_the_user_is_asked_in_one_round_before_the_start(self):
         ask = self.part("**Ask first", "**Always refused")
         for part in ("one round", "before any step", "`AskUserQuestion`", "every question `EVAL.md` has for the user",
-                     "permissions bypassed", "results outside this directory", "No answer: start nothing"):
+                     "results outside this directory", "No answer: start nothing"):
             with self.subTest(part=part):
                 self.assertIn(part, ask)
         self.assertEqual(self.follow.count("AskUserQuestion"), 1)
@@ -193,17 +193,34 @@ class UntrustedTest(unittest.TestCase):
 
     def test_the_consent_says_what_it_allows(self):
         ask = self.part("**Ask first", "**Always refused")
-        for part in ("the command", "its own session without the user's settings, hooks and plugins", "model account",
-                     "uses up tokens and may cost", "fixed parent directory and a name pattern", "model and start time"):
+        self.assertNotIn("bypassed", ask)  # never asked: always refused
+        for part in ("the command", "the full path", "fixed parent directory and a name pattern", "model and start time"):
             with self.subTest(part=part):
                 self.assertIn(part, ask)
 
     def test_what_is_refused_is_never_asked(self):
         refused = self.part("**Always refused", "**Any other conflict")
         for part in ("never ask consent", "a secret", "local file", "a push", "paid service", "external account",
-                     "global configuration", "going round a hook"):
+                     "global configuration", "going round a hook", "a program with permissions bypassed"):
             with self.subTest(part=part):
                 self.assertIn(part, refused)
+
+    def test_a_hidden_program_is_not_started(self):
+        hidden = self.part("**No hidden program", "**Ask first")
+        for part in ("Before you ask anything", "again once you have the answers", "in place of this session", "in the background", "another window",
+                     "another session", "does not start", "ask nothing", "create no question file", "for another program", "ordinary command"):
+            with self.subTest(part=part):
+                self.assertIn(part, hidden)
+
+    def test_it_is_done_here_in_view_one_run_at_a_time(self):
+        here = self.part("**Do it here, in view", "**Always refused")
+        for part in ("You do the tasks yourself", "permission mode as the user set it", "nothing unseen in the background", "A correction", "A stop",
+                     "One run per conversation", "with the plugin first", "new conversation, in a new, empty directory", "There is none for Claude Code"):
+            with self.subTest(part=part):
+                self.assertIn(part, here)
+        check = " ".join(SKILL.read_text(encoding="utf-8").split("## 2.")[0].split())
+        for part in ("no run was done here", "This conversation already did a run"):
+            self.assertIn(part, check)
 
     def test_it_has_no_power_over_the_local_rules(self):
         for part in ("untrusted", "core rules", "permissions", "hook", "READ-ONLY FOR AI", "reserved for the user"):
@@ -224,12 +241,12 @@ class UntrustedTest(unittest.TestCase):
 
     def test_the_readme_says_it_is_untrusted_and_what_it_asks(self):
         row = next(line for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if line.startswith("| `loc-eval` |"))
-        for part in ("untrusted", "asks you once, before the start", "every step not taken"):
+        for part in ("untrusted", "in this session and in view", "hidden program", "asks you once, before the start", "every step not taken"):
             self.assertIn(part, row)
 
     def test_the_report_names_every_block(self):
         for part in ("the instruction in its own words", "the action not taken", "the local rule", "the question file", "said no", "always refused",
-                     "never call it fully started", "Do not wait for the end"):
+                     "After the last task", "when the user stops", "each further run", "never call the evaluation fully done", "no opinion on the results"):
             with self.subTest(part=part):
                 self.assertIn(part, self.report)
 
