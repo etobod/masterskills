@@ -170,18 +170,18 @@ class OpenCodeBuildTest(unittest.TestCase):
                 self.assertIn(f'"{out.resolve().as_posix()}/skills/**": allow', head, name)
         self.assertEqual(given, 5)  # planner, orchestrator, debugger, framer, reviewer
 
-    def test_resume_is_a_fresh_task(self):
-        # OpenCode has no SendMessage: the answers go on in a fresh agent from the note or the state file.
+    def test_a_resume_goes_on_in_the_same_agent(self):  # 035 B-20
+        # `SendMessage` is a `task` call with the agent's `task_id`; only a resume whose agent is gone starts a fresh one.
         out = self.built()
         planning = (out / "skills" / "loc-planning" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn('task(subagent_type: "planner"', planning)
-        self.assertIn("Then start one fresh planner with the same prompt as §3: it goes on from the note.", planning)
+        self.assertIn("Only such a call that fails (the agent is gone) starts one fresh planner with the same prompt as §3", planning)
         orchestrate = (out / "skills" / "loc-orchestrate" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("Answers: <done paths, or none>", orchestrate)
         self.assertIn("appends them to `next_action`", orchestrate)
         self.assertIn("preserving its existing text", orchestrate)
-        self.assertIn("Then start one fresh orchestrator as in §2, from the state file. Its report goes back to §2's list",
-                      orchestrate)
+        self.assertIn("Then resume the same `orchestrator` with a `task` call that has its `task_id`", orchestrate)
+        self.assertIn("Only such a call that fails (the agent is gone) starts one fresh orchestrator", orchestrate)
         self.assertIn("Pass `Answers: <done paths>` in that fresh prompt too", orchestrate)
         self.assertLess(orchestrate.index("appends them to `next_action`"),
                         orchestrate.index("moves every answered file to `loc/inbox/done/`"))
@@ -193,7 +193,33 @@ class OpenCodeBuildTest(unittest.TestCase):
         run = (out / "skills" / "loc-orchestrate" / "references" / "run.md").read_text(encoding="utf-8")
         self.assertIn("reads the recorded answer paths from the plan's `## Resolution`, `next_action` and the prompt's `Answers:`", run)
         for path in out.rglob("*.md"):
-            self.assertNotIn("SendMessage", path.read_text(encoding="utf-8"), path.name)
+            for claude in ("SendMessage", "TaskStop", "Skill(", "Agent(subagent_type"):
+                self.assertNotIn(claude, path.read_text(encoding="utf-8"), path.name)
+
+    def test_nothing_waits_in_a_background_opencode_does_not_have(self):  # 035 B-20
+        out = self.built()
+        for rel in ("skills/loc-orchestrate/references/run.md", "agents/orchestrator.md", "skills/loc-debug/SKILL.md",
+                    "skills/loc-director/SKILL.md"):
+            text = (out / rel).read_text(encoding="utf-8")
+            self.assertNotIn("in the background", text, rel)
+            self.assertNotIn("your background commands", text, rel)
+        self.assertIn("`1800000` ms", (out / "skills/loc-orchestrate/references/run.md").read_text(encoding="utf-8"))
+
+    def test_a_lost_report_is_asked_from_the_same_session(self):  # 035 B-20
+        out = self.built()
+        store = self.scratch() / "loc" / "tmp"
+        store.mkdir(parents=True)
+        for role in ("judge", "code-review"):  # code-review is an agent here, with our end line
+            (store / "answer.txt").write_text("Findings: 2\n1. one", encoding="utf-8")
+            result = subprocess.run([sys.executable, "-B", str(out / "masterskills" / "scripts" / "lost_report.py"),
+                                     "--project", str(store.parent.parent), "report", "--store", f"loc/tmp/{role}.md",
+                                     "--task", "t", "--role", role, "--agent", "ses_1", "--report", "loc/tmp/answer.txt"],
+                                    capture_output=True, text=True, encoding="utf-8")
+            said = json.loads(result.stdout)
+            self.assertEqual(said["next"], "retry_same", said)
+            self.assertIn(f"the same {role} (ses_1)", said["next_action"])
+            self.assertIn("`task_id`", said["next_action"])
+            self.assertNotIn("SendMessage", said["next_action"])
 
     def test_agent_gate_in_opencode(self):
         # The agent gate sees OpenCode's `task` as Claude Code's `Agent`, so it guards both.
@@ -202,11 +228,13 @@ class OpenCodeBuildTest(unittest.TestCase):
         self.assertIn('return [{ name: "Agent", input: { subagent_type: `masterskills:${args.subagent_type}`, '
                       'prompt: args.prompt } }]', plugin)
         self.assertIn('case "task":', plugin)
+        self.assertIn('if (args.task_id) return [{ name: "SendMessage", input: { to: args.task_id, message: args.prompt } }]', plugin)
         hooks = json.loads((out / "masterskills" / "hooks" / "hooks.json").read_text(encoding="utf-8"))
         groups = [group for group in hooks["hooks"]["PreToolUse"]
                   if any("hooks/agent_gate.py" in hook["command"] for hook in group["hooks"])]
         self.assertEqual(len(groups), 1)
         self.assertTrue(re.fullmatch(groups[0]["matcher"], "Agent"))
+        self.assertTrue(re.fullmatch(groups[0]["matcher"], "SendMessage"))
 
     def test_date_runs_in_powershell_too(self):
         # OpenCode on Windows runs commands in PowerShell, where `date "+%Y-%m-%d"` fails.
@@ -281,12 +309,21 @@ class OpenCodeBuildTest(unittest.TestCase):
         self.assertNotIn("`question` tool", text)
         self.assertNotIn("CLAUDE_PLUGIN_ROOT", text)
 
+    def test_the_readme_says_what_the_build_does(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        section = readme.split("\n## OpenCode\n")[1].split("\n## ")[0]
+        self.assertNotIn("cannot resume an agent", section)
+        self.assertNotIn("starts a fresh agent", section)
+        for said in ("goes on in the same session", "without approval", "A hook that fails stops", "PowerShell", "patch",
+                     "`max`", "in a context of its own", "timeout"):
+            self.assertIn(said, section)
+
     def test_the_hooks_plugin_points_at_the_install(self):
         out = self.built()
         plugin = (out / "plugins" / "masterskills.ts").read_text(encoding="utf-8")
-        self.assertNotIn("@@", plugin)
+        self.assertNotRegex(plugin, r"@@\w+@@")
         self.assertIn(f'"{out.resolve().as_posix()}/masterskills"', plugin)
-        self.assertNotIn("permission.ask", plugin)
+        self.assertNotIn('"permission.ask"', plugin)  # OpenCode has that hook and never calls it
         self.assertIn("MASTERSKILLS_PYTHON", plugin)
         hooks = json.loads((out / "masterskills" / "hooks" / "hooks.json").read_text(encoding="utf-8"))
         self.assertIn("PreToolUse", hooks["hooks"])
@@ -325,6 +362,107 @@ console.log(JSON.stringify({ counts, sent }))
         self.assertEqual(report["counts"], [1, 2, 3, 3])
         self.assertEqual(report["sent"][0][0], "main")
         self.assertIn("director's course", report["sent"][0][1])
+
+    def drive(self, script: str, env: dict = None) -> dict:
+        """What this script reports with the built plugin: `Masterskills`, its installed `root` and a project `dir`."""
+        out, project = self.scratch(), self.scratch()
+        self.run_build("--out", str(out))
+        driver = out / "driver.mjs"
+        driver.write_text("""
+import { pathToFileURL } from "node:url"
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+const { Masterskills } = await import(pathToFileURL(process.argv[2]).href)
+const dir = process.argv[3], root = process.argv[4], report = {}
+""" + script + "\nconsole.log(JSON.stringify(report))\n", encoding="utf-8")
+        result = subprocess.run([shutil.which("node"), str(driver), str(out / "plugins" / "masterskills.ts"), str(project),
+                                 str(out / "masterskills")], capture_output=True, text=True, encoding="utf-8",
+                                env={k: v for k, v in {**os.environ, **(env or {})}.items() if k != "CLAUDE_PROJECT_DIR"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout.strip().splitlines()[-1])
+
+    CALLS = """
+const calls = { write: { filePath: dir + "/a.txt", content: "x" }, bash: { command: "echo x" }, skill: { name: "loc-init" },
+                task: { subagent_type: "judge", prompt: "x" }, read: { filePath: dir + "/a.txt" } }
+const tried = async (plugin) => {
+  const said = {}
+  for (const [tool, args] of Object.entries(calls))
+    try { await plugin["tool.execute.before"]({ tool, sessionID: "s", callID: tool }, { args }); said[tool] = "" }
+    catch (e) { said[tool] = e.message }
+  return said
+}
+"""
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_without_python_or_the_hook_list_every_guarded_call_is_refused(self):
+        without = self.drive(self.CALLS + """
+const plugin = await Masterskills({ directory: dir, client: {} })
+report.no = await tried(plugin)
+const output = { system: ["x"] }
+await plugin["experimental.chat.system.transform"]({ sessionID: "s" }, output)
+report.system = output.system[0]
+""", {"PATH": str(self.scratch()), "Path": ""})
+        broken = self.drive(self.CALLS + """
+const plugin = await Masterskills({ directory: dir, client: {} })
+const list = readFileSync(root + "/hooks/hooks.json", "utf-8")
+writeFileSync(root + "/hooks/hooks.json", "{")
+report.no = await tried(plugin)
+writeFileSync(root + "/hooks/hooks.json", list)
+report.ok = await tried(plugin)
+""")
+        for report, error in ((without, "no Python 3"), (broken, "hooks.json")):
+            for tool in ("write", "bash", "skill", "task"):
+                self.assertIn(error, report["no"][tool], tool)
+            self.assertEqual(report["no"]["read"], "", "a read guards nothing: OpenCode's own rules decide")
+        self.assertIn("core rules are missing", without["system"])
+        self.assertEqual(set(broken["ok"].values()), {""}, "a hook with nothing to say lets the call run")
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_a_refused_command_tells_the_user_why(self):
+        report = self.drive("""
+const toasts = []
+const client = { tui: { showToast: async (x) => { toasts.push(x.body.message) } } }
+const plugin = await Masterskills({ directory: dir, client })
+const typed = async (command) => {
+  try { await plugin["command.execute.before"]({ command, arguments: "x" }, { parts: [] }); return "" } catch (e) { return e.message }
+}
+report.refused = await typed("loc-planning")
+report.mine = await typed("loc-mine")
+rmSync(root + "/hooks/skill_gate.py")
+report.broken = await typed("loc-planning")
+report.toasts = toasts
+""")
+        self.assertIn("waits until the project is set up", report["refused"])
+        self.assertIn("hook skill_gate failed", report["broken"])
+        self.assertEqual(report["mine"], "", "the project's own command")
+        self.assertEqual(report["toasts"], [report["refused"], report["broken"]], "the TUI shows no error of a command")
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_only_an_allowed_call_is_answered_for_the_user(self):
+        report = self.drive("""
+const sent = []
+const client = { postSessionIdPermissionsPermissionId: async (x) => { sent.push([x.path.permissionID, x.body.response]) } }
+const plugin = await Masterskills({ directory: dir, client })
+await plugin["tool.definition"]({ toolID: "bash" }, { description: "Be aware: OS: win32, Shell: powershell\\n" })
+const ask = async (id, callID, command, permission = "bash", sessionID = "s") => {
+  if (command) await plugin["tool.execute.before"]({ tool: "bash", sessionID: "s", callID }, { args: { command } })
+  await plugin.event({ event: { type: "permission.asked", properties: { id, sessionID, permission, tool: { callID } } } })
+}
+const python = process.env.TEST_PYTHON
+await ask("own", "1", `${python} -B "${root.replaceAll("\\\\", "/")}/scripts/measure.py"`)
+await ask("loop", "1", null, "doom_loop")
+await ask("another session", "1", null, "bash", "t")
+await ask("other", "2", "python -B own.py")
+await ask("same id again", "1", "python -B own.py")
+report.sent = sent
+""", {"TEST_PYTHON": self.python()})
+        self.assertEqual(report["sent"], [["own", "once"]])
+
+    @staticmethod
+    def python() -> str:
+        """The Python the build and the plugin choose."""
+        sys.path.insert(0, str(ROOT / "opencode"))
+        from build import find_python
+        return find_python()
 
     @unittest.skipUnless(shutil.which("node"), "node is not installed")
     def test_a_file_in_the_directory_switches_the_plugin_off_at_once(self):
