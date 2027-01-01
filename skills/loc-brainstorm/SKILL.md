@@ -49,7 +49,7 @@ Discuss, weigh the options, ask what is needed. A question answered in the user'
 
 **A new project** (no `loc/PRD.md`): fill each `## Project` line once the user says it, never invented. Ask for every empty one in one plain chat message, as short numbered questions, and end the turn there. All five filled: point to `/masterskills:loc-init`, which sets the project up.
 
-When the open list is empty or the user says the idea is ready, mention that `/masterskills:loc-planning <NNN>` makes a plan from it. When `loc/PRD.md` exists, `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py` is not `ok` and the notes already say what the project is for, repair the frame at once, as `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md` says, with this brainstorm as `Known`. Never start `loc-planning` yourself.
+When the open list is empty, mention that "I accept" approves it, and that `/masterskills:loc-planning <NNN>` or `/masterskills:loc-director <NNN>` approves it and goes on. When `loc/PRD.md` exists, `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py` is not `ok` and the notes already say what the project is for, repair the frame at once, as `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md` says, with this brainstorm as `Known`. Never start `loc-planning` yourself.
 
 ## Grill mode
 
@@ -62,12 +62,14 @@ Asked to grill ("grill me", "przepytaj mnie"), lead: one question at a time abou
 
 ## Approval
 
-A new brainstorm is `**Status:** open` and carries `U`: it waits for the user. When the user says to go with its decisions ("let's go with this"), first clear it, so it reaches planning clean: every contradiction and open item in one `AskUserQuestion` round, each with your recommended answer. Each matter has two outcomes: a decision `B-NN`, or it moves unchanged to `## Not planned`, marked `(not planned)`: history, never planned or asked about again. An old `(put off)` becomes `(not planned)` there without a question; a loose note needs no marker. Then set `**Status:** approved <date>` (date from `date "+%Y-%m-%d"`) and hand it over, so it becomes work to plan:
+A new brainstorm is `**Status:** open` and carries `U`: it waits for the user. The user says "I accept", "let's go with this" or the like: that is the approval, never asked for again. Accepted proposals become decisions first. Nothing open or contradictory left: approve in the same reply. Otherwise clear it first: every contradiction and open item in one `AskUserQuestion` round, each with your recommended answer, then approve. Each matter has two outcomes: a decision `B-NN`, or it moves unchanged to `## Not planned`, marked `(not planned)`: history, never planned or asked about again. An old `(put off)` becomes `(not planned)` there without a question; a loose note needs no marker. To approve, set `**Status:** approved <date>` (date from `date "+%Y-%m-%d"`) and hand it over, so it becomes work to plan:
 
 ```sh
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/inbox_owner.py --number <NNN> --director
 ```
 
 It refuses a decision without its `(code: …)`: read the code and add it; a premise that proves wrong goes back to the user as your error.
+
+Always tell the user the result: approved, with the command that goes on (approving starts nothing), or not approved yet, and what keeps it open.
 
 A new decision after approval: `**Status:** open` again and the same command with `--user`; the number and `## Not planned` stay. Refused: the decision goes into the file it names.

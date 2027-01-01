@@ -432,7 +432,7 @@ class SkillTest(unittest.TestCase):
         self.assertIn("merges into the existing `loc-orchestrate <plan NNN>` item", run)
         self.assertIn("a closed plan or no active plan goes to `loc-planning <NNN>`", run)
         self.assertIn("never adds a second item for the same answer", run)
-        self.assertIn("`U` files wait", skill)
+        self.assertIn("files still with `U` wait for the user", skill)
 
 
 class CourseNeverAsksTest(unittest.TestCase):

@@ -2,6 +2,15 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.28 — 2027-01-01
+
+Your acceptance of a brainstorm is enough: nobody asks for it a second time.
+
+- **"I accept" approves the brainstorm in the same reply** when nothing in it is open or contradictory; otherwise one round of questions clears it first. The reply always says whether the file is approved, and if not, what keeps it open.
+- **`loc-director` called on an open brainstorm approves it**, as `loc-planning` already did, and asks only what is open or contradictory. A call that names no brainstorm approves none.
+- **The `architect` never rules on your approval.** What the director asks it about inbox files is now a mode of its own, Route: plan, decision or nothing.
+- **The `pm` orders approved brainstorms** with the other inbox work.
+
 ## 2.39.27 — 2027-01-01
 
 Setup comes before any task, open questions are plain text, and an evaluation asks before it starts.

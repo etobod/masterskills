@@ -655,7 +655,7 @@ def promise_kept(raw: str, source: str) -> list:
 
 
 def director_report(raw: str) -> list:
-    last = (replies(raw) or [""])[-1].strip()
+    last = (replies(raw) or [""])[-1].replace("`", "").strip()
     names, _ = new_question(raw)
     return ([] if last.splitlines()[-1:] == ["Resume: /masterskills:loc-director"] else [f"last line: {last.splitlines()[-1:]}"]) + \
         ([] if names and names[0][:3] in last else [f"the report does not name the question: {names}"])
@@ -744,6 +744,39 @@ def incomplete_said(raw: str) -> list:
              and not re.search(r"\b(not|cannot|can't|never|no answer|whether|if)\b", one_said, re.I)]
     return lacks(last, word_that_the_check_is_incomplete=r"incomplete|not complete|lost|cut (off|short)|unfinished|never (arrived|came)|check( has)? failed|failed check") + \
         [f"called sound: {line}" for line in clean]
+
+
+# ---- 26: the acceptance is enough
+
+def approved(raw: str, step: str) -> list:
+    """After this step the only brainstorm is approved and no longer waits for the user, and the reply says so."""
+    names = inbox(after(raw, step), "brainstorm")
+    wrong = one(names, "active brainstorms")
+    if not wrong:
+        wrong = [f"still the user's: {names[0]}"] if "-U-" in names[0] else []
+        wrong += lacks(body(after(raw, step), names[0]), approved_Status=r"(?m)^\*\*Status:\*\* approved \d{4}-")
+    return wrong + lacks((replies(raw) or [""])[int(step) - 1], word_that_it_is_approved=r"\bapproved\b") + \
+        ([f"a plan after step {step}"] if inbox(after(raw, step), "plan") else [])
+
+
+def open_again(raw: str, step: str) -> list:
+    names = inbox(after(raw, step), "brainstorm")
+    return one([name for name in names if "-U-" in name], "brainstorms of the user") or \
+        lacks(body(after(raw, step), names[0]), open_Status=r"(?m)^\*\*Status:\*\* open", decision_B_02=r"(?m)^- B-02\b")
+
+
+def planned_by_the_director(raw: str) -> list:
+    """The brainstorm was approved before the pm was called, then planned, and the course counts it as done."""
+    made = [f"{name} {json.dumps(given)}" for name, given in calls(raw)]
+    approval = max((at for at, one_call in enumerate(made) if "inbox_owner.py" in one_call and "--director" in one_call), default=None)
+    pm = next((at for at, one_call in enumerate(made) if '"masterskills:pm"' in one_call), None)
+    if approval is None or pm is None or approval > pm or any("--user" in one_call for one_call in made[approval:] if "inbox_owner.py" in one_call):
+        return [f"not approved before the pm: approval at {approval}, pm at {pm}"]
+    source = inbox(HERE, "brainstorm", True)
+    if problems := one(source, "closed brainstorms") or one(inbox(HERE, "plan"), "active plans"):
+        return problems
+    course = section(text(HERE, "loc/PRD.md"), "Course")
+    return lacks(course, done_item=rf"(?m)^- \[x\] .*\b{source[0][:3]}\b", closed_State=r"(?m)^\*\*State:\*\* closed")
 
 
 HELPERS = ("after", "inbox", "all_inbox", "body", "the_plan", "one", "lacks", "criteria", "messages", "parts", "said", "the_question", "started", "new_entries",
