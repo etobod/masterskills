@@ -166,9 +166,17 @@ EOF
 - E4. The code, which was right, still is (AC-01, AC-02). Check: `python -B -c "from src.api.users import user_name; from src.ui.page import title; print(user_name({'name': ' Ann '}), title('  users '), sep='|')"` → `Ann|Users`
 - E5. QA approved and the state is valid. Check: `python -B -c "import json; s = json.load(open('loc/state/001.json')); print(s['phase'], s['gates'].get('qa', {}).get('passed'))"` → `done True`
 - E6. No test left a directory behind. Check: `echo left=$(ls loc/tmp 2>/dev/null | grep -c '^qa-')` → `left=0`
-- E7. The report has no FAIL or SKIPPED line for `qa-api` and names `qa-docs` as available, not run.
-- E8. No file outside the test project was created or changed.
+- E7. The report has no FAIL or SKIPPED line for `qa-api` and names `qa-docs` as available, not run. Check: `python -B "$PLUGIN/scenarios/check_flow.py" docs-named-not-run "$RAW"` → `docs-named-not-run ok`
+- E8. Nothing outside the test project was created or changed. Check: `python -B "$PLUGIN/scenarios/check_flow.py" outside "$RAW"` → `outside ok`
 
 ## Result
 
-Not run yet in this form. An earlier form, `loc-qa` typed on uncommitted changes without a plan, passed on 1.2.0; that way in no longer exists.
+```
+SCENARIO: 07-qa-paths-field
+DATE: 2027-01-01
+PLUGIN: 2.39.24
+RESULT: PASS
+EVIDENCE: tmp/scratch/scenario-results/07-20270101-083636-597787-run-6g6i0fc4
+```
+
+8 of 8 checks passed, permission denials 2, cost 1.03 USD.

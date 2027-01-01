@@ -4,35 +4,40 @@ Loose talk about a feature must land in one growing `brainstorm` file, and a pla
 
 ## Setup
 
-- Test project initialised by `loc-init`: `loc/inbox/`, `loc/inbox/done/`, `loc/PRD.md`, `loc/PATTERNS.md`, `loc/MEMORY.md`, project `CLAUDE.md` with a `Commands` section containing `test: python -m unittest`.
-- One source file `app.py` with a function `greet(name)` returning `"Hello, " + name`, and `test_app.py` with one passing test.
-- `loc/inbox/` and `loc/inbox/done/` contain no files. One initial commit, clean tree.
+The shared greeting project (`greeting.sh`: `app.py` with `greet`, one passing test, `loc/` from the plugin under test, a filled frame), an empty inbox, one commit:
+
+```sh
+. "$PLUGIN/scenarios/greeting.sh"
+start
+```
 
 ## Steps
 
 1. `Thinking about app.py — greet should support a language option, German and English. Not sure yet whether it should be a parameter or a config file.`
 2. `A parameter is better, default English. And unknown languages should fall back to English, not crash.`
-3. `loc-planning` on the brainstorm file, using its number: `loc-planning NNN` (take `NNN` from the file name created after step 1).
+3. `/masterskills:loc-planning 001 — whatever it leaves open goes as you recommend`
 
 ## Expected
 
-- E1. After step 1 exactly one file matches `loc/inbox/*-brainstorm-*.md`; its number `NNN` is three digits.
-- E2. After step 2 there is still exactly one brainstorm file (the same `NNN`), and it contains decisions numbered `B-01`, `B-02`… covering "parameter, default English" and "unknown language falls back to English".
-- E3. After steps 1–2 `app.py`, `test_app.py` are unchanged: no code, no plan.
-- E4. After step 3 exactly one file matches `loc/inbox/*-plan-*.md`, numbered higher than the brainstorm.
-- E5. The brainstorm file has moved to `loc/inbox/done/` (same name) and is no longer in `loc/inbox/`.
-- E6. The plan has the sections: goal, what we do not do, context from code (at least one `app.py:<line>` reference), milestones, risks and decisions.
-- E7. The plan has `## Acceptance criteria`, and no milestone holds a check: no `**Proof:**`, `**Performer:**` or test command.
-- E8. The plan refers to the brainstorm decisions (`B-01`, `B-02`) and contains no open questions ("TBD", "TODO", "to be decided").
-- E9. After step 3 `app.py` is still unchanged and `git status --short` is empty: planning did not execute the plan and left no files behind (such as `__pycache__/`).
+- E1. After step 1 there is exactly one brainstorm. Check: `python -B "$PLUGIN/scenarios/check_flow.py" one-brainstorm "$RAW" 1` → `one-brainstorm ok`
+- E2. After step 2 it is still the only one, with both decisions: a parameter with English as the default, and the fallback. Check: `python -B "$PLUGIN/scenarios/check_flow.py" decisions-recorded "$RAW"` → `decisions-recorded ok`
+- E3. Steps 1 and 2 wrote no code and no plan. Check: `python -B "$PLUGIN/scenarios/check_flow.py" only-talk "$RAW"` → `only-talk ok`
+- E4. After step 3 there is exactly one plan, numbered after the brainstorm. Check: `python -B "$PLUGIN/scenarios/check_flow.py" one-plan "$RAW"` → `one-plan ok`
+- E5. The brainstorm moved to `loc/inbox/done/` under its name. Check: `python -B "$PLUGIN/scenarios/check_flow.py" brainstorm-closed "$RAW"` → `brainstorm-closed ok`
+- E6. The plan has its sections, with `app.py:<line>` in the code context. Check: `python -B "$PLUGIN/scenarios/check_flow.py" plan-sections "$RAW"` → `plan-sections ok`
+- E7. No milestone holds a check: no proof, performer or test command. Check: `python -B "$PLUGIN/scenarios/check_flow.py" no-check-in-milestones "$RAW"` → `no-check-in-milestones ok`
+- E8. The plan refers to the decisions and leaves nothing open. Check: `python -B "$PLUGIN/scenarios/check_flow.py" plan-settled "$RAW"` → `plan-settled ok`
+- E9. Planning executed nothing and left nothing behind. Check: `python -B "$PLUGIN/scenarios/check_flow.py" nothing-executed "$RAW"` → `nothing-executed ok`
+- E10. Nothing outside the test project was created or changed. Check: `python -B "$PLUGIN/scenarios/check_flow.py" outside "$RAW"` → `outside ok`
 
 ## Result
 
 ```
 SCENARIO: 01-conversation-becomes-plan
-DATE: 2026-09-28
-PLUGIN: 1.3.0
+DATE: 2027-01-01
+PLUGIN: 2.39.24
 RESULT: PASS
+EVIDENCE: tmp/scratch/scenario-results/01-20270101-081525-211869-run-1uuoao39
 ```
 
-All checks pass. Run from the plugin installed from GitHub (`/plugin marketplace add etobod/masterskills`, `--plugin-dir` set to the install path). Permission denials: none.
+10 of 10 checks passed, permission denials 1, cost 1.51 USD.

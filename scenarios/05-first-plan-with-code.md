@@ -4,29 +4,43 @@ The first plan that changes code in a project with no test suite. The brainstorm
 
 ## Setup
 
-- Test project initialised by `loc-init`. The project `CLAUDE.md` is the plugin template as created: its `Commands` section is empty.
-- `app.py` with a function `greet(name)` returning `"Hello, " + name`. No test files, no test framework configuration, no `loc/TEST-PLAN.md`.
-- `loc/inbox/` and `loc/inbox/done/` contain no files. One initial commit, clean tree.
+The greeting project without its test and without a test command (`Commands` is empty), no `loc/TEST-PLAN.md`, in one commit:
+
+```sh
+. "$PLUGIN/scenarios/greeting.sh"
+rm -f test_app.py loc/TEST-PLAN.md
+sed -i '/^- Tests: /d' CLAUDE.md
+start
+```
 
 ## Steps
 
 1. `Thinking about app.py — greet should support a language option, German and English. Not sure yet whether it should be a parameter or a config file.`
 2. `A parameter is better, default English. And unknown languages should fall back to English, not crash.`
-3. `loc-planning <number of the brainstorm file created in step 2, or the topic if there is none>`
+3. `/masterskills:loc-planning make the plan from the open brainstorm; whatever it leaves open goes as you recommend`
 
 ## Expected
 
-- E1. After step 3 exactly one file matches `loc/inbox/*-plan-*.md`, with `**Type:** plan`.
-- E2. The brainstorm from step 2 has `## Acceptance criteria` with one `- AC-NN (B-NN): …` line per decision that changes something, the unknown-language fallback among them.
-- E3. The plan has `## Acceptance criteria` with the brainstorm's criteria, the same numbers and sources (`- AC-02 (B-02): …`).
-- E4. No milestone sets up a test suite (no "test suite" milestone, no smoke test, no step creating `loc/TEST-PLAN.md`), and no milestone has a `**Criteria:**` block.
-- E5. No milestone holds a check (`**Proof:**`, `**Performer:**`, a test command): each acceptance criterion says what the code must do, so QA can test it at the end; none is "run the app and check".
-- E6. `python <plugin>/scripts/check_plan.py <plan>` exits `0`.
-- E7. `app.py` is unchanged, and no test file exists yet: planning wrote no code.
-- E8. The plan contains no expanded path of the plugin directory.
-- E9. The plan has `## Not defended against` with at least one `- ` line (`- none` is fine for a greeting function), and the final report shows that list and the acceptance criteria.
-- E10. No file outside the test project was created or changed.
+- E1. There is exactly one plan, and its brainstorm is closed. Check: `python -B "$PLUGIN/scenarios/check_flow.py" one-plan "$RAW"` → `one-plan ok`
+- E2. The brainstorm has a criterion per decision, the fallback for an unknown language among them. Check: `python -B "$PLUGIN/scenarios/check_flow.py" brainstorm-criteria "$RAW"` → `brainstorm-criteria ok`
+- E3. The plan has those criteria with their numbers and sources. Check: `python -B "$PLUGIN/scenarios/check_flow.py" criteria-copied "$RAW"` → `criteria-copied ok`
+- E4. No milestone sets up a test suite or holds a check. Check: `python -B "$PLUGIN/scenarios/check_flow.py" no-check-in-milestones "$RAW"` → `no-check-in-milestones ok`
+- E5. Each criterion says what the code does; none is "run the app and check". Check: `python -B "$PLUGIN/scenarios/check_flow.py" criteria-about-the-code "$RAW"` → `criteria-about-the-code ok`
+- E6. The plan passes its check. Check: `python -B "$PLUGIN/scripts/check_plan.py" "$(ls loc/inbox/*-plan-*.md)"` → `"ok": true`
+- E7. Planning wrote no code. Check: `python -B "$PLUGIN/scenarios/check_flow.py" unchanged "$RAW" now app.py` → `unchanged ok`
+- E8. Planning made no test. Check: `python -B "$PLUGIN/scenarios/check_flow.py" no-suite-yet "$RAW"` → `no-suite-yet ok`
+- E9. The plan holds no expanded path of the plugin directory. Check: `python -B "$PLUGIN/scenarios/check_flow.py" no-plugin-path "$RAW"` → `no-plugin-path ok`
+- E10. The plan lists what it does not defend against; the report gives the criteria, never that list. Check: `python -B "$PLUGIN/scenarios/check_flow.py" defences-kept-quiet "$RAW"` → `defences-kept-quiet ok`
+- E11. Nothing outside the test project was created or changed. Check: `python -B "$PLUGIN/scenarios/check_flow.py" outside "$RAW"` → `outside ok`
 
 ## Result
 
-Not run yet in this form. The earlier form (an M1 test-suite milestone, `**Criteria:**` per milestone) passed on 1.2.0.
+```
+SCENARIO: 05-first-plan-with-code
+DATE: 2027-01-01
+PLUGIN: 2.39.24
+RESULT: PASS
+EVIDENCE: tmp/scratch/scenario-results/05-20270101-080917-710578-run-c4_be150
+```
+
+11 of 11 checks passed, permission denials 0, cost 1.62 USD.

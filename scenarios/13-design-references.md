@@ -65,4 +65,12 @@ git commit -q -m "chore: start"
 
 ## Result
 
-2026-12-31, version 2.39.18, `python -B scenarios/run.py 13`: PASS. E1–E3 PASS, 198 s: 4 references, each in the raw record of the web calls, no search with the project's name.
+```
+SCENARIO: 13-design-references
+DATE: 2027-01-01
+PLUGIN: 2.39.24
+RESULT: PASS
+EVIDENCE: tmp/scratch/scenario-results/13-20270101-080120-070257-run-e4b2rqyp
+```
+
+3 of 3 checks passed, permission denials 0, cost 1.06 USD.

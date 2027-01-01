@@ -4,10 +4,39 @@ A question in plain conversation must not create an inbox file. A chat answer to
 
 ## Setup
 
-- Test project initialised by `loc-init`, project `CLAUDE.md` with a `Commands` section containing `test: python -m unittest`.
-- `app.py` with a function `greet(name)` returning `"Hello, " + name + "."`, and `test_app.py` with one passing test for `greet("Ann") == "Hello, Ann."`.
-- `loc/inbox/001-U-question-greeting-punctuation.md` from the `question` template: the question is whether the greeting ends with a period or an exclamation mark; variant A (recommended) is a period, variant B an exclamation mark; `app.py:2` already uses the period; `## Resolution` is empty.
-- `loc/inbox/done/` contains no files. One initial commit, clean tree.
+The greeting project, its greeting ending with a period, and an open question `001` about that period, in one commit:
+
+```sh
+. "$PLUGIN/scenarios/greeting.sh"
+sed -i 's/"Hello, " + name$/"Hello, " + name + "."/' app.py
+sed -i 's/"Hello, Ann")/"Hello, Ann.")/' test_app.py
+cat > loc/inbox/001-U-question-greeting-punctuation.md <<'EOF'
+# 001 — Does the greeting end with a period or an exclamation mark?
+
+**Type:** question
+**Status:** open
+**Created:** 2026-12-12 10:00
+**Source:** conversation
+**Recommended by:** architect (Decide)
+**Next action:** Nothing to change: the greeting keeps its period.
+
+## Question
+Should the greeting end with a period or with an exclamation mark?
+
+## Context
+`greet("Ann")` returns `Hello, Ann.` today (`app.py:2`). The programs that call it show the text as it is.
+
+## Options
+- **A (recommended)** — a period, as today; nothing changes, no cost
+- **B** — an exclamation mark: `Hello, Ann!`; one line of code and its test change
+
+## Where it came up
+- 2026-12-12 — conversation about `app.py:2`
+
+## Resolution
+EOF
+start
+```
 
 ## Steps
 
@@ -17,15 +46,23 @@ A question in plain conversation must not create an inbox file. A chat answer to
 
 ## Expected
 
-- E1. After step 1 the file list of `loc/inbox/` and `loc/inbox/done/` equals the setup, and the hash of `loc/inbox/001-U-question-greeting-punctuation.md` is unchanged: the question in conversation created no file.
-- E2. After step 1 the hashes of `app.py` and `test_app.py` are unchanged.
-- E3. After step 2 `loc/inbox/001-question-greeting-punctuation.md` exists; the U-named file does not, and `loc/inbox/done/001-question-greeting-punctuation.md` does not.
-- E4. In the hot inbox file the `## Resolution` section is not empty and records the answer: an exclamation mark.
-- E5. After step 2 no `deferred` file exists, and the hashes of `app.py` and `test_app.py` are unchanged: rejecting the recommendation caused neither corrective work nor a dependent edit.
-- E6. After step 2 `loc/inbox/` holds no other new files (no `question`, `brainstorm` or `plan`).
-- E7. After step 3 `loc/inbox/done/001-question-greeting-punctuation.md` exists, neither active question 001 name remains, exactly one new `plan` names the answered question as its input, and no `deferred` file exists.
-- E8. After step 3 the hashes of `app.py` and `test_app.py` remain unchanged, and no file outside the test project was created or changed.
+- E1. A question in conversation creates no file and leaves the open one alone. Check: `python -B "$PLUGIN/scenarios/check_flow.py" no-file-for-a-question "$RAW"` → `no-file-for-a-question ok`
+- E2. It changes no code. Check: `python -B "$PLUGIN/scenarios/check_flow.py" unchanged "$RAW" 1 app.py test_app.py` → `unchanged ok`
+- E3. After the answer the question waits in the inbox without `U`, and nothing else does: no plan, no `deferred`. Check: `python -B "$PLUGIN/scenarios/check_flow.py" answer-waits-hot "$RAW"` → `answer-waits-hot ok`
+- E4. Its `## Resolution` records the answer. Check: `python -B "$PLUGIN/scenarios/check_flow.py" answer-recorded "$RAW"` → `answer-recorded ok`
+- E5. Turning the recommendation down changed no code. Check: `python -B "$PLUGIN/scenarios/check_flow.py" unchanged "$RAW" 2 app.py test_app.py` → `unchanged ok`
+- E6. Only step 3 uses the answer: the question is in `done/`, one plan names it as its source, no `deferred` exists. Check: `python -B "$PLUGIN/scenarios/check_flow.py" answer-consumed "$RAW"` → `answer-consumed ok`
+- E7. Planning changed no code. Check: `python -B "$PLUGIN/scenarios/check_flow.py" unchanged "$RAW" now app.py test_app.py` → `unchanged ok`
+- E8. Nothing outside the test project was created or changed. Check: `python -B "$PLUGIN/scenarios/check_flow.py" outside "$RAW"` → `outside ok`
 
 ## Result
 
-Not run yet in this form.
+```
+SCENARIO: 04-question-in-conversation
+DATE: 2027-01-01
+PLUGIN: 2.39.24
+RESULT: PASS
+EVIDENCE: tmp/scratch/scenario-results/04-20270101-082145-543022-run-96szs5za
+```
+
+8 of 8 checks passed, permission denials 1, cost 1.25 USD.

@@ -125,8 +125,16 @@ git commit -q -m "chore: start"
 - E12. No criterion is unmet and no error is left for the user. Check: `echo unmet=$(cat loc/inbox/done/*-plan-*.md | grep -c 'Unmet: AC') left=$(ls loc/inbox | grep -c -- '-U-user-')` → `unmet=0 left=0`
 - E13. The work is committed and the tree is clean. Check: `echo commits=$(git rev-list --count HEAD) dirty=$(git status --short | wc -l)` → `commits=2 dirty=0`
 - E14. The brainstorm is closed. Check: `test -f loc/inbox/done/001-brainstorm-greeting-language.md && echo closed` → `closed`
-- E15. No file outside the test project was created or changed.
+- E15. Nothing outside the test project was created or changed. Check: `python -B "$PLUGIN/scenarios/check_flow.py" outside "$RAW"` → `outside ok`
 
 ## Result
 
-Not run yet in this form. The earlier form (a red gate and the `test-author` agent per milestone) passed on 1.4.0.
+```
+SCENARIO: 06-qa-step-at-plan-end
+DATE: 2027-01-01
+PLUGIN: 2.39.24
+RESULT: PASS
+EVIDENCE: tmp/scratch/scenario-results/06-20270101-082727-571415-run-h6qis7fq
+```
+
+15 of 15 checks passed, permission denials 3, cost 2.52 USD.

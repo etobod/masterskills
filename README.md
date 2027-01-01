@@ -38,7 +38,7 @@ To update later: `/plugin marketplace update masterskills`, then run `/masterski
 <summary><b>Requirements</b></summary>
 
 - **git.** The project root must be a git repository: plans snapshot every milestone with git, reviews read the diff and work ends in a commit. `loc-init` offers to run `git init` when there is none.
-- **Python 3** on `PATH` as `python3`, `python` or `py`. Hooks and skills run the plugin's helper scripts with it.
+- **Python 3** on `PATH` as `python3`, `python` or `py`. Hooks and skills run the plugin's helper scripts with it. On Windows one from the Microsoft Store is used only when there is no other: it can take longer to start than a hook may run.
 - **A POSIX `sh`.** Hooks and skills start scripts through `sh scripts/py.sh`. macOS and Linux have it. On Windows, install Git for Windows (Git Bash).
 
 </details>

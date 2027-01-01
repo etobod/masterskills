@@ -32,7 +32,8 @@ The Claude Code plugin is the source; this script only translates it:
 A script command, `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/<name>.py`,
 becomes `<python> -B "<absolute path>"`: OpenCode on Windows runs commands in
 PowerShell, which has no `sh`. `<python>` is the first of python3, python, py
-that runs Python 3 at build time, as `py.sh` would choose.
+(on Windows python3, often the Microsoft Store stub, comes last) that runs
+Python 3 at build time.
 
 `date "+<format>"` becomes `<python> -c "import time; ..."` for the same reason.
 
@@ -71,7 +72,8 @@ CODE_REVIEW = re.compile(r'Skill\(skill: "code-review", args: ("[^"]*")\)')
 DATE = re.compile(r'\bdate "\+([%A-Za-z: -]+)"')
 FORKED = re.compile(r'`Skill\(skill: "masterskills:([\w-]+)", args: "([^"`]*)"\)`')
 BY_NAME = re.compile(r'`Skill\(skill: "([\w<>-]+)"\)`')
-PYTHONS = ("python3", "python", "py")
+# On Windows `python3` is usually the Microsoft Store stub, which can take most of a minute to answer.
+PYTHONS = ("python", "py", "python3") if sys.platform == "win32" else ("python3", "python", "py")
 # What only Claude Code has, in the skills' own words -> what OpenCode does instead. Each must still be found
 # somewhere in the sources: a reworded one stops the build instead of reaching OpenCode untranslated.
 WORDS = {

@@ -9,9 +9,11 @@ gives a conversation several answers in a row: the marker in its first user mess
 on with the same session. A step is a (tool name, arguments dict), a text, or a
 function of the messages that returns one of these. `log` holds each scripted answer
 as (marker, step number, answer). Answers are streamed (SSE), as OpenCode asks for them.
+Below it: what a script's steps are written with.
 """
 
 import json
+import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -101,3 +103,43 @@ class FakeModel:
                 self.wfile.write(raw)
 
         return Handler
+
+
+def text_of(message: dict) -> str:
+    content = message.get("content")
+    return content if isinstance(content, str) else "".join(part.get("text", "") for part in content or [])
+
+
+def first_user(messages: list) -> str:
+    return next((text_of(m) for m in messages if m.get("role") == "user"), "")
+
+
+def last_answer(messages: list) -> str:
+    return text_of([m for m in messages if m.get("role") == "tool"][-1])
+
+
+def bash(command: str, **extra) -> tuple:
+    return "bash", {"command": command, "description": "run", **extra}
+
+
+def task(agent: str, prompt: str, **extra) -> tuple:
+    return "task", {"subagent_type": agent, "description": agent, "prompt": prompt, **extra}
+
+
+def session_id(answer: str) -> str:
+    """The id OpenCode's `task` tool gives with its result."""
+    return re.search(r"ses_\w+", answer).group(0)
+
+
+def built_call(text: str, tool: str) -> tuple:
+    """(tool, arguments) of the first call of this tool written in a built text."""
+    call = re.search(rf"\b{tool}\(((?:\w+: \"[^\"]*\"(?:, )?)+)\)", text)
+    return tool, ({"description": "run"} if tool == "task" else {}) | dict(re.findall(r'(\w+): "([^"]*)"', call.group(1)))
+
+
+def built_command(text: str, holds: str, **values: str) -> str:
+    """The command of a built text that holds these words, its placeholders filled."""
+    command = next(c for c in re.findall(r"`([^`\n]+)`|^(\S+ -B .+)$", text, re.M) for c in c if holds in c)
+    for name, value in values.items():
+        command = command.replace(f"<{name}>", value)
+    return command

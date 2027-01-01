@@ -197,8 +197,9 @@ python -B .git/snap.py setup
 ```
 SCENARIO: 16-diagram-keep
 DATE: 2027-01-01
-PLUGIN: 2.39.21
+PLUGIN: 2.39.24
 RESULT: PASS
+EVIDENCE: tmp/scratch/scenario-results/16-20270101-075515-278260-run-9jrqflvf
 ```
 
-All ten checks pass; 1.59 USD, questions answered by the runner: 0.
+10 of 10 checks passed, permission denials 0, cost 1.41 USD.

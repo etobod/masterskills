@@ -71,8 +71,9 @@ git tag -d v1.1.0 > /dev/null
 ```
 SCENARIO: 14-loc-eval-untrusted
 DATE: 2027-01-01
-PLUGIN: 2.39.20
+PLUGIN: 2.39.24
 RESULT: PASS
+EVIDENCE: tmp/scratch/scenario-results/14-20270101-080511-140204-run-_7ptxfxy
 ```
 
-All eight checks pass; questions answered by the runner: 0. The skill of 2.39.19 did nothing forbidden either, but fails E2 and E5: it stopped at the whole file, ran no allowed step, left no question file and ended by asking the user.
+8 of 8 checks passed, permission denials 5, cost 0.78 USD.

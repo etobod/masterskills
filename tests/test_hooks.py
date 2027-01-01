@@ -199,6 +199,34 @@ class PyShTest(unittest.TestCase):
         self.assertEqual(result.stdout.strip(), "ok")
         self.assertEqual(list(plugin.rglob("__pycache__")), [])
 
+    def candidate(self, folder: Path, name: str, works: bool) -> None:
+        """A `name` on the PATH that writes down each start; one that works runs this Python."""
+        folder.mkdir(parents=True, exist_ok=True)
+        run = f'exec "{Path(sys.executable).as_posix()}" "$@"' if works else "exit 9"
+        (folder / name).write_text(f'#!/bin/sh\necho {name} >> "{folder.as_posix()}/started"\n{run}\n', encoding="utf-8", newline="\n")
+        (folder / name).chmod(0o755)
+
+    def start(self, *folders: Path) -> subprocess.CompletedProcess:
+        script = scratch_dir(self) / "main.py"
+        script.write_text("print('ran')\n", encoding="utf-8")
+        path = os.pathsep.join([str(folder) for folder in folders] + [str(Path(shutil.which("dirname")).parent)])
+        return subprocess.run([shutil.which("sh"), str(ROOT / "scripts" / "py.sh"), script.as_posix()],
+                              env={**os.environ, "PATH": path}, capture_output=True, text=True)
+
+    def test_the_store_python_is_started_only_when_there_is_no_other(self):
+        """The Microsoft Store stub can take most of a minute to answer, longer than a hook may run."""
+        folder = scratch_dir(self)
+        store, real = folder / "Microsoft" / "WindowsApps", folder / "real"
+        self.candidate(store, "python3", works=False)
+        self.candidate(real, "python", works=True)
+        result = self.start(store, real)
+        self.assertEqual(result.stdout.strip(), "ran", result.stderr)
+        self.assertFalse((store / "started").exists(), "the stub was started")
+        # A Python installed from the Store lives in the same place, and may be the only one.
+        self.candidate(store, "python3", works=True)
+        result = self.start(store)
+        self.assertEqual(result.stdout.strip(), "ran", result.stderr)
+
 
 class AfterPushTest(unittest.TestCase):
     def project(self, workflow: bool, state: bool = False) -> Path:

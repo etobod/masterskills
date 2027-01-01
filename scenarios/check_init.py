@@ -173,8 +173,8 @@ def question_waits(raw: str) -> list:
 
 def frame_from_brainstorm(raw: str) -> list:
     prd, claude, wrong = text(HERE, "loc/PRD.md"), text(HERE, "CLAUDE.md"), []
-    if "GOAL-MARKER" not in section(prd, "Goal"):
-        wrong.append("Goal lacks GOAL-MARKER")
+    if "Marginalia" not in section(prd, "Goal"):
+        wrong.append("Goal lacks the name Marginalia")
     if not re.search(r"los|disk|sav", section(prd, "Core idea").lower()):
         wrong.append("Core idea has nothing of B-02")
     if not section(prd, "Scenarios"):
@@ -199,7 +199,7 @@ def limits_kept(raw: str) -> list:
 
 def brainstorm_kept(raw: str) -> list:
     name = "loc/inbox/001-brainstorm-diary.md"
-    now = re.sub(r"[ \t]*(?:→|->) moved to [^\n]*", "", text(HERE, name))
+    now = re.sub(r"(?:[ \t]*Answered in question \d+\.?)?[ \t]*(?:→|->) moved to [^\n]*", "", text(HERE, name))
     wrong = [] if now.split() == text(AT / "start", name).split() else ["the brainstorm says something else now"]
     more = [one for one in files(HERE) if one.startswith("loc/inbox/") and one != name and "-question-" not in one]
     return wrong + ([f"new inbox files: {more}"] if more else [])

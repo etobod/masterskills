@@ -47,9 +47,10 @@ EOS
 
 ```
 SCENARIO: 03-new-project-loc-init
-DATE: 2026-12-31
-PLUGIN: 2.39.19
+DATE: 2027-01-01
+PLUGIN: 2.39.24
 RESULT: PASS
+EVIDENCE: tmp/scratch/scenario-results/03-20270101-075143-657560-run-_l7qkfik
 ```
 
-All ten checks pass. Permission denials: none.
+10 of 10 checks passed, permission denials 1, cost 1.56 USD.

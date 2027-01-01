@@ -363,6 +363,21 @@ class ScenarioTest(unittest.TestCase):
                 self.assertTrue(out.stdout.strip(), out.stderr[-400:])
                 self.assertNotIn(f"{name} ok", out.stdout)
 
+    def test_a_mark_may_stand_in_the_brainstorm_but_no_other_change(self):  # 035 B-24
+        name, was = "loc/inbox/001-brainstorm-diary.md", "- B-01 A diary.\n- What a day looks like.\n"
+        for case, now, right in (("marks", "- B-01 A diary. → moved to loc/PRD.md Goal\n- What a day looks like. Answered in question 002 → moved to loc/PRD.md Scenarios\n", True),
+                                 ("a rewritten point", was.replace("A diary", "A cloud diary"), False),
+                                 ("more than the mark", was.replace("like.", "like. Ann opens it → moved to loc/PRD.md Scenarios"), False),
+                                 ("an answer without the mark", was.replace("like.", "like. Answered in question 002"), False)):
+            with self.subTest(case):
+                project = self.empty()
+                for path, text in ((project / ".git/at/start" / name, was), (project / name, now)):
+                    path.parent.mkdir(parents=True)
+                    path.write_text(text, encoding="utf-8")
+                out = subprocess.run([sys.executable, "-B", str(ROOT / "scenarios" / "check_init.py"), "brainstorm-kept"],
+                                     cwd=project, capture_output=True, text=True, encoding="utf-8")
+                self.assertEqual("brainstorm-kept ok" in out.stdout, right, out.stdout + out.stderr[-400:])
+
     def empty(self) -> Path:
         SCRATCH.mkdir(parents=True, exist_ok=True)
         path = Path(tempfile.mkdtemp(dir=SCRATCH))
