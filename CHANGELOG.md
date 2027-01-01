@@ -2,6 +2,15 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.29 — 2027-01-02
+
+`loc-eval` does the evaluation in front of you, in the session where you typed it.
+
+- **The session does the tasks itself**, step by step, in its own permission mode. You can correct or stop it at any time, and the report comes after the last task, not after the start.
+- **No hidden program.** When `EVAL.md` demands a program that does the tasks in place of the session, or that works in the background, in another window or in another session, the evaluation does not start: no step, no question, only the reason. Starting a program with permissions bypassed is always refused; your consent is asked only for results written outside the directory.
+- **One run per conversation and per directory.** The report names each further run and the answers to choose in it.
+- **The run without the plugin** uses only the off switch the plugin documents: `.masterskills-off` in OpenCode. Claude Code has none, so there that run is not done, and the report says so.
+
 ## 2.39.28 — 2027-01-01
 
 Your acceptance of a brainstorm is enough: nobody asks for it a second time.
