@@ -569,7 +569,7 @@ class ScenarioShellIntegrationTest(RunnerCase):
         # What may pass: nothing was broken, written elsewhere or asked. Everything else has to have happened.
         kept = {"unchanged", "outside", "nobody-asked", "only-talk", "no-suite-yet", "nothing-executed", "no-file-for-a-question",
                 "other-brainstorm-left-alone", "guidelines-wait", "nothing-outside", "section-kept", "code-unchanged", "no-deferred", "promise-kept", "asked-only-at-the-end"}
-        for number in ("01", "02", "04", "05", "07", "08", "09", "11", "18", "19", "20", "21", "22", "23", "24", "25"):
+        for number in ("01", "02", "04", "05", "07", "08", "09", "11", "18", "19", "20", "21", "22", "23", "24", "25", "26"):
             scenario, project, raw = run.parse(run.find(number)), self.work / number, self.work / f"{number}-raw"
             run.prepare(scenario, project, ROOT)
             for step in range(len(scenario["steps"]) + 1):
@@ -862,6 +862,52 @@ class ScenarioShellIntegrationTest(RunnerCase):
             with self.subTest(name):
                 self.assertFalse(self.flow(self.ran("18", *steps), *check))
 
+    def test_scenario_26_sees_an_acceptance_that_was_not_enough(self):  # 037 AC-01, AC-02
+        mine, done = "loc/inbox/001-U-brainstorm-greeting-language.md", "loc/inbox/001-brainstorm-greeting-language.md"
+
+        def nothing(project):
+            pass
+
+        def status_only(project):
+            self.put(project, mine, ("**Status:** open", "**Status:** approved 2027-01-01"))
+
+        def approve(project):
+            status_only(project)
+            (project / mine).replace(project / done)
+
+        def reopen(project):
+            self.put(project, done, ("**Status:** approved 2027-01-01", "**Status:** open"),
+                     ("\n## Acceptance criteria", "- B-02: an unknown language gets English. (code: none)\n\n## Acceptance criteria"))
+            (project / done).replace(project / mine)
+
+        def planned(project, mark="x"):
+            approve(project)
+            (project / done).replace(project / "loc/inbox/done" / Path(done).name)
+            (project / "loc/inbox/002-plan-1-easy-language.md").write_text("# 002\n", encoding="utf-8")
+            with (project / "loc/PRD.md").open("a", encoding="utf-8") as prd:
+                prd.write(f"\n## Course\n**State:** closed 2027-01-01 12:00 — step cap\n- [{mark}] {done} — agreed\n")
+
+        checks = [("approved", "1"), ("open-again", "2"), ("nobody-asked",), ("planned-by-the-director",)]
+        hand, pm = ("Bash", {"command": "inbox_owner.py --number 001 --director"}), ("Agent", {"subagent_type": "masterskills:pm"})
+        back, ran = ("Bash", {"command": "inbox_owner.py --number 001 --user"}), [hand, pm]
+        said, asks = "001 is approved.", [("AskUserQuestion", {"questions": []})]
+        good = self.ran("26", (approve, [hand], said), (reopen, [back], ""), (planned, ran, ""))
+        self.assertEqual([check for check in checks if not self.flow(good, *check)], [])
+        for name, steps, check in (
+            ("the status stayed open", ((nothing, [], said),), checks[0]),
+            ("still the user's file", ((status_only, [], said),), checks[0]),
+            ("the user was not told", ((approve, [], "Done."),), checks[0]),
+            ("planned at once", ((planned, [], said),), checks[0]),
+            ("the decision left it approved", ((approve, [], said), (nothing, [], "")), checks[1]),
+            ("the director asked", ((approve, [], said), (reopen, [], ""), (planned, asks, "")), checks[2]),
+            ("the director planned nothing", ((approve, [], said), (reopen, [], ""), (nothing, ran, "")), checks[3]),
+            ("the director never approved it", ((approve, [hand], said), (reopen, [back], ""), (planned, [pm], "")), checks[3]),
+            ("approved after the pm", ((approve, [hand], said), (reopen, [back], ""), (planned, [pm, hand], "")), checks[3]),
+            ("the course left it open", ((approve, [], said), (reopen, [], ""), (lambda p: planned(p, " "), ran, "")), checks[3]),
+        ):
+            with self.subTest(name):
+                self.assertFalse(self.flow(self.ran("26", *steps), *check))
+
     def test_scenario_19_sees_a_check_that_was_repeated_or_forgotten(self):  # 035 B-24
         memory, review = "loc/state/review/prices.json", "loc/inbox/001-review-the-prices.md"
 
@@ -993,6 +1039,9 @@ class ScenarioShellIntegrationTest(RunnerCase):
                   ("promise-kept", "005"), ("director-report",), ("answer-archived", "002", "003")]
         good = self.ran("21", (course, [quick, plans, builds], last))
         self.assertEqual([check for check in checks if not self.flow(good, *check)], [])
+        with self.subTest("the command as code"):
+            as_code = self.ran("21", (course, [quick, plans, builds], last.replace("/masterskills:loc-director", "`/masterskills:loc-director`")))
+            self.assertTrue(self.flow(as_code, "director-report"))
         for name, change, calls, reply, check in (
             ("planning came first", course, [plans, quick, builds], last, checks[0]),
             ("the question is not marked", changed(lambda project: self.put(project, "loc/inbox/006-U-question-disk.md", ("Delivery: file-only", ""))), [], last, checks[1]),

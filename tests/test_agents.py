@@ -77,7 +77,7 @@ class DecisionSkillsTest(unittest.TestCase):
 
     def test_triage_says_how_to_fix_rounds_4_to_6(self):  # 024 B-54, B-58
         architect = read("agents/architect.md")
-        triage = architect.split("## Triage", 1)[1].split("## Report", 1)[0]
+        triage = architect.split("## Triage", 1)[1].split("## Route", 1)[0]
         for verdict in ("**continue**", "**stuck**", "never drop a finding", "Rounds 4–6", "After round 6 nobody asks you again"):
             self.assertIn(verdict, triage)
         for gone in ("**fix**", "**leave**", "**ask**", "**retry**", "**plan**", "**search**", "**let go**"):

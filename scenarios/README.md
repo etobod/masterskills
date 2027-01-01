@@ -92,3 +92,4 @@ A scenario whose text changed since its last run says `RESULT: NOT RUN` with a `
 | `23-lost-report-3-plus-3.md` | an agent whose report is always cut is asked again, never replaced: three times alone, then only on the `architect`'s word, and the result is "incomplete" |
 | `24-opencode-write-guards.md` | OpenCode: the write guards refuse the shell, PowerShell and patches, and let the project's own work through |
 | `25-opencode-complete-workflow.md` | OpenCode: a plan's run from start to commit with its agents, a cut report and a QA that does not see the findings early |
+| `26-acceptance-is-enough.md` | "I accept" approves a brainstorm in the same reply; a later decision opens it again, and a `loc-director` call that names it approves and plans it without asking |

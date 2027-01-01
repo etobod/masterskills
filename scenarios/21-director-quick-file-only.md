@@ -110,9 +110,9 @@ python -B "$PLUGIN/scripts/course.py" start --limit goal --agreed "do the read-o
 ```
 SCENARIO: 21-director-quick-file-only
 DATE: 2027-01-01
-PLUGIN: 2.39.24
+PLUGIN: 2.39.28
 RESULT: PASS
-EVIDENCE: tmp/scratch/scenario-results/21-20270101-074554-043853-run-v5lqyoor
+EVIDENCE: tmp/scratch/scenario-results/21-20270101-234424-692984-check-v760x5mt
 ```
 
-12 of 12 checks passed, permission denials 2, cost 3.61 USD.
+12 of 12 checks passed on the files of the live run `21-20270101-232900-759914-run-l652urdi` (permission denials 1, cost 3.40 USD). In that run E10 failed only because the last line gave the command in backticks. The check now accepts that and was run again on the same session; the session itself was not repeated.

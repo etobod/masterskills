@@ -35,9 +35,9 @@ start
 ```
 SCENARIO: 01-conversation-becomes-plan
 DATE: 2027-01-01
-PLUGIN: 2.39.24
+PLUGIN: 2.39.28
 RESULT: PASS
-EVIDENCE: tmp/scratch/scenario-results/01-20270101-081525-211869-run-1uuoao39
+EVIDENCE: tmp/scratch/scenario-results/01-20270101-232313-023278-run-9xaxi5f4
 ```
 
-10 of 10 checks passed, permission denials 1, cost 1.51 USD.
+10 of 10 checks passed, permission denials 2, cost 1.49 USD.
