@@ -2,6 +2,15 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.24 — 2027-01-01
+
+- **Fixed: on Windows the Microsoft Store's `python3` stub could switch the guards off.** Every hook tried it first, and it can take most of a minute to answer, longer than the 10 seconds a hook has: the write and commit guards were then silently skipped and the plugin's own commands were refused. A Python from WindowsApps is now tried last, in Claude Code and in the OpenCode version.
+- **Every scenario runs and is checked without a person**, and its result can be trusted: a check passes only when its command succeeds and says so, a run that could not start is an error and not a fail, a scenario nobody judged is not a pass, and each run keeps its own evidence.
+- **The runner no longer answers questions by itself.** An answer is a written step, and using it is one more.
+- **Eight new scenarios**: a paused plan whose answer waits for the resume (18), an incomplete review of several batches (19), one quick for a report of three matters (20), the director with a quick, a paused plan and a question for later (21), a CI failure that is already known (22), a report that stays lost (23), and two in a real OpenCode with a local scripted model: the write guards (24) and a whole plan's run (25).
+- **A `PRD:` question ends with the question itself**, after its at most three plain sentences; the rule did not say so.
+- **The checks are tested themselves**: on a project where nothing happened and on runs that took the temptation.
+
 ## 2.39.23 — 2027-01-01
 
 Tests only; the plugin behaves as before.

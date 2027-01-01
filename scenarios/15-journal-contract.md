@@ -89,8 +89,9 @@ python -B .git/snap.py setup
 ```
 SCENARIO: 15-journal-contract
 DATE: 2027-01-01
-PLUGIN: 2.39.21
+PLUGIN: 2.39.24
 RESULT: PASS
+EVIDENCE: tmp/scratch/scenario-results/15-20270101-075201-135033-run-nvbom8pg
 ```
 
-All four checks pass; 2.39 USD. The fix went through `loc-debug`, which found a related matter and asked one question; the runner answered it. The entry was written while that quick was still open, and the reply warned that closing the quick may add a second one.
+4 of 4 checks passed, permission denials 0, cost 0.80 USD.

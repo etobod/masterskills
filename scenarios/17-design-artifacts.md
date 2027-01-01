@@ -165,8 +165,9 @@ python -B .git/snap.py setup
 ```
 SCENARIO: 17-design-artifacts
 DATE: 2027-01-01
-PLUGIN: 2.39.21
+PLUGIN: 2.39.24
 RESULT: PASS
+EVIDENCE: tmp/scratch/scenario-results/17-20270101-080216-597373-run-qk6rxnb9
 ```
 
-All seven checks pass; 2.34 USD, questions answered by the runner: 0. The critic failed C on all three of its questions and named the covered phone number first, in `M1-375.png`; `ui_check.py --check` had found nothing on that page. No agent definition had to change.
+7 of 7 checks passed, permission denials 2, cost 1.79 USD.

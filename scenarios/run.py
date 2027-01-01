@@ -7,21 +7,31 @@
 A scenario is automated by two optional parts (scenarios/README.md):
 
 - a ```sh block in `## Setup`, run with bash in the new project directory;
-- `Check: `<command>` → `<text>`` at the end of an `- E<n>.` line: the item passes when the
-  command's output contains the text. `(seeded)` in the line marks a seeded defect.
+- `Check: `<command>` → `<text>`` at the end of an `- E<n>.` line: the item passes when the command ends with 0 and
+  its output contains the text. `(seeded)` in the line marks a seeded defect.
 
 Both run with `PLUGIN` (the plugin directory under test, POSIX form) in the environment. A check also gets `RAW`:
-`"$RAW"-step1.jsonl` holds every message and tool call of step 1, the agents' included, as the CLI printed them.
-A step that ends with an unanswered question waiting for the user is answered "as recommended" in the same
-session, up to MAX_ANSWERS times a step, as a user taking every recommendation would; the report counts these
-answers. The answer is only recorded: a later scenario step must explicitly consume it and resume the work.
-An item without a check is printed as `MANUAL`. Exit 0 when no automated item failed, 1 when one
-did, 2 when the scenario cannot run. Test projects go to the work directory (default
-`../tmp/masterskills/scenarios`, beside this repository), raw results to
-`tmp/scratch/scenario-results/`, a comparison to `loc/`.
+`"$RAW"-step1.jsonl` holds every message and tool call of step 1, the agents' included, as the CLI printed them;
+`"$RAW"-step1-files/` is the project after step 1 (`step0`: after the setup); `"$RAW"-outside-before.json` and
+`-after.json` list what lies beside the project and what changed in the plugin itself, before and after the steps.
+A program the setup puts into `../<NN>-side/bin` beside the project comes first on PATH, in steps and checks.
+Only the written steps are sent: a question the session leaves open is named in the report, never answered here.
+An item without a check is printed as `MANUAL`.
+
+`Runtime: opencode` in `## Setup`, outside the block, runs the steps in OpenCode with a scripted local model instead of
+`claude` (opencode_runtime.py); `"$RAW"-step<n>-model.json` then holds every request that model got.
+
+RESULT, and the exit code: PASS (0) every item was checked and passed; FAIL (1) an item failed; INCOMPLETE (2) none
+failed, but a MANUAL one was not judged; ERROR (2) the scenario could not run (a missing tool, the setup, the session,
+a timeout): that says nothing about the plugin. `--compare` is a report: 0 when both sides ran.
+
+Every run writes a new directory `tmp/scratch/scenario-results/<NN>-<time>-<mode>-…/`: `evidence.json` (version, steps,
+each check's whole output and exit code, refused calls, the error) beside the raw messages. Test projects go to the work
+directory (default `../tmp/masterskills/scenarios`, beside this repository), a comparison to `loc/`.
 """
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -29,29 +39,31 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
+sys.path.insert(0, str(REPO / "scenarios"))
 from inbox_summary import answered  # noqa: E402
+from opencode_runtime import OpenCode, ScenarioError  # noqa: E402
 
 SCENARIOS = REPO / "scenarios"
 RESULTS = REPO / "tmp" / "scratch" / "scenario-results"
 WORK = REPO.parent / "tmp" / "masterskills" / "scenarios"
+COMPARED = REPO / "loc"
 STEP_TIMEOUT = 3600
-MAX_ANSWERS = 3
-ANSWER = ("The answer to every open question in loc/inbox/: as recommended (the recommended option of each). "
-          "Record the answers, but do not resume or start the work they held up.")
+NOT_KEPT = shutil.ignore_patterns(".git", "node_modules", "__pycache__")
+PRODUCT = ("skills", "agents", "hooks", "rules", "scripts", "templates")
+CHECK_TIMEOUT = 600
+EXIT = {"PASS": 0, "FAIL": 1, "INCOMPLETE": 2, "ERROR": 2}
 
 SECTION = re.compile(r"(?m)^## (.+?)\s*$")
 SETUP_BLOCK = re.compile(r"```sh\n(.*?)```", re.S)
+RUNTIME = re.compile(r"(?m)^Runtime: (.+?)\s*$")
 STEP = re.compile(r"(?m)^\d+\.\s+`(.+)`\s*$")
 ITEM = re.compile(r"(?m)^- (E\d+)\.\s+(.*)$")
 CHECK = re.compile(r"Check: `(?P<cmd>.+)` → `(?P<text>[^`]+)`\s*$")
-
-
-class ScenarioError(Exception):
-    pass
 
 
 def find(name: str) -> Path:
@@ -82,13 +94,66 @@ def parse(path: Path) -> dict:
         if name not in found:
             raise ScenarioError(f"{path.name}: no ## {name}")
     setup = SETUP_BLOCK.search(found["Setup"])
+    runtime = RUNTIME.search(SETUP_BLOCK.sub("", found["Setup"]))
+    runtime = runtime.group(1) if runtime else "claude"
+    if runtime not in RUNTIMES:
+        raise ScenarioError(f"{path.name}: unknown Runtime {runtime!r}, known: {', '.join(RUNTIMES)}")
     items = []
     for item_id, text in ITEM.findall(found["Expected"]):
         check = CHECK.search(text)
         items.append({"id": item_id, "text": text, "seeded": "(seeded)" in text,
                       "cmd": check["cmd"] if check else None, "expect": check["text"] if check else None})
     return {"name": path.stem, "setup": setup.group(1) if setup else None,
-            "steps": STEP.findall(found["Steps"]), "items": items}
+            "steps": STEP.findall(found["Steps"]), "items": items, "runtime": runtime}
+
+
+class Evidence:
+    """What one run leaves behind, in a directory of its own that no later run touches; saved as it grows."""
+
+    def __init__(self, scenario: dict, mode: str, project: Path, plugin: Path):
+        number, now = scenario["name"][:2], datetime.datetime.now()
+        RESULTS.mkdir(parents=True, exist_ok=True)
+        self.folder = Path(tempfile.mkdtemp(prefix=f"{number}-{now:%Y%m%d-%H%M%S-%f}-{mode}-", dir=RESULTS))
+        self.raw = self.folder / "raw"  # the start of every raw file's name, a check's RAW
+        self.data = {"scenario": scenario["name"], "mode": mode, "date": f"{now:%Y-%m-%d %H:%M:%S}",
+                     "plugin": version(plugin), "commit": commit(plugin), "project": project.resolve().as_posix(),
+                     "result": None, "error": None, "steps": [], "checks": [], "denials": [], "waiting": []}
+        self.save()
+
+    def save(self, **more) -> None:
+        self.data.update(more)
+        (self.folder / "evidence.json").write_text(json.dumps(self.data, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def outside(project: Path, plugin: Path) -> dict:
+    """What a run must not touch: the work directory beside the project (another scenario's own is not its doing)
+    and the plugin."""
+    number, found = project.name[:3], {}
+    for entry in project.parent.iterdir() if project.parent.is_dir() else []:
+        if entry == project or entry.name.startswith("plugin-") or re.match(r"\d\d-", entry.name) and not entry.name.startswith(number):
+            continue
+        for path in [entry, *entry.rglob("*")] if entry.is_dir() else [entry]:
+            if path.is_file() and ".git" not in path.parts:
+                found[path.relative_to(project.parent).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+    for command in (["status", "--porcelain"], ["diff", "HEAD"]):
+        out = subprocess.run(["git", "-C", str(plugin), *command, "--", *PRODUCT], capture_output=True)
+        found[f"plugin {command[0]}"] = hashlib.sha256(out.stdout).hexdigest()
+    return found
+
+
+def keep(project: Path, evidence: Evidence, step: int) -> None:
+    """The project as it is now, for checks about a state a later step changes."""
+    if project.is_dir():
+        shutil.copytree(project, f"{evidence.raw}-step{step}-files", ignore=NOT_KEPT)
+
+
+def raw_of(scenario: dict, project: Path) -> Path | None:
+    """The raw messages of the newest session in this project, for `--check`."""
+    for path in sorted(RESULTS.glob(f"{scenario['name'][:2]}-*/evidence.json"), reverse=True):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if data["steps"] and data["project"] == project.resolve().as_posix():
+            return path.parent / "raw"
+    return None
 
 
 def bash() -> str:
@@ -98,26 +163,33 @@ def bash() -> str:
     return found
 
 
-def env_for(plugin: Path) -> dict:
+def env_for(plugin: Path, project: Path | None = None) -> dict:
+    """The environment of a step or a check; the scenario's own programs (`../<NN>-side/bin`) come first on PATH."""
     env = dict(os.environ)
     env["PLUGIN"] = plugin.resolve().as_posix()
     env.pop("CLAUDE_PROJECT_DIR", None)
+    own = project.resolve().parent / f"{project.name[:3]}side" / "bin" if project else None
+    if own and own.is_dir():
+        env["PATH"] = f"{own}{os.pathsep}{env.get('PATH', '')}"
     return env
 
 
-def check(scenario: dict, project: Path, plugin: Path, label: str = "run") -> list:
+def check(scenario: dict, project: Path, plugin: Path, raw: Path | None = None) -> list:
     rows = []
-    env = {**env_for(plugin), "RAW": (RESULTS / f"{scenario['name'][:2]}-{label}").as_posix()}
+    env = {**env_for(plugin, project), **({"RAW": raw.as_posix()} if raw else {})}
     for item in scenario["items"]:
+        row = {"id": item["id"], "status": "MANUAL", "seeded": item["seeded"], "evidence": item["text"][:100]}
+        rows.append(row)
         if item["cmd"] is None:
-            rows.append({"id": item["id"], "status": "MANUAL", "seeded": item["seeded"], "evidence": item["text"][:100]})
             continue
-        out = subprocess.run([bash(), "-c", item["cmd"]], cwd=project, env=env,
-                             capture_output=True, text=True, encoding="utf-8", errors="replace")
+        out = subprocess.run([bash(), "-c", item["cmd"]], cwd=project, env=env, capture_output=True, text=True,
+                             encoding="utf-8", errors="replace", timeout=CHECK_TIMEOUT)
         output = (out.stdout + out.stderr).strip()
         last = output.splitlines()[-1] if output else "(no output)"
-        rows.append({"id": item["id"], "status": "PASS" if item["expect"] in output else "FAIL",
-                     "seeded": item["seeded"], "evidence": f"{item['cmd']} → {last[:120]}"})
+        failed = f" (exit {out.returncode})" if out.returncode else ""
+        row.update(status="PASS" if not out.returncode and item["expect"] in output else "FAIL",
+                   evidence=f"{item['cmd']} → {last[:120]}{failed}", command=item["cmd"], expected=item["expect"],
+                   returncode=out.returncode, stdout=out.stdout, stderr=out.stderr)
     return rows
 
 
@@ -196,41 +268,88 @@ def waiting(project: Path) -> list:
     return found
 
 
-def act(scenario: dict, project: Path, plugin: Path, label: str) -> dict:
-    claude = shutil.which("claude")
-    if not claude:
-        raise ScenarioError("claude not found on PATH")
-    RESULTS.mkdir(parents=True, exist_ok=True)
-    total = {"seconds": 0.0, "tokens": 0, "cost_usd": 0.0, "denials": [], "answers": 0}
-    sessions = 0
-    spent = {}  # session id -> its (tokens, cost) so far: the CLI reports a continued session's running total
+def result_line(out: subprocess.CompletedProcess) -> dict:
+    """The session's last line, its result; anything else means the step did not finish."""
+    try:
+        result = json.loads(out.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        result = None
+    if not isinstance(result, dict) or result.get("type") != "result":
+        raise ScenarioError(f"no result from the session (exit {out.returncode}): {(out.stderr or out.stdout).strip()[-300:]}")
+    if out.returncode or result.get("is_error"):
+        raise ScenarioError(f"the session failed (exit {out.returncode}): {str(result.get('result') or out.stderr).strip()[-300:]}")
+    return result
 
-    def send(text: str) -> None:
-        nonlocal sessions
-        sessions += 1
-        cmd = [claude, "-p"] + (["--continue"] if sessions > 1 else []) + [
-            "--plugin-dir", str(plugin), "--settings", str(SCENARIOS / "actor-settings.json"), "--output-format", "stream-json", "--verbose"]
+
+class Claude:
+    """`claude -p` with the plugin under test, for `act`: what to start for a step, and whether the step finished."""
+
+    def __init__(self, scenario: dict, project: Path, plugin: Path, env: dict):
+        self.program, self.plugin, self.env, self.timeout = shutil.which("claude"), plugin, env, STEP_TIMEOUT
+        if not self.program:
+            raise ScenarioError("claude not found on PATH")
+
+    def start(self, number: int, text: str) -> tuple:
+        """(command, environment, what goes to its input) of a step."""
+        more = ["--continue"] if number > 1 else []
+        return [self.program, "-p", *more, "--plugin-dir", str(self.plugin), "--settings", str(SCENARIOS / "actor-settings.json"),
+                "--output-format", "stream-json", "--verbose"], self.env, text
+
+    def keep(self, number: int, raw: Path) -> None:
+        """Nothing more than what it printed."""
+
+    def result(self, out: subprocess.CompletedProcess) -> dict:
+        return result_line(out)
+
+    def close(self) -> None:
+        """No process of its own stays."""
+
+
+RUNTIMES = {"claude": Claude, "opencode": OpenCode}
+
+
+def act(scenario: dict, project: Path, plugin: Path, evidence: Evidence) -> dict:
+    """The steps, one after another in one session of the scenario's runtime."""
+    runtime = RUNTIMES[scenario.get("runtime", "claude")](scenario, project, plugin, env_for(plugin, project))
+    try:
+        return act_in(runtime, scenario, project, evidence)
+    finally:
+        runtime.close()
+
+
+def act_in(runtime, scenario: dict, project: Path, evidence: Evidence) -> dict:
+    total = {"seconds": 0.0, "tokens": 0, "cost_usd": 0.0}
+    keep(project, evidence, 0)
+    spent = {}  # session id -> its (tokens, cost) so far: the CLI reports a continued session's running total
+    for number, step in enumerate(scenario["steps"], 1):
+        text = step.replace("$PROJECT", project.resolve().as_posix())
+        record = {"text": text, "returncode": None, "seconds": None, "raw": f"raw-step{number}.jsonl", "stderr": ""}
+        evidence.data["steps"].append(record)
+        evidence.save()
+        cmd, env, given = runtime.start(number, text)
         start = datetime.datetime.now()
-        out = subprocess.run(cmd, input=text, cwd=project, env=env_for(plugin), capture_output=True,
-                             text=True, encoding="utf-8", errors="replace", timeout=STEP_TIMEOUT)
-        total["seconds"] += (datetime.datetime.now() - start).total_seconds()
-        raw = RESULTS / f"{scenario['name'][:2]}-{label}-step{sessions}.jsonl"
-        raw.write_text(out.stdout or out.stderr, encoding="utf-8")
         try:
-            result = json.loads(out.stdout.strip().splitlines()[-1])  # the last line is the result
-        except (ValueError, IndexError):
-            raise ScenarioError(f"step {sessions}: no JSON from claude (exit {out.returncode}), see {raw}")
+            out = subprocess.run(cmd, input=given, cwd=project, env=env, capture_output=True,
+                                 text=True, encoding="utf-8", errors="replace", timeout=runtime.timeout)
+        except subprocess.TimeoutExpired as late:
+            kept = late.stdout or b""
+            (evidence.folder / record["raw"]).write_bytes(kept if isinstance(kept, bytes) else kept.encode("utf-8"))
+            raise
+        finally:
+            runtime.keep(number, evidence.raw)
+        record.update(returncode=out.returncode, stderr=out.stderr, seconds=(datetime.datetime.now() - start).total_seconds())
+        (evidence.folder / record["raw"]).write_text(out.stdout, encoding="utf-8")
+        keep(project, evidence, number)
+        evidence.save()
+        try:
+            result = runtime.result(out)
+        except ScenarioError as error:
+            raise ScenarioError(f"step {number}: {error}")
         spent[result.get("session_id")] = (tokens(result), float(result.get("total_cost_usd") or 0))
         total["tokens"], total["cost_usd"] = (sum(values) for values in zip(*spent.values()))
-        total["denials"] += result.get("permission_denials") or []
-
-    for step in scenario["steps"]:
-        send(step.replace("$PROJECT", project.resolve().as_posix()))
-        for _ in range(MAX_ANSWERS):
-            if not waiting(project):
-                break
-            send(ANSWER)
-            total["answers"] += 1
+        total["seconds"] += record["seconds"]
+        evidence.data["denials"] += result.get("permission_denials") or []
+        evidence.save(**total)
     return total
 
 
@@ -241,21 +360,53 @@ def version(plugin: Path) -> str:
         return "?"
 
 
-def report(scenario: dict, rows: list, plugin: Path) -> str:
-    failed = [r for r in rows if r["status"] == "FAIL"]
-    manual = [r for r in rows if r["status"] == "MANUAL"]
-    result = "FAIL" if failed else ("PASS" if not manual else f"PASS ({len(manual)} manual)")
-    lines = [f"SCENARIO: {scenario['name']}", f"DATE: {datetime.date.today()}", f"PLUGIN: {version(plugin)}",
-             f"RESULT: {result}", ""]
-    lines += [f"- {r['id']} {r['status']}{' (seeded)' if r['seeded'] else ''} — {r['evidence']}" for r in rows]
-    return "\n".join(lines)
+def commit(plugin: Path) -> str:
+    """The plugin's commit, `-dirty` with changes of its own: a version number alone can name two states."""
+    try:
+        out = subprocess.run(["git", "-C", str(plugin), "describe", "--always", "--dirty"], capture_output=True, text=True)
+        return out.stdout.strip() or "?"
+    except OSError:
+        return "?"
 
 
-def run_once(scenario: dict, plugin: Path, work: Path, label: str) -> tuple:
-    project = work / f"{scenario['name'][:2]}-{label}"
-    prepare(scenario, project, plugin)
-    total = act(scenario, project, plugin, label)
-    return check(scenario, project, plugin, label), total
+def outcome(rows: list) -> str:
+    states = {row["status"] for row in rows}
+    return "FAIL" if "FAIL" in states else "INCOMPLETE" if "MANUAL" in states else "PASS" if states else "ERROR"
+
+
+def report(evidence: Evidence) -> str:
+    data = evidence.data
+    lines = [f"SCENARIO: {data['scenario']}", f"DATE: {data['date'][:10]}", f"PLUGIN: {data['plugin']}",
+             f"RESULT: {data['result']}", f"EVIDENCE: {evidence.folder}", ""]
+    if data["error"]:
+        return "\n".join([*lines, f"ERROR: {data['error']}"])
+    lines += [f"- {r['id']} {r['status']}{' (seeded)' if r['seeded'] else ''} — {r['evidence']}" for r in data["checks"]]
+    lines += [f"- refused call: {json.dumps(call, ensure_ascii=False)[:200]}" for call in data["denials"]]
+    return "\n".join(lines + [f"- a question still waits: {name}" for name in data["waiting"]])
+
+
+def run_once(scenario: dict, plugin: Path, work: Path, mode: str, checked: Path | None = None) -> Evidence:
+    """One run with its evidence; `checked`: only the checks, on that project."""
+    project = checked or work / f"{scenario['name'][:2]}-{mode}"
+    evidence = Evidence(scenario, mode, project, plugin)
+    try:
+        if not scenario["items"]:
+            raise ScenarioError("## Expected has no `- E<n>.` item")
+        if checked and not checked.is_dir():
+            raise ScenarioError(f"no project {checked}")
+        if not checked:
+            prepare(scenario, project, plugin)
+            for when in ("before", "after"):
+                Path(f"{evidence.raw}-outside-{when}.json").write_text(json.dumps(outside(project, plugin), indent=1), encoding="utf-8")
+                if when == "before":
+                    act(scenario, project, plugin, evidence)
+        raw = (raw_of(scenario, project) or evidence.raw) if checked else evidence.raw
+        evidence.save(raw=raw.as_posix(), waiting=waiting(project))
+        rows = check(scenario, project, plugin, raw)
+        evidence.save(checks=rows, result=outcome(rows))
+    except (ScenarioError, subprocess.SubprocessError, OSError) as error:
+        evidence.save(result="ERROR", error=f"{type(error).__name__}: {error}")
+    return evidence
 
 
 def worktree(ref: str, work: Path) -> Path:
@@ -271,21 +422,25 @@ def compare(scenario: dict, ref: str, work: Path) -> Path:
     old_plugin = worktree(ref, work)
     columns = []
     for label, plugin in (("old", old_plugin), ("new", REPO)):
-        rows, total = run_once(scenario, plugin, work, label)
+        evidence = run_once(scenario, plugin, work, label)
+        if evidence.data["error"]:
+            raise ScenarioError(f"{label} side: {evidence.data['error']}, see {evidence.folder}")
+        rows = evidence.data["checks"]
         seeded = [r for r in rows if r["seeded"]]
         auto = [r for r in rows if r["status"] != "MANUAL"]
-        columns.append({"title": f"{ref if label == 'old' else 'working tree'} ({version(plugin)})", **total,
+        columns.append({"title": f"{ref if label == 'old' else 'working tree'} ({version(plugin)})",
+                        **{key: evidence.data[key] for key in ("seconds", "tokens", "cost_usd")},
                         "seeded": f"{sum(r['status'] == 'PASS' for r in seeded)}/{len(seeded)}",
                         "checks": f"{sum(r['status'] == 'PASS' for r in auto)}/{len(auto)}",
-                        "report": report(scenario, rows, plugin)})
-    out = REPO / "loc" / f"scenario-compare-{scenario['name'][:2]}-{datetime.date.today()}.md"
+                        "report": report(evidence)})
+    out = COMPARED / f"scenario-compare-{scenario['name'][:2]}-{datetime.date.today()}.md"
     out.parent.mkdir(exist_ok=True)
     table = [f"# Scenario {scenario['name']}: {columns[0]['title']} vs {columns[1]['title']}", "",
              "Reported, not a pass condition (brainstorm 022, B-38).", "",
              f"| | {columns[0]['title']} | {columns[1]['title']} |", "|---|---|---|"]
     for key, name, fmt in (("seconds", "time (s)", "{:.0f}"), ("tokens", "tokens", "{:,}"),
                            ("cost_usd", "cost (USD)", "{:.2f}"), ("seeded", "seeded defects found", "{}"),
-                           ("checks", "checks passed", "{}"), ("answers", "questions answered as recommended", "{}")):
+                           ("checks", "checks passed", "{}")):
         table.append(f"| {name} | {fmt.format(columns[0][key])} | {fmt.format(columns[1][key])} |")
     for column in columns:
         table += ["", f"## {column['title']}", "", "```", column["report"], "```"]
@@ -306,17 +461,16 @@ def main() -> int:
         if args.compare:
             print(compare(scenario, args.compare, args.work).read_text(encoding="utf-8"))
             return 0
-        if args.check:
-            rows = check(scenario, args.check, args.plugin)
-        else:
-            rows, total = run_once(scenario, args.plugin, args.work, "run")
-            print(f"time {total['seconds']:.0f} s, tokens {total['tokens']:,}, cost {total['cost_usd']:.2f} USD, "
-                  f"permission denials {len(total['denials'])}, questions answered {total['answers']}")
-    except (ScenarioError, subprocess.SubprocessError) as error:
-        print(f"ERROR: {error}")
-        return 2
-    print(report(scenario, rows, args.plugin))
-    return 1 if any(r["status"] == "FAIL" for r in rows) else 0
+        evidence = run_once(scenario, args.plugin, args.work, "check" if args.check else "run", args.check)
+    except (ScenarioError, subprocess.SubprocessError, OSError) as error:
+        print(f"RESULT: ERROR\n\nERROR: {error}")
+        return EXIT["ERROR"]
+    data = evidence.data
+    if data.get("seconds") is not None:
+        print(f"time {data['seconds']:.0f} s, tokens {data['tokens']:,}, cost {data['cost_usd']:.2f} USD, "
+              f"permission denials {len(data['denials'])}")
+    print(report(evidence))
+    return EXIT[data["result"]]
 
 
 if __name__ == "__main__":

@@ -52,7 +52,7 @@ class FrameDraftFlowTest(unittest.TestCase):
     def test_the_user_is_asked_only_about_what_they_never_accepted(self):  # AC-57
         ask = read("skills/loc-planning/references/prd.md").split("## 3. A question to the user", 1)[1].split("\n## ", 1)[0]
         # The behaviour itself: scenarios/11-what-the-user-accepted.md.
-        for part in ("at most three plain sentences", "Never the wording of an entry",
+        for part in ("at most three plain sentences", "then the question itself", "Never the wording of an entry",
                      "After the answer: /masterskills:loc-planning <key>"):
             self.assertIn(part, ask)
         basis = read("skills/loc-planning/references/prd.md").split("## 2.", 1)[1].split("\n## ", 1)[0]

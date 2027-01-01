@@ -6,7 +6,8 @@ import { existsSync, readFileSync } from "node:fs"
 import { basename, resolve } from "node:path"
 
 const ROOT = "@@MASTERSKILLS_ROOT@@" // <config>/masterskills: scripts, hooks, rules
-const PYTHONS = ["python3", "python", "py"]
+// On Windows `python3` is usually the Microsoft Store stub, which can take most of a minute to answer.
+const PYTHONS = process.platform === "win32" ? ["python", "py", "python3"] : ["python3", "python", "py"]
 
 const reasonOf = (error: any) => String(error?.message ?? error)
 

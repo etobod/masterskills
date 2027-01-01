@@ -119,4 +119,12 @@ git commit -q -m "chore: start"
 
 ## Result
 
-2026-12-31, version 2.39.18, `python -B scenarios/run.py 12`: PASS. E1–E5 PASS, 80 s. Two earlier runs the same day failed on the check, not on the agents: E3 and E4 expected one layout of the report; they now look for its facts (verdict, criterion, both sources).
+```
+SCENARIO: 12-agent-contracts
+DATE: 2027-01-01
+PLUGIN: 2.39.24
+RESULT: PASS
+EVIDENCE: tmp/scratch/scenario-results/12-20270101-080601-027885-run-u8v8y3r9
+```
+
+5 of 5 checks passed, permission denials 0, cost 0.44 USD.

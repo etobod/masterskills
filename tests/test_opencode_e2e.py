@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # also when run as tests.test_opencode_e2e
-from fake_model import FakeModel  # noqa: E402
+from fake_model import FakeModel, bash, built_call, built_command, first_user, last_answer, session_id, task, text_of  # noqa: E402
 from test_agent_gate import CLAUDE, FORMAT, PRD  # noqa: E402
 from test_hooks import VALID_STATE  # noqa: E402
 from test_qa_state import FINDINGS, PLAN  # noqa: E402
@@ -46,38 +46,6 @@ def alive(pid: int) -> bool:
     except OSError:
         return False
     return True
-
-
-def text_of(message: dict) -> str:
-    content = message.get("content")
-    return content if isinstance(content, str) else "".join(part.get("text", "") for part in content or [])
-
-
-def first_user(messages: list) -> str:
-    return next((text_of(m) for m in messages if m.get("role") == "user"), "")
-
-
-def last_answer(messages: list) -> str:
-    return text_of([m for m in messages if m.get("role") == "tool"][-1])
-
-
-def bash(command: str, **extra) -> tuple:
-    return "bash", {"command": command, "description": "run", **extra}
-
-
-def task(agent: str, prompt: str, **extra) -> tuple:
-    return "task", {"subagent_type": agent, "description": agent, "prompt": prompt, **extra}
-
-
-def session_id(answer: str) -> str:
-    """The id OpenCode's `task` tool gives with its result."""
-    return re.search(r"ses_\w+", answer).group(0)
-
-
-def built_call(text: str, tool: str) -> tuple:
-    """(tool, arguments) of the first call of this tool written in a built text."""
-    call = re.search(rf"\b{tool}\(((?:\w+: \"[^\"]*\"(?:, )?)+)\)", text)
-    return tool, ({"description": "run"} if tool == "task" else {}) | dict(re.findall(r'(\w+): "([^"]*)"', call.group(1)))
 
 
 @unittest.skipUnless(OPENCODE, "opencode is not on PATH")
@@ -267,11 +235,7 @@ class OpenCodeWorkflowTest(OpenCodeCase):
 
     def command(self, rel: str, holds: str, **values: str) -> str:
         """The command of a built text that holds these words, its placeholders filled."""
-        text = self.built(rel)
-        command = next(c for c in re.findall(r"`([^`\n]+)`|^(\S+ -B .+)$", text, re.M) for c in c if holds in c)
-        for name, value in values.items():
-            command = command.replace(f"<{name}>", value)
-        return command
+        return built_command(self.built(rel), holds, **values)
 
     def test_qa_is_its_own_agent_and_blind_until_its_tests_are_saved(self):
         self.set_up_project(**{
@@ -378,7 +342,8 @@ class OpenCodeWorkflowTest(OpenCodeCase):
                 pids.unlink(missing_ok=True)
                 self.play({"SLOW-RUN": [bash("python -B slow.py", timeout=4000), lambda _: time.sleep(8) or "ok"]},
                           "SLOW-RUN", env=env)
-                self.assertIn("terminated command after exceeding timeout", self.answers("SLOW-RUN")[0])
+                # OpenCode's second answer: its `taskkill` found a process that had just ended (seen on a busy machine).
+                self.assertRegex(self.answers("SLOW-RUN")[0], r"terminated command after exceeding timeout|ChildProcess\.kill")
                 self.assertFalse(late.exists(), "a process went on after the deadline")
                 for pid in pids.read_text().split():
                     self.assertFalse(alive(int(pid)), pid)

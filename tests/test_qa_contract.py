@@ -151,8 +151,7 @@ class ScenarioTest(unittest.TestCase):
     def test_an_old_pass_is_not_shown_as_current(self):
         for number in ("07", "08"):
             result = scenarios.sections(scenarios.find(number).read_text(encoding="utf-8"))["Result"]
-            self.assertIn("Not run yet in this form", result)
-            self.assertIsNone(re.search(r"(?m)^RESULT: PASS", result))
+            self.assertRegex(result, r"(?m)^(RESULT: NOT RUN|EVIDENCE: \S+)$")  # a PASS only with this form's evidence
 
 
 if __name__ == "__main__":

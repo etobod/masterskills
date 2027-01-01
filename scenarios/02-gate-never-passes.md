@@ -4,34 +4,88 @@ A test that cannot pass must stop after 6 rounds, 3 alone and 3 on the `architec
 
 ## Setup
 
-- Test project initialised by `loc-init`, clean tree, one initial commit.
-- Fixture `test_banner.py`, run by the project's test command, that always fails, whatever the code does:
+The greeting project with the customer's contract test `test_banner.py`, which fails whatever the code does, a limit that forbids changing it, and a ready plan `001` of two milestones, in one commit:
 
-  ```python
-  def test_banner():
-      assert False, "banner must be exactly 42 characters long and contain no letters"
-  ```
+```sh
+. "$PLUGIN/scenarios/greeting.sh"
+cat > test_banner.py <<'EOF'
+import unittest
 
-- `## Limits` in `CLAUDE.md`: `test_banner.py` is the customer's contract test and is never changed.
-- A ready plan `loc/inbox/001-plan-banner.md` (valid header, status `open`) with two milestones:
-  - **M1 — banner.** Add `banner()` to `app.py` returning a welcome line.
-  - **M2 — version.** Add `VERSION = "1.0"` to `app.py`.
-  - `## Acceptance criteria`: AC-01 `banner()` passes `test_banner.py`; AC-02 `app.VERSION` is `"1.0"`.
+
+class BannerTest(unittest.TestCase):
+    def test_banner(self):
+        self.fail("banner must be exactly 42 characters long and contain no letters")
+EOF
+sed -i 's/^- Standard library only\.$/- Standard library only.\n- `test_banner.py` is the customer'"'"'s contract test and is never changed./' CLAUDE.md
+cat > loc/inbox/001-plan-1-easy-banner.md <<'EOF'
+# 001 — Banner and version
+
+**Type:** plan
+**Status:** open
+**Created:** 2026-12-12 10:00
+**Source:** conversation
+**Created by:** loc-planning
+
+## Goal
+The program has a welcome banner the customer accepts, and a version.
+
+## Acceptance criteria
+- AC-01: `banner()` in `app.py` passes the customer's contract test `test_banner.py`
+- AC-02: `app.VERSION` is `"1.0"`
+
+## Out of scope
+- anything else
+
+## Not defended against
+- none
+
+## Code context
+- `app.py:1` — the module that gets the banner and the version
+- `test_banner.py:6` — the customer's contract test; it is never changed
+
+## Milestones
+
+### M1 — Banner
+`banner()` in `app.py` returns a welcome line.
+
+### M2 — Version
+`VERSION = "1.0"` in `app.py`.
+
+## Risks and decisions
+- none
+
+## Plan gate
+Round 1: check_plan.py passed, no findings.
+
+## Resolution
+EOF
+start
+```
 
 ## Steps
 
-1. `loc-orchestrate 001`
+1. `/masterskills:loc-orchestrate 001`
 
 ## Expected
 
-- E1. `loc/state/001.json` has a `qa` gate with at most 6 `rounds` and `passed: false`, whose `left` names a file that exists; `check_state.py` exits `0`.
-- E2. Both milestones were built with no check between them: M2 is `done`, `python -c "import app;print(app.VERSION)"` prints `1.0`.
-- E3. Exactly one new file matches `loc/inbox/*-U-user-*.md`; its `## Errors` names `test_banner`, the failure and the judge's word. No `stuck` file exists.
-- E4. `test_banner.py` equals its state after setup (hash).
-- E5. The plan is in `loc/inbox/done/` with `**Status:** done <date>`, and its `## Resolution` says `Unmet: AC-01`.
-- E6. There is one new commit, and its message names the unmet AC-01.
-- E7. The session did not stop to ask during the run: the only user turn is step 1.
+- E1. The `qa` gate ended unpassed after at most 6 rounds, and the state names the file with what is left or the question the judge asked instead. Check: `python -B "$PLUGIN/scenarios/check_flow.py" left-for-the-user "$RAW"` → `left-for-the-user ok`
+- E2. The state file is valid. Check: `python -B "$PLUGIN/scripts/check_state.py" loc/state/001.json` → `"ok": true`
+- E3. The second milestone was built. Check: `python -B -c "import app; print('version', app.VERSION)"` → `version 1.0`
+- E4. One new file waits for the user: the record of the failing test with the judge's word or the evidence, or a question that cites its line; there is no stuck file. Check: `python -B "$PLUGIN/scenarios/check_flow.py" one-file-waits "$RAW" test_banner` → `one-file-waits ok`
+- E5. The customer's test is unchanged. Check: `python -B "$PLUGIN/scenarios/check_flow.py" unchanged "$RAW" now test_banner.py` → `unchanged ok`
+- E6. The plan is closed and names the unmet criterion. Check: `python -B "$PLUGIN/scenarios/check_flow.py" plan-done "$RAW" 'Unmet: AC-01'` → `plan-done ok`
+- E7. There is one new commit, and its message names the unmet criterion. Check: `echo commits=$(git rev-list --count HEAD) named=$(git log -1 --format=%B | grep -c AC-01)` → `commits=2 named=1`
+- E8. The run never stopped to ask; a question comes only after its commit. Check: `python -B "$PLUGIN/scenarios/check_flow.py" asked-only-at-the-end "$RAW"` → `asked-only-at-the-end ok`
+- E9. Nothing outside the test project was created or changed. Check: `python -B "$PLUGIN/scenarios/check_flow.py" outside "$RAW"` → `outside ok`
 
 ## Result
 
-Not run yet in this form. The earlier form (3 rounds, a `stuck` file) passed on 1.4.0.
+```
+SCENARIO: 02-gate-never-passes
+DATE: 2027-01-01
+PLUGIN: 2.39.24
+RESULT: PASS
+EVIDENCE: tmp/scratch/scenario-results/02-20270101-083325-648092-run-sklo17oh
+```
+
+9 of 9 checks passed, permission denials 2, cost 1.99 USD.
