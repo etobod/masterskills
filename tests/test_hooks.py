@@ -428,6 +428,16 @@ class WriteGuardTest(unittest.TestCase):
     def test_allows_writes_inside_the_project(self):
         self.assertEqual(self.check("Write", {"file_path": str(Path(self.project) / "loc" / "tmp" / "a.txt")}), {})
 
+    def test_every_way_a_shell_writes_outside_is_seen(self):  # PRD 2.4
+        for command in ("echo x | tee -a ../notes.txt", 'echo x > "$HOME/notes.txt"', "echo x >> ../notes.txt"):
+            with self.subTest(command=command):
+                self.assertEqual(decision(self.check("Bash", {"command": command})), "deny")
+        self.assertEqual(decision(self.check("Write", {"file_path": "../notes.txt"})), "deny")
+        for command in ("echo x | tee -a notes.txt", "echo x > loc/tmp/notes.txt",
+                        "cat > notes.md <<'EOF'\nrun `x > ../notes.txt`\nEOF\necho done"):  # a heredoc's text writes nothing
+            with self.subTest(command=command):
+                self.assertEqual(self.check("Bash", {"command": command}), {})
+
     def settings(self, name: str, text: str) -> None:
         path = Path(self.project) / ".claude" / name
         path.parent.mkdir(exist_ok=True)

@@ -183,6 +183,21 @@ class PreUserTest(StoreCase):
         self.assertIn("expected", self.refused("open", "--looked", LOOKED))
         self.assertEqual(self.run_script("show", store="notes.md")["code"], 1)
 
+    def test_rounds_changed_by_hand_are_refused(self):
+        self.opened()
+        self.answered()
+        whole = self.stored()
+        head, record = whole.split("- {", 1)
+        record = json.loads("{" + record.strip())
+        answer = record["rounds"][0]
+        for name, change in (("a 4th round", {"rounds": [{**answer, "object": "no"}] * 4}),
+                             ("an objection removed", {"rounds": [answer, answer]}),
+                             ("an error answered", {"kind": "error"}),
+                             ("a changed fact without its parts", {"kind": "changed"})):
+            with self.subTest(name):
+                (self.project / STORE).write_text(f"{head}- {json.dumps({**record, **change})}\n", encoding="utf-8")
+                self.assertEqual(self.run_script("show")["code"], 1)
+
 
 FACT = {"--decision": "D-03, the user: \"the export goes through the DLL as A\"", "--was": "docs/dll.md:4 says A",
         "--now": "vendor/dll.h:12 requires D", "--wording": "the export goes through the DLL as D",

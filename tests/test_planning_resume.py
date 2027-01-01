@@ -165,6 +165,16 @@ class PlanningResumeTest(unittest.TestCase):
         self.user.unlink()
         self.refused("no user file 031")
 
+    def test_a_running_plan_or_two_notes_are_never_guessed_over(self):
+        state = self.write("loc/state/016.json", json.dumps({"plan": "loc/inbox/016-plan-1-easy-export.md",
+                                                             "phase": "milestones"}))
+        self.refused("running state file")
+        state.unlink()
+        self.write("loc/inbox/016-plan-1-easy-export.md", FAILED.replace(
+            "014-brainstorm-export.md", "014-brainstorm-export.md, loc/inbox/done/015-deferred-x.md", 1))
+        self.write("loc/state/plan-015.md", "# Planning note 015\n")
+        self.refused("014, 015")
+
     # ---- passed
 
     def test_a_passed_gate_opens_the_same_plan_and_archives_the_answer(self):
