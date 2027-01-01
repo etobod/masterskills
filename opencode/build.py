@@ -13,9 +13,16 @@ The Claude Code plugin is the source; this script only translates it:
   `opencode/agents/` adds agents for what Claude Code has built in (`code-review`),
   and a `Skill(skill: "code-review", ...)` call becomes a call of that agent; an
   agent with the `Agent` tool (the orchestrator, the planner, the debugger, the reviewer and `qa`) gets `task`, and an
-  `Agent(subagent_type: ...)` call becomes `task(subagent_type: ...)`; OpenCode
-  cannot resume an agent with `SendMessage`, so that resume becomes its fallback,
-  a fresh agent from the note or the state file;
+  `Agent(subagent_type: ...)` call becomes `task(subagent_type: ...)`; a resume
+  with `SendMessage` becomes a `task` call with the agent's `task_id`, which goes
+  on in the same session. Only when that session is gone does a resume start a
+  fresh agent; a lost report never does (core rule 6a);
+- `Skill(skill: ...)` becomes `skill(name: ...)` with its arguments beside it, as
+  OpenCode's tool takes none; a skill with `context: fork` (`loc-qa`) becomes a
+  `task` of its agent, which loads the skill itself, so it keeps its own context;
+- nothing runs in the background in OpenCode: a long command gets a larger
+  `timeout` of the command tool instead, which ends it with everything it started,
+  so what the skills say about background runs and `TaskStop` becomes that;
 - `plugins/masterskills.ts`: runs the Python hooks from OpenCode's plugin hooks
   (write and commit guards, the agent gate on `task`, core rules and inbox in the
   system prompt, the CI check after a push);
@@ -62,9 +69,66 @@ NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 SCRIPT = re.compile(r'sh "\$\{CLAUDE_PLUGIN_ROOT\}/scripts/py\.sh" (\S+\.py)')
 CODE_REVIEW = re.compile(r'Skill\(skill: "code-review", args: ("[^"]*")\)')
 DATE = re.compile(r'\bdate "\+([%A-Za-z: -]+)"')
+FORKED = re.compile(r'`Skill\(skill: "masterskills:([\w-]+)", args: "([^"`]*)"\)`')
+BY_NAME = re.compile(r'`Skill\(skill: "([\w<>-]+)"\)`')
 PYTHONS = ("python3", "python", "py")
-# "resume the same <agent> with `SendMessage`: ... Only a `SendMessage` that fails (...) starts " up to the fallback.
-RESUME = re.compile(r"resume the same \S+ with `SendMessage`: [^\n]*?Only a `SendMessage` that fails \(the agent is gone\) starts ")
+# What only Claude Code has, in the skills' own words -> what OpenCode does instead. Each must still be found
+# somewhere in the sources: a reworded one stops the build instead of reaching OpenCode untranslated.
+WORDS = {
+    "with `SendMessage`": "with a `task` call that has its `task_id` (the `id` its first answer gave)",
+    "Only a `SendMessage` that fails (the agent is gone)": "Only such a call that fails (the agent is gone)",
+    "run it again in the background, as below, never with `&` or a detached start: wait for it at most three times "
+    "10 minutes, a wait that ends when the command ends, killed included, never an endless `until` loop. Still running "
+    "after that: stop it and count the round as failed":
+        "run it again, once, with the timeout `1800000` ms, never with `&` or a detached start. Killed again: count the "
+        "round as failed",
+    "Before a milestone becomes `done` or `stuck`, before the review and every stop or report, stop every background "
+    "command you started that still runs.":
+        "There are no background commands: the timeout ends a command with everything it started.",
+    "Stop your background commands (**Long commands**), mark": "Mark",
+    "stop your background commands (**Long commands**), record": "record",
+    "one in the background only with a deadline, and stopped (`TaskStop`) before a milestone ends, a gate, a stop or "
+    "your report.": "the tool's timeout ends a run with everything it started, so none outlives its call.",
+    "A running orchestrator of that plan is stopped first (`TaskStop`; its state file stays).":
+        "Its orchestrator ran only inside its `task` call, so none of this session runs now; its state file stays.",
+    "wait --quick <NNN>` in the background; when it ends, ask again.":
+        "wait --quick <NNN>` with the command tool's timeout at `1800000` ms; when it ends or is "
+        "killed, ask again.",
+}
+LEFT = re.compile(r"SendMessage|TaskStop|\bSkill\(|\bAgent\(subagent_type|\$\{CLAUDE_PLUGIN_ROOT\}|AskUserQuestion")
+# The same for the texts the scripts and hooks print: {file: {words: OpenCode's}}. Translated here, in the program,
+# so that what a script reads from the project is never touched.
+PROGRAMS = {
+    "scripts/lost_report.py": {
+        "a SendMessage that failed": "a `task` call that failed",
+        "ask the same agent again with SendMessage (": "ask the same agent again: `task` with its `task_id` (",
+        "ask {who} with SendMessage for its whole report again": "ask {who} for its whole report again, a `task` call with that id as `task_id`",
+        "The `code-review` skill (`--role code-review --agent code-review`) has no end line or count of ours: only\n"
+        "an empty answer or an error is lost, and the same call is run again.\n\n": "",
+        'SKILL = "code-review"  # a skill, not one of our agents': "SKILL = None  # code-review is an agent here, with our end line and count",
+    },
+    "scripts/check_plan.py": {
+        "/masterskills:": "/",
+        "the plan (${CLAUDE_PLUGIN_ROOT}/skills/": "the plan (@@ROOT@@/skills/",
+        '"(${CLAUDE_PLUGIN_ROOT}/skills/': '"(@@ROOT@@/skills/',
+        "(repair it: ${CLAUDE_PLUGIN_ROOT}/skills/": "(repair it: @@ROOT@@/skills/",
+    },
+    "scripts/document_update.py": {
+        """'sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/document_update.py'""":
+            """'@@PYTHON@@ -B "@@ROOT@@/masterskills/scripts/document_update.py"'""",
+    },
+    "scripts/course.py": {"/masterskills:": "/"},
+    "scripts/init_state.py": {"/masterskills:": "/"},
+    "scripts/planning_resume.py": {"/masterskills:": "/"},
+    "scripts/quick_debug.py": {"/masterskills:": "/"},
+    "hooks/agent_gate.py": {
+        "/masterskills:": "/",
+        "is a plan already: masterskills:loc-orchestrate": "is a plan already: loc-orchestrate",
+        "ask it with AskUserQuestion": "ask it with the `question` tool",
+        "Start it with the Agent tool": "Start it with a `task` call without `task_id`",
+    },
+    "hooks/session_start.py": {"/masterskills:": "/", "as `${CLAUDE_PLUGIN_ROOT}/skills/": "as `@@ROOT@@/skills/"},
+}
 
 
 @functools.lru_cache(maxsize=None)
@@ -94,6 +158,26 @@ def front_matter(text: str) -> tuple:
     return fields, text[match.end():]
 
 
+def called_skill(match: re.Match) -> str:
+    """A skill of the plugin called with arguments, as OpenCode can do it."""
+    name, given = match.groups()
+    fields, _ = front_matter((ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8"))
+    if fields.get("context") == "fork" and fields.get("agent"):
+        return (f'`task(subagent_type: "{fields["agent"].removeprefix("masterskills:")}", prompt: '
+                f'"Load the {name} skill with the skill tool and follow it: {given}")`')
+    return f'`skill(name: "{name}")` with `{given}` as its `$ARGUMENTS`'
+
+
+def program(source: Path, out: Path) -> str:
+    """A script or hook with the texts it prints in OpenCode's words."""
+    text = source.read_text(encoding="utf-8")
+    for claude, ours in PROGRAMS[source.relative_to(ROOT).as_posix()].items():
+        if claude not in text:
+            raise ValueError(f"{source}: no longer says {claude!r}: change PROGRAMS")
+        text = text.replace(claude, ours.replace("@@ROOT@@", out.resolve().as_posix()).replace("@@PYTHON@@", find_python()))
+    return text
+
+
 def translate(text: str, out: Path) -> str:
     base = out.resolve().as_posix()
     text = SCRIPT.sub(lambda m: f'{find_python()} -B "{base}/masterskills/{m.group(1)}"', text)
@@ -107,8 +191,11 @@ def translate(text: str, out: Path) -> str:
     text = DATE.sub(lambda m: f'{find_python()} -c "import time; print(time.strftime(\'{m.group(1)}\'))"', text)
     # OpenCode starts an agent with its `task` tool.
     text = text.replace("Agent(subagent_type: ", "task(subagent_type: ")
-    # OpenCode has no `SendMessage`: the resume becomes its fallback, a fresh agent from the note or state file.
-    text = RESUME.sub("start ", text)
+    text = FORKED.sub(called_skill, text)
+    # OpenCode can be set not to see the skills of `.claude/skills/`.
+    text = BY_NAME.sub(lambda m: f'`skill(name: "{m.group(1)}")` (it knows no such skill: read its `SKILL.md` and follow it)', text)
+    for claude, ours in WORDS.items():
+        text = text.replace(claude, ours)
     # OpenCode's tool for a multiple-choice question is called `question`.
     text = text.replace("`AskUserQuestion`", "the `question` tool")
     return re.sub(r"\bmasterskills:(?=[a-z])", "", text)
@@ -195,7 +282,14 @@ def files(out: Path, repo: Path = ROOT) -> dict:
                 continue
             target = f"masterskills/{rel}"
             result[target] = translate(source.read_text(encoding="utf-8"), out) \
-                if source.suffix in TEXT else source
+                if source.suffix in TEXT else program(source, out) if rel in PROGRAMS else source
+    said = "\n".join(path.read_text(encoding="utf-8") for top in ("skills", "agents") for path in (ROOT / top).rglob("*.md"))
+    for words in WORDS:
+        if words not in said:
+            raise ValueError(f"no skill or agent says {words!r} any more: change WORDS")
+    for rel, content in result.items():
+        if rel.endswith(".md") and isinstance(content, str) and (left := LEFT.search(content)):
+            raise ValueError(f"{rel}: {left.group(0)} is Claude Code's, translate it")
     base = out.resolve().as_posix()
     hooks = (ROOT / "opencode" / "plugin" / "masterskills.ts").read_text(encoding="utf-8")
     result["plugins/masterskills.ts"] = hooks.replace("@@MASTERSKILLS_ROOT@@", f"{base}/masterskills")

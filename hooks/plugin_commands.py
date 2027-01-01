@@ -12,6 +12,12 @@ Allows exactly these `Bash` commands, each run on its own:
 - `gh run list --branch <branch> [--commit <sha>] --limit 20 --json databaseId,workflowName,status,conclusion,url`
   and `gh run view <databaseId> --log-failed`, the CI check that `after_push.py` asks for.
 
+The OpenCode plugin names its Python in MASTERSKILLS_PYTHON and calls this hook itself, for the
+shell it really has (`Bash` or `PowerShell`; hooks.json never sends `PowerShell`). Then also:
+
+- `<that python> -B "<plugin root>/scripts/<name>.py" ...`, one of the plugin's scripts;
+- `<that python> -c "import time; print(time.strftime('<format>'))"`, its form of `date`.
+
 Also allows `Read` of a file inside the plugin's own directory (the skills'
 references and templates), and `Glob` or `Grep` whose `path` is inside it,
 wherever the plugin is installed: without it every reference a skill opens
@@ -43,6 +49,8 @@ INBOX_FILE = re.compile(r"loc/inbox/[^/\\]+")
 DONE_FILE = re.compile(r"loc/inbox/done/[^/\\]*")
 PLAN_NOTE = re.compile(r"loc/state/plan-[\w.-]+\.md")
 BRANCH = re.compile(r"[A-Za-z0-9._/][A-Za-z0-9._/-]*")
+TIME = re.compile(r"import time; print\(time\.strftime\('[%A-Za-z: -]+'\)\)")
+CURLY = re.compile("[\u2018-\u201e]")  # PowerShell reads curly quotes as quotes
 REASON = "masterskills: the plugin's own command"
 
 
@@ -61,16 +69,27 @@ def drive_path(path: str) -> str:
     return f"{drive.group(1)}:/{path[3:]}" if drive else path
 
 
-def plain(command: str) -> bool:
+def split(command: str, powershell: bool) -> list:
+    """The command's words. In PowerShell a backslash is an ordinary character."""
+    if not powershell:
+        return shlex.split(command)
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=False)
+    lexer.whitespace_split, lexer.commenters, lexer.escape = True, "", ""
+    return list(lexer)
+
+
+def plain(command: str, powershell: bool = False) -> bool:
     """True when the command is one simple command: no operator, substitution
     or redirection outside quotes, and no `$` or backtick inside double quotes.
     """
+    if powershell and CURLY.search(command):
+        return False
     quote, i = None, 0
     while i < len(command):
         c = command[i]
         if quote == "'":
             quote = None if c == "'" else quote
-        elif c == "\\":
+        elif c == "\\" and not powershell:
             i += 1  # the next character is literal
         elif quote == '"':
             if c in "$`":
@@ -106,6 +125,14 @@ def allowed(words: list) -> bool:
         script = words[2]
         return (re.fullmatch(r"scripts/[A-Za-z0-9_]+\.py", script) is not None
                 and (PLUGIN_ROOT / script).is_file())
+    python = os.environ.get("MASTERSKILLS_PYTHON")
+    if python and words[0] == python and len(words) >= 3:
+        if words[1] == "-c":
+            return len(words) == 3 and TIME.fullmatch(words[2]) is not None
+        name = words[2].replace("\\", "/").rpartition("/")[2]
+        return (words[1] == "-B" and re.fullmatch(r"[A-Za-z0-9_]+\.py", name) is not None
+                and any(same_path(words[2], root / "scripts" / name) for root in ROOTS)
+                and (PLUGIN_ROOT / "scripts" / name).is_file())
     if words[:3] == ["gh", "run", "list"]:
         rest = words[5:]
         if rest[:1] == ["--commit"] and len(rest) > 1 and re.fullmatch(r"[0-9a-f]{40}", rest[1]):
@@ -140,10 +167,11 @@ def main() -> int:
               and ".." not in names and not re.match(r"[/\\~]|[A-Za-z]:", names))
     else:
         command = str(tool_input.get("command", "")).strip()
-        if data.get("tool_name") != "Bash" or not command or not plain(command):
+        powershell = data.get("tool_name") == "PowerShell" and bool(os.environ.get("MASTERSKILLS_PYTHON"))
+        if not (powershell or data.get("tool_name") == "Bash") or not command or not plain(command, powershell):
             return 0
         try:
-            words = shlex.split(command)
+            words = split(command, powershell)
         except ValueError:
             return 0
         ok = bool(words) and allowed(words)

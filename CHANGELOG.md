@@ -2,6 +2,18 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.22 — 2027-01-01
+
+The OpenCode build works as the plugin does in Claude Code. Claude Code itself behaves as before.
+
+- **Agents go on in their own session.** A lost report or a follow-up is a `task` with the agent's `task_id`; an id that names no session is an error, not a new agent. `loc-qa` runs in its own agent, and long commands use the command tool's timeout.
+- **The plugin's own scripts run without approval** when they are started exactly as the skills write them; any other Python command still asks.
+- **A hook that fails stops what it guards.** No Python, a missing or broken hook, no answer in 10 seconds or a broken answer used to let the call through; now it is refused with the hook's name and the error. A plan's state file whose check failed stops the next step until it is checked.
+- **Typed `/loc-…` commands are gated** before the model is asked, and `.masterskills-off` also covers `/loc-eval`.
+- **The write guard sees PowerShell as PowerShell** (`sc`, `ac`, `ni` too) and judges a patch, or an edit that only nearly matches, by the text it would leave: it can no longer change a `READ-ONLY FOR AI` section.
+- **`code-review` has the level `max`.**
+- Texts printed by scripts and hooks name OpenCode's commands and tools.
+
 ## 2.39.21 — 2027-01-01
 
 - **A journal entry is checked before it is written.** `memory_index.py` refuses an entry without a title, with more than 3 sentences, without exactly one closing `Details:` or with a heading of its own, and writes nothing then.

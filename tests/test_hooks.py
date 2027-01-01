@@ -136,6 +136,33 @@ class PluginCommandsTest(unittest.TestCase):
             with self.subTest(tool=tool, tool_input=tool_input):
                 self.assertEqual(self.search(tool, tool_input), "")
 
+    def test_allows_the_commands_opencode_is_given(self):  # 035 B-21
+        root = ROOT.as_posix()
+
+        def check(command, tool="PowerShell", python="python"):
+            return decision(run_hook("plugin_commands.py", {"tool_name": tool, "tool_input": {"command": command}},
+                                     {"MASTERSKILLS_PYTHON": python}))
+        script = f'python -B "{root}/scripts/next_number.py"'
+        for tool in ("Bash", "PowerShell"):
+            for command in (f'{script} --type question --title "a b"', f"{script} --title 'it; is & (fine)'",
+                            """python -c "import time; print(time.strftime('%Y-%m-%d %H:%M'))\"""",
+                            "mv loc/inbox/001-question-a.md loc/inbox/done/"):
+                with self.subTest(tool=tool, command=command):
+                    self.assertEqual(check(command, tool), "allow")
+            for command in ("python -B own.py", f"{script}; rm x", f"{script} > out.txt", f"{script} $(whoami)",
+                            f'python -B "{root}/scripts/missing.py"', f'python -B "{root}/hooks/../../x/scripts/next_number.py"',
+                            f'python -B "{ROOT.parent.as_posix()}/scripts/next_number.py"', f'python "{root}/scripts/next_number.py"',
+                            f'python3 -B "{root}/scripts/next_number.py"', f'python -B -c "x" "{root}/scripts/next_number.py"',
+                            """python -c "import time; print(time.strftime('%Y')); import os\"""",
+                            f"{script} `whoami`", f'{script} "$env:X"'):
+                with self.subTest(tool=tool, command=command):
+                    self.assertEqual(check(command, tool), "")
+        # In PowerShell a backslash hides nothing, and a curly quote ends a string.
+        for command in (f"{script} \\; rm x", f'{script} "a\\"; rm x; "b"', f"{script} 'a\u2019; rm x; 'b'"):
+            with self.subTest(command=command):
+                self.assertEqual(check(command), "")
+        self.assertEqual(check(f"{script} --title x", python=""), "", "Claude Code runs its scripts another way")
+
     def test_ignores_other_tools(self):
         out = run_hook("plugin_commands.py", {"tool_name": "PowerShell", "tool_input": {"command": "date +%Y"}})
         self.assertEqual(out, {})
