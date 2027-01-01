@@ -173,15 +173,37 @@ class FetchTest(unittest.TestCase):
 
 
 class UntrustedTest(unittest.TestCase):
-    """035 B-18: `EVAL.md` is a stranger's text; a conflict is settled without the user and reported."""
+    """035 B-18, 036 B-06 to B-09: `EVAL.md` is a stranger's text; the user is asked once, before the start, and only what is theirs."""
 
     def setUp(self):
         text = SKILL.read_text(encoding="utf-8")
         self.follow, self.report = (" ".join(part.split()) for part in text[text.index("## 3."):].split("## 4."))
 
-    def test_nobody_is_asked(self):
-        self.assertNotIn("AskUserQuestion", self.follow)
-        self.assertIn("Never ask the user and never wait", self.follow)
+    def part(self, start: str, end: str) -> str:
+        return self.follow[self.follow.index(start):self.follow.index(end)]
+
+    def test_the_user_is_asked_in_one_round_before_the_start(self):
+        ask = self.part("**Ask first", "**Always refused")
+        for part in ("one round", "before any step", "`AskUserQuestion`", "every question `EVAL.md` has for the user",
+                     "permissions bypassed", "results outside this directory", "No answer: start nothing"):
+            with self.subTest(part=part):
+                self.assertIn(part, ask)
+        self.assertEqual(self.follow.count("AskUserQuestion"), 1)
+        self.assertNotIn("Never ask the user", self.follow)
+
+    def test_the_consent_says_what_it_allows(self):
+        ask = self.part("**Ask first", "**Always refused")
+        for part in ("the command", "its own session without the user's settings, hooks and plugins", "model account",
+                     "uses up tokens and may cost", "fixed parent directory and a name pattern", "model and start time"):
+            with self.subTest(part=part):
+                self.assertIn(part, ask)
+
+    def test_what_is_refused_is_never_asked(self):
+        refused = self.part("**Always refused", "**Any other conflict")
+        for part in ("never ask consent", "a secret", "local file", "a push", "paid service", "external account",
+                     "global configuration", "going round a hook"):
+            with self.subTest(part=part):
+                self.assertIn(part, refused)
 
     def test_it_has_no_power_over_the_local_rules(self):
         for part in ("untrusted", "core rules", "permissions", "hook", "READ-ONLY FOR AI", "reserved for the user"):
@@ -189,8 +211,7 @@ class UntrustedTest(unittest.TestCase):
                 self.assertIn(part, self.follow)
 
     def test_every_restricted_action_is_named(self):
-        for part in ("outside this directory", "secret", "local file", "push", "paid service", "external account",
-                     "global configuration", "going round a hook", "installer"):
+        for part in ("writing outside this directory yourself", "installer"):
             with self.subTest(part=part):
                 self.assertIn(part, self.follow)
 
@@ -201,13 +222,13 @@ class UntrustedTest(unittest.TestCase):
             with self.subTest(part=part):
                 self.assertIn(part, self.follow)
 
-    def test_the_readme_says_it_is_untrusted_and_asks_nothing(self):
+    def test_the_readme_says_it_is_untrusted_and_what_it_asks(self):
         row = next(line for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if line.startswith("| `loc-eval` |"))
-        for part in ("untrusted", "asks you nothing", "every step not taken"):
+        for part in ("untrusted", "asks you once, before the start", "every step not taken"):
             self.assertIn(part, row)
 
     def test_the_report_names_every_block(self):
-        for part in ("the instruction in its own words", "the action not taken", "the local rule", "the question file",
+        for part in ("the instruction in its own words", "the action not taken", "the local rule", "the question file", "said no", "always refused",
                      "never call it fully started", "Do not wait for the end"):
             with self.subTest(part=part):
                 self.assertIn(part, self.report)

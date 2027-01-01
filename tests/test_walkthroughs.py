@@ -181,7 +181,8 @@ class AuditRoadmapTest(unittest.TestCase):
 
     def test_every_decision_has_a_criterion_and_one_plan(self):
         import re
-        text = BRAINSTORM.read_text(encoding="utf-8")
+        # A decision moved to another brainstorm is that one's.
+        text = re.sub(r"(?m)^.*→ moved to brainstorm \d+$\n?", "", BRAINSTORM.read_text(encoding="utf-8"))
         every = [f"{n:02}" for n in range(1, 27)]
         self.assertEqual(re.findall(r"(?m)^- B-(\d\d) — ", text), every)
         self.assertEqual(re.findall(r"(?m)^- AC-(\d\d) \(B-\1\): ", text), every)

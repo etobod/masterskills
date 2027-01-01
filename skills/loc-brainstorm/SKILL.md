@@ -45,9 +45,9 @@ A brainstorm is a playground: everything goes, contradictions and fantasies too.
 
 ## 3. Answer
 
-Discuss, weigh the options, ask what is needed. End with one line naming the file, e.g. "Notes: `loc/inbox/004-U-brainstorm-greeting-language.md` (B-01…B-03)."
+Discuss, weigh the options, ask what is needed. A question answered in the user's own words is plain chat text, never `AskUserQuestion`: a choice returns only its label. End with one line naming the file, e.g. "Notes: `loc/inbox/004-U-brainstorm-greeting-language.md` (B-01…B-03)."
 
-**A new project** (no `loc/PRD.md`): fill each `## Project` line once the user says it, never invented; ask about an empty one. All five filled: point to `/masterskills:loc-init`, which sets the project up.
+**A new project** (no `loc/PRD.md`): fill each `## Project` line once the user says it, never invented. Ask for every empty one in one plain chat message, as short numbered questions, and end the turn there. All five filled: point to `/masterskills:loc-init`, which sets the project up.
 
 When the open list is empty or the user says the idea is ready, mention that `/masterskills:loc-planning <NNN>` makes a plan from it. When `loc/PRD.md` exists, `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/frame.py` is not `ok` and the notes already say what the project is for, repair the frame at once, as `${CLAUDE_PLUGIN_ROOT}/skills/loc-init/references/frame.md` says, with this brainstorm as `Known`. Never start `loc-planning` yourself.
 

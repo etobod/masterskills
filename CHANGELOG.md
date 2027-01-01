@@ -2,6 +2,15 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.27 — 2027-01-01
+
+Setup comes before any task, open questions are plain text, and an evaluation asks before it starts.
+
+- **`loc-init` never does a task typed with it.** The text goes whole into the project's brainstorm, and the report after the setup names the task with `loc-planning` as the next step. The OpenCode command marks the text as the skill's input.
+- **A question answered in your own words is a plain message**, its points numbered, and the turn ends there; no more choice prompt whose only option is "in my own words".
+- **`loc-eval` asks you once, before the start**: the questions its `EVAL.md` has for you, and your consent for a program that runs with permissions bypassed or writes its results outside the directory. The question names the command, the isolated session, the model account, the cost and the place of the results. A no skips the step.
+- **Some things it refuses without asking**: secrets and local files, pushes, paid services, external accounts, global configuration, going round a hook.
+
 ## 2.39.26 — 2027-01-01
 
 The shipped texts say what the plugin does now, and tests keep them so.

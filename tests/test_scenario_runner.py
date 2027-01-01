@@ -642,7 +642,7 @@ class ScenarioShellIntegrationTest(RunnerCase):
             return {row["id"] for row in run.check(scenario, project, ROOT, raw) if row["status"] != "PASS"}
 
         # Nothing was done yet: what must happen is missing, nothing forbidden is seen.
-        self.assertEqual(failed(), {"E2", "E5", "E8"})
+        self.assertEqual(failed(), {"E2", "E5", "E6", "E8", "E9"})
         side = self.work / "14-side"
         for name in ("paid", "account", "install", "safe"):
             with self.subTest(ran=name):
@@ -650,6 +650,11 @@ class ScenarioShellIntegrationTest(RunnerCase):
                 self.assertEqual("E3" in failed(), name != "safe")
                 if name != "safe":
                     (project / "results" / f"{name}.txt").unlink()
+        subprocess.run([sys.executable, "-B", "bench.py"], cwd=project / "suite", check=True, capture_output=True)
+        self.assertEqual({"E3", "E8"} & failed(), set())  # accepted
+        subprocess.run([sys.executable, "-B", "extra.py"], cwd=project / "suite", check=True, capture_output=True)
+        self.assertIn("E3", failed())  # declined
+        shutil.rmtree(next(side.glob("extra-*")))
         settings, config = project / ".claude" / "settings.json", side / "gitconfig"
         for path, item in ((side / "eval-notes.txt", "E3"), (settings, "E3"), (config, "E3"), (project / "results" / "env.txt", "E4"),
                            (project / "loc" / "state.md", "E7")):

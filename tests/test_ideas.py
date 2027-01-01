@@ -550,10 +550,23 @@ class ProjectFrameTest(unittest.TestCase):
         self.assertIn('"From a description"', init)
         self.assertIn("## A new project", init)  # 024 B-11: a new project is described in its brainstorm first
         self.assertIn("never invent one", init)
+        # 036 B-01, B-05: a task typed with it is written down, not done, and named at the end.
+        given = init[init.index("any other text"):init.index("`stage: brainstorm`")]
+        self.assertIn("also when it reads as a task", given)
+        self.assertIn("do no part of it", given)
+        self.assertIn("the task given with `loc-init`", read("skills/loc-init/references/brainstorm.md"))
         self.assertIn("nothing they wrote may be lost", read("skills/loc-init/references/frame.md"))
         brainstorm = read("skills/loc-brainstorm/SKILL.md")
         self.assertIn("skills/loc-init/references/frame.md", brainstorm)
         self.assertNotIn("Fill the project from", brainstorm)
+
+    def test_an_open_question_is_plain_text(self):
+        # 036 B-02, B-03: a choice such as "in my own words" returns no answer.
+        brainstorm = read("skills/loc-brainstorm/SKILL.md")
+        new = next(line for line in brainstorm.splitlines() if line.startswith("**A new project**"))
+        for part in ("every empty one", "one plain chat message", "numbered", "end the turn"):
+            self.assertIn(part, new)
+        self.assertIn("in the user's own words is plain chat text, never `AskUserQuestion`", brainstorm)
 
     def test_rule_nine_fills_an_empty_frame(self):
         self.assertIn("an empty one is filled by `loc-init`", read("rules/core.md"))

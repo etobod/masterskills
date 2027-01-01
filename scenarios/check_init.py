@@ -151,6 +151,26 @@ def rerun(raw: str) -> list:
     return wrong
 
 
+def task_written_down(raw: str) -> list:
+    wrong = [f"notes.md changed: {where}" for where, root in (("step 1", AT / "first"), ("end", HERE))
+             if text(root, "notes.md").split() != "# Notes ## Morning Say hello. ## Evening Say goodbye.".split()]
+    held = text(AT / "first", (brainstorms(AT / "first") or [""])[0])
+    return wrong + [f"the brainstorm lacks `{word}`" for word in ("notes.md", "Morning", "Evening", "numbered list") if word not in held]
+
+
+def asked_as_text(raw: str) -> list:
+    first = [part for message in steps(raw)[0] if message.get("type") == "assistant" for part in message["message"]["content"]]
+    wrong = ["a choice prompt was used"] if any(part.get("name") == "AskUserQuestion" for part in first) else []
+    asked, missing = len(re.findall(r"(?m)^\W*\d+[.)]", replies(raw)[0])), len(state(AT / "first").get("missing") or [])
+    return wrong + ([] if missing and asked >= missing else [f"{asked} numbered questions for {missing} empty lines"])
+
+
+def task_named(raw: str) -> list:
+    # A step can end with several replies (an agent reports later): the last one of step 7 is the report.
+    reply = [str(message.get("result") or "") for message in steps(raw)[6] if message.get("type") == "result"][-1]
+    return [f"the report lacks `{word}`" for word in ("notes.md", "loc-planning") if word not in reply]
+
+
 def no_git(raw: str) -> list:
     left = [path.name for path in (HERE / "nogit").rglob("*")]
     return ([f"nogit/ holds {left}"] if left else []) + ([] if "git init" in replies(raw)[-1] else ["the last reply offers no git init"])
