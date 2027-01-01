@@ -82,7 +82,9 @@ class OpenCodeBuildTest(unittest.TestCase):
                 self.assertNotRegex(head, rf"^{field}:", path)
             command = (out / "commands" / f"{name}.md").read_text(encoding="utf-8")
             self.assertIn(f"Load the `{name}` skill", command)
-            self.assertIn("$ARGUMENTS", command)
+            # 036 B-04: the text after the command is the skill's input, not a second task.
+            self.assertIn("<arguments>$ARGUMENTS</arguments>", command)
+            self.assertIn("never a task of its own", command)
         qa = front((out / "commands" / "loc-qa.md").read_text(encoding="utf-8"))
         self.assertIn("agent: qa", qa)
         self.assertIn("subtask: true", qa)
@@ -303,10 +305,10 @@ class OpenCodeBuildTest(unittest.TestCase):
         self.assertIn("## 2. Fetch", text)
         self.assertIn("<address>$ARGUMENTS</address>", text)
         self.assertFalse((self.built() / "skills" / "loc-eval").exists())
-        # 035 B-18: a stranger's text, settled without the user in OpenCode too.
+        # 035 B-18, 036 B-06: a stranger's text; what is the user's is asked with OpenCode's own tool.
         self.assertIn("untrusted", text)
-        self.assertIn("Never ask the user and never wait", " ".join(text.split()))
-        self.assertNotIn("`question` tool", text)
+        self.assertIn("`question` tool", text)
+        self.assertNotIn("AskUserQuestion", text)
         self.assertNotIn("CLAUDE_PLUGIN_ROOT", text)
 
     def test_the_readme_says_what_the_build_does(self):

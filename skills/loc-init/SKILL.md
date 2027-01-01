@@ -36,7 +36,7 @@ Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`
 - a number `NNN` → `loc/inbox/NNN-brainstorm-*.md` (or in `loc/inbox/done/`);
 - a path to a `.md` file → that file;
 - `for <skill>`: another skill asked for the setup; after the report, go back to that skill, with no project brainstorm;
-- any other text → a **description** of the project: in a new project, step 1 below; else, after the report, `references/frame.md`, "From a description".
+- any other text → a **description** of the project or its work, also when it reads as a task: do no part of it and open no file for it; the setup comes first. In a new project, step 1 below; else, after the report, `references/frame.md`, "From a description".
 
 `stage: brainstorm` (no `loc/PRD.md`): "A new project". Otherwise run each script once (a brainstorm adds the read-only `--check`). Never create, rename or move a file yourself: the scripts decide and overwrite nothing. Exceptions: the decisions `question` after a migration, and filling sections from a brainstorm or a description.
 
@@ -44,8 +44,8 @@ Run each command on its own, exactly as written: no `cd`, variables, `;` or `&&`
 
 The script made or found the project's brainstorm (`brainstorm`), nothing else. Until setup, a hook refuses every plugin skill but `loc-init` and `loc-brainstorm`.
 
-1. Write into it all you were given (the description, this conversation, a named brainstorm) and what the code shows (`README`, manifest, entry points, tests). Fill each `## Project` line you have a source for; never invent one.
-2. Run the script again. `missing` not empty: refuse, naming each, and go on as `loc-brainstorm`; so on every call. `waiting` says where an earlier run stopped (`loc/state/init.json`): go on from its `next_action`, draft and ask nothing twice.
+1. Write into it all you were given (the description whole, a task in it under `## Notes`; this conversation; a named brainstorm) and what the code shows (`README`, manifest, entry points, tests). Fill each `## Project` line you have a source for; never invent one.
+2. Run the script again. `missing` not empty: refuse, naming each, and go on as `loc-brainstorm` ("A new project": how to ask); so on every call. `waiting` says where an earlier run stopped (`loc/state/init.json`): go on from its `next_action`, draft and ask nothing twice.
 3. None missing: draft the PRD's `Goal`, `Core idea` and `Scenarios` (`references/brainstorm.md`) and the test command, `Invariants`, `Limits` and `User language` yourself into `loc/tmp/frame-drafts.md` (`references/draft.md`, "The missing parts"; no `framer` agent). The `architect`, then the `judge` (`Mode: entries`), get that file and the brainstorm by path; correct and check again by the golden rule (core rule 6). What has no source, or stays refused, is asked as `references/frame.md` §4 steps 1–3 say, never in a second brainstorm.
 4. Everything checked and answered: the same command with `--wait --drafts loc/tmp/frame-drafts.md`. Show the drafts whole, then one blocking `AskUserQuestion`, "Is this everything? Should I set up the project?": `Set up` (recommended) or `Not yet`, which ends here; the drafts stay for the next run.
 5. `Set up` accepts exactly those drafts: the same command with `--setup`, then "From a brainstorm" with that brainstorm (it writes them and ends with `--settled`), then the report.

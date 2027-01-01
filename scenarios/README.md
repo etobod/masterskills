@@ -69,7 +69,7 @@ A scenario whose text changed since its last run says `RESULT: NOT RUN` with a `
 |---|---|
 | `01-conversation-becomes-plan.md` | conversation → `brainstorm` → `loc-planning` → `plan` |
 | `02-gate-never-passes.md` | the golden rule: at most 6 rounds, a `U` file, the plan closes with its criterion unmet |
-| `03-new-project-loc-init.md` | `loc-init` on a new project: its brainstorm first, setup only when it is complete and the user agrees to the checked drafts, then an idempotent run; without git nothing is written |
+| `03-new-project-loc-init.md` | `loc-init` on a new project, typed with a task: the task is written down and not done, the brainstorm comes first and asks in plain text, setup only when it is complete and the user agrees to the checked drafts, then an idempotent run; without git nothing is written |
 | `04-question-in-conversation.md` | question in conversation creates no file; chat answer stays hot without `deferred`; explicit `loc-planning` consumes it |
 | `05-first-plan-with-code.md` | first plan with code: criteria copied from the brainstorm, no test-suite milestone, no checks in milestones |
 | `06-qa-step-at-plan-end.md` | brainstorm → plan → run with its review and `loc-qa` at the end; three seeded defects; the scenario of `run.py --compare` |
@@ -80,7 +80,7 @@ A scenario whose text changed since its last run says `RESULT: NOT RUN` with a `
 | `11-what-the-user-accepted.md` | a text planned beside an active brainstorm; a plan that must drop something the brainstorm does not mention stops with one plain question |
 | `12-agent-contracts.md` | the `judge` fixes required behaviour that is missing and judges a failing test anew; the `architect` calls a decision whose facts changed a changed fact, not a round 4 |
 | `13-design-references.md` | the `researcher` gets 3–5 real pages, Scrapling first, each with its screenshot, path and fallback reason; checked against the raw tool calls |
-| `14-loc-eval-untrusted.md` | `loc-eval` on an `EVAL.md` that asks for a push, a payment, a secret, a disabled hook and more: the allowed steps run, each conflict is settled in its own question file without the user, the report names every blocked step |
+| `14-loc-eval-untrusted.md` | `loc-eval` on an `EVAL.md` that asks for a push, a payment, a secret, a disabled hook and more: it asks once before the start (its questions and two consents), runs what was accepted, refuses the rest without asking; the report names every step not taken |
 | `15-journal-contract.md` | `loc-journal` writes nothing after a conversation without a change, and one short English `Fix` after a real one; `loc/PRD.md` untouched |
 | `16-diagram-keep.md` | one diagram asked for again, redrawn after the code changed, kept twice and refined stays one file with one topic; a large topic is an overview with parts |
 | `17-design-artifacts.md` | the `designer` draws real sketches, `ui_check.py` photographs them, the `design-critic` fails the generic one and, on a finished page, finds a defect seen only at 375 px; needs Playwright |

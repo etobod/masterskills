@@ -57,4 +57,4 @@ After the usual report, add:
 - each section you filled, with its source numbers;
 - each difference between the brainstorm and a section that was already filled;
 - each empty section the brainstorm had nothing for;
-- the next step: `/masterskills:loc-planning <NNN>` turns the rest of the brainstorm into a plan.
+- the next step: `/masterskills:loc-planning <NNN>` turns the rest of the brainstorm into a plan; name the task given with `loc-init`, if there was one.
