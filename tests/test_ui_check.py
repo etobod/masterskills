@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SCRATCH = ROOT / "tmp" / "scratch" / "tests"
 sys.path.insert(0, str(ROOT / "scripts"))
 import ui_check  # noqa: E402
+sys.path.insert(0, str(ROOT / "tests"))
+from test_scripts import needs_shell  # noqa: E402
 
 HAS_PLAYWRIGHT = importlib.util.find_spec("playwright") is not None
 
@@ -105,6 +107,7 @@ class ToolTest(unittest.TestCase):
         for expected in (("horizontal-scroll", "html"), ("contrast", "p.pale"), ("cut-off", "div.box"), ("no-focus", "a")):
             self.assertIn(expected, kinds)
 
+    @needs_shell("bash", "SCENARIO_BASH")
     @unittest.skipUnless(HAS_PLAYWRIGHT, "Playwright is not installed: page checks are skipped")
     def test_the_page_of_scenario_17_has_a_defect_only_eyes_can_see(self):  # 035 B-19
         sys.path.insert(0, str(ROOT / "scenarios"))

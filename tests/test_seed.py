@@ -50,3 +50,7 @@ class SeedTest(unittest.TestCase):
         code, out = self.seed("text", "--only", "colours")
         self.assertEqual(code, 1)
         self.assertIn("not an axis of text", out["issues"][0])
+
+
+if __name__ == "__main__":
+    unittest.main()

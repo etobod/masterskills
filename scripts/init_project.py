@@ -614,9 +614,10 @@ def init(project: Path, session: str = "") -> dict:
     ensure_launcher(project, report, session)
     move_foreign_skills(project, report)
     import parts_map
-    added = parts_map.add_unmapped(project)
-    if added:
-        report["updated"].append({"path": "loc/TEST-PLAN.md", "added": [f"unmapped: {name}" for name in added]})
+    added, dropped = parts_map.update_unmapped(project)
+    if added or dropped:
+        report["updated"].append({"path": "loc/TEST-PLAN.md", "added": [f"unmapped: {name}" for name in added],
+                                  **({"removed": [f"unmapped: {name}" for name in dropped]} if dropped else {})})
     report["empty"] = empty_report(project)
     import format_check
     report["format"] = format_check.check(project)

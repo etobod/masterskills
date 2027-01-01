@@ -24,6 +24,13 @@ def scratch_dir(test: unittest.TestCase) -> Path:
     return path
 
 
+def needs_shell(command: str, variable: str = ""):
+    """Skip a test by name when the shell it runs is not there; a shell that is there and fails fails the test."""
+    found = shutil.which(command) or (variable and os.environ.get(variable))
+    return unittest.skipUnless(found, f"`{command}` is not on PATH" + (f" and {variable} is not set" if variable else "")
+                               + ": on Windows put Git's `bin` and `usr\\bin` there")
+
+
 def run(script: str, *args: str, cwd: Path) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / script), *args], cwd=cwd,
                           capture_output=True, text=True, encoding="utf-8")

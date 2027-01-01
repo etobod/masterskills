@@ -106,7 +106,7 @@ Everything the workflow writes stays in `loc/`, ignored by git with one line:
 |---|---|
 | `loc/inbox/` | open work: brainstorms, plans, unfinished `loc-debug` runs (`quick`), reviews, deferred and stuck items, `U` files that wait for you, and answered files awaiting explicit use |
 | `loc/PRD.md` | what the project is for, its decisions (`D-01`…) and directions |
-| `loc/TEST-PLAN.md` | the project's test contract: layers, commands, the e2e test plan that grows with every plan, and the parts map (one test file per part of the product, so no behaviour is tested twice) |
+| `loc/TEST-PLAN.md` | the project's test contract: layers, commands, the e2e test plan that grows with every plan, and the parts map (one test file per part of the product, so no behaviour is tested twice; `parts_map.py --check` finds rows and files that no longer match the disk) |
 | `loc/PATTERNS.md` | commands that failed and what worked instead |
 | `loc/MEMORY.md` | lessons from finished work |
 | `loc/diagrams/` | the diagrams you asked for |
@@ -282,6 +282,31 @@ What works as in Claude Code, by OpenCode's own means:
 ```
 
 Use your provider's id: the part before `/` in your `model` (`opencode-go/deepseek-v4.1-flash` → `opencode-go`). The install never changes this value.
+
+## Tests
+
+The whole suite, from the repository's root:
+
+```
+python -B -m unittest discover -s tests
+```
+
+It takes about half an hour on Windows, so run it in the background, or give the limit to whatever starts it: Windows' own `timeout` command is not a time limit and cannot start Python.
+
+One file runs on its own with the repository on `PYTHONPATH`. In PowerShell:
+
+```powershell
+$env:PYTHONPATH = (Get-Location).Path
+python -B tests/test_hooks.py
+```
+
+The tests of `py.sh` need `sh`, and the setups and checks of the scenarios need `bash`. Where there is none they are skipped, and the skip names the missing command. To run them on Windows, put Git's own first on `PATH`:
+
+```powershell
+$env:PATH = "C:\Program Files\Git\bin;C:\Program Files\Git\usr\bin;$env:PATH"
+```
+
+`SCENARIO_BASH` names a `bash` for the scenarios alone. Page checks need Playwright, and the OpenCode end-to-end tests need `opencode`.
 
 ## License
 

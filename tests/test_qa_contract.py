@@ -10,6 +10,8 @@ from tests.test_hooks import decision, run_hook, scratch_dir
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scenarios"))
 import run as scenarios  # noqa: E402
+sys.path.insert(0, str(ROOT / "tests"))
+from test_scripts import needs_shell  # noqa: E402
 
 
 def read(rel: str) -> str:
@@ -126,6 +128,7 @@ class ReadmeTest(unittest.TestCase):
 class ScenarioTest(unittest.TestCase):
     """07 and 08 reach loc-qa the only way there is: through the plan's run."""
 
+    @needs_shell("bash", "SCENARIO_BASH")
     def test_the_setup_is_a_plan_in_its_qa_step(self):
         for number in ("07", "08"):
             with self.subTest(number):

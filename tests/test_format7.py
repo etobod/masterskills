@@ -189,6 +189,9 @@ class FormatCheckTest(Project, unittest.TestCase):
                 "| `api/` endpoints | `tests/test_api.py` | 2 |\n"
                 "| `app.py` greeting | `tests/test_app2.py` | 1 |\n"
                 "| e2e: scenario 1 | `tests/test_app.py` | 1 |\n")
+        for name in ("test_app.py", "test_app2.py", "test_api.py", "e2e/test_flow.py"):
+            (self.project / "tests" / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.project / "tests" / name).write_text("x\n", encoding="utf-8")
         plan.write_text(read(plan).replace(table, table + rows), encoding="utf-8")
         problem = self.items()["P7-09"]["problem"]
         self.assertIn("part `app.py` greeting twice", problem)
@@ -369,6 +372,97 @@ class PartsMapTest(Project, unittest.TestCase):
         self.assertEqual(parts_map.add_unmapped(self.project), [])
         self.assertEqual(plan.read_bytes(), data)
         self.assertEqual(parts_map.read(self.project)["rows"][0]["files"], ["tests/test_app.py"])
+
+    def mapped(self, *rows: str, unmapped: str = "none", files: tuple = ()) -> Path:
+        """A project with these `files` whose parts map has these rows and this `Unmapped:` line."""
+        self.init()
+        for name in files:
+            (self.project / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.project / name).write_text("x\n", encoding="utf-8")
+        plan = self.project / "loc" / "TEST-PLAN.md"
+        text = parts_map.SECTION.sub(lambda _: "", read(plan)).rstrip("\n")
+        plan.write_text("\n".join([text, "", "## (f) Parts map", "", "| Part | Test file | Scenarios |", "|---|---|---|",
+                                   *rows, "", f"Unmapped: {unmapped}", ""]), encoding="utf-8")
+        return plan
+
+    def strict(self) -> tuple:
+        out = subprocess.run([sys.executable, "-B", str(SCRIPTS / "parts_map.py"), "--project", str(self.project), "--check"],
+                             capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(out.stderr, "")
+        return out.returncode, json.loads(out.stdout)
+
+    APP, STORE = "| `app.py` | `tests/test_app.py` | 1 |", "| `store.py` | `tests/test_store.py` | 1 |"
+
+    def test_a_complete_map_passes_the_strict_check(self):  # 035 B-25
+        self.mapped(self.APP, self.STORE, files=("tests/test_app.py", "tests/test_store.py"))
+        code, data = self.strict()
+        self.assertEqual((code, data["ok"]), (0, True))
+        self.assertEqual([data[name] for name in ("new", "stale", "duplicates", "owners", "unmapped")], [[]] * 5)
+
+    def test_the_strict_check_names_each_defect(self):  # 035 B-25
+        both = ("tests/test_app.py", "tests/test_store.py")
+        for name, rows, unmapped, files, found in (
+                ("a row's file is gone", (self.APP, self.STORE), "none", both[:1], {"stale": ["tests/test_store.py"]}),
+                ("an unmapped file is gone", (self.APP,), "`tests/test_gone.py`", both[:1],
+                 {"stale": ["tests/test_gone.py"], "unmapped": ["tests/test_gone.py"]}),
+                ("a file nobody named", (self.APP,), "none", both, {"new": ["tests/test_store.py"]}),
+                ("still unmapped", (self.APP,), "`tests/test_store.py`", both, {"unmapped": ["tests/test_store.py"]}),
+                ("one part twice", (self.APP, self.STORE.replace("store.py`", "app.py`", 1)), "none", both,
+                 {"duplicates": ["part `app.py` twice"]}),
+                ("one file twice", (self.APP, self.STORE.replace("test_store", "test_app")), "none", both[:1],
+                 {"duplicates": ["tests/test_app.py covers both `app.py` and `store.py`"]}),
+                ("mapped and unmapped", (self.APP,), "`tests/test_app.py`", both[:1],
+                 {"duplicates": ["tests/test_app.py is mapped and unmapped"], "unmapped": ["tests/test_app.py"]}),
+                ("unmapped twice", (self.APP,), "`tests/test_store.py`, `tests/test_store.py`", both,
+                 {"duplicates": ["tests/test_store.py is unmapped twice"], "unmapped": ["tests/test_store.py"] * 2}),
+                ("a part without a test", (self.APP, "| `store.py` | — | 1 |"), "none", both[:1],
+                 {"owners": ["part `store.py` has 0 test files, not one"]}),
+                ("a test of itself", ("| `tests/test_app.py` | `tests/test_app.py` | 1 |",), "none", both[:1],
+                 {"owners": ["tests/test_app.py is a part and a test file"]})):
+            with self.subTest(name):
+                for file in both:
+                    (self.project / file).unlink(missing_ok=True)
+                self.mapped(*rows, unmapped=unmapped, files=files)
+                code, data = self.strict()
+                self.assertEqual((code, data["ok"]), (1, False))
+                self.assertEqual({key: data[key] for key in ("new", "stale", "duplicates", "owners", "unmapped") if data[key]}, found)
+
+    def test_a_project_with_no_suite_or_no_map_has_no_complete_map(self):  # 035 B-25
+        self.init()
+        self.assertEqual(self.strict()[1]["ok"], True, "no suite: nothing to map")
+        (self.project / "loc" / "TEST-PLAN.md").unlink()
+        code, data = self.strict()
+        self.assertEqual((code, data["ok"], data["present"]), (1, False, False))
+
+    def test_product_code_named_like_a_test_is_a_part(self):  # 035 B-25
+        plan = self.mapped("| `scripts/test_copies.py` | `tests/test_test_copies.py` | 1 |",
+                           files=("scripts/test_copies.py", "tests/test_test_copies.py"))
+        code, data = self.strict()
+        self.assertEqual((code, data["files"], data["new"]), (0, ["tests/test_test_copies.py"], []))
+        self.assertTrue(self.items()["P7-08"]["ok"])
+        self.assertEqual(parts_map.add_unmapped(self.project), [])
+        self.assertIn("Unmapped: none\n", read(plan))
+
+    def test_the_format_check_sees_what_is_gone_but_lets_unmapped_files_be(self):  # 035 B-25
+        files = ("tests/test_app.py", "tests/test_store.py")
+        plan = self.mapped(self.APP, unmapped="`tests/test_store.py`", files=files)
+        self.assertTrue(self.items()["P7-08"]["ok"] and self.items()["P7-09"]["ok"])
+        text = read(plan)
+        plan.write_text(text.replace("Unmapped: ", "Unmapped: `tests/test_gone.py`, "), encoding="utf-8")
+        self.assertEqual(self.items()["P7-08"]["problem"], "unmapped files that are not there: tests/test_gone.py")
+        plan.write_bytes(read(plan).replace("\n", "\r\n").encode("utf-8"))
+        self.init()  # the script keeps this line, so it repairs it
+        self.assertEqual(plan.read_bytes(), text.replace("\n", "\r\n").encode("utf-8"))
+        (self.project / "tests" / "test_app.py").unlink()
+        self.assertEqual(self.items()["P7-09"]["problem"], "test files that are not there: tests/test_app.py")
+        # Only a plan's QA step takes a row away, and no plan runs before the migration: it must not wait for one.
+        migrating = {item["id"]: item for item in format_check.check(self.project, migrating=True)["items"]}
+        self.assertTrue(migrating["P7-09"]["ok"])
+
+    def test_a_row_may_name_a_directory_or_a_pattern_of_an_older_map(self):  # 035 B-25
+        self.mapped("| `app.py` | `tests/app/` | 1 |", "| `store.py` | `tests/store/*.py` | 1 |", "| `x.py` | `tests/x/*.py` | 1 |",
+                    files=("tests/app/a.py", "tests/store/b.py"))
+        self.assertEqual(self.strict()[1]["stale"], ["tests/x/*.py"])
 
     def test_a_project_without_tests_has_no_suite_yet(self):
         self.init()
