@@ -49,6 +49,13 @@ class QaTempTest(unittest.TestCase):
         self.assertEqual(out["removed"][0]["dir"], "loc/tmp/qa-018-export-a1b2")
         self.assertEqual(out["removed"][0]["saved"], "loc/state/018/qa/qa-018-export-a1b2")
 
+    def test_a_file_too_big_to_keep_is_named(self):
+        left = self.own("qa-018-export-k2")
+        (left / "video.webm").write_bytes(b"0" * 1_000_001)
+        out = self.clean("export")[1]
+        self.assertIn("video.webm", json.dumps(out["removed"]))
+        self.assertEqual([p.name for p in (self.project / "loc/state/018/qa/qa-018-export-k2").iterdir()], ["out.csv"])
+
     def test_nothing_left_is_clean(self):
         self.assertEqual(self.clean("export"), (0, {"clean": True, "removed": [], "kept": []}))
         shutil.rmtree(self.tmp)

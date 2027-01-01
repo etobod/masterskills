@@ -213,9 +213,12 @@ class RoundsTest(QuickCase):
             out = self.ok(*base, "--text", f"h{n}; check; ruled out")
         self.assertIn("architect", out["next"])
         self.refused("architect's word", *base, "--text", "h4; check; no")
+        for ruling in ("the writer", "continue:", "stuck:"):  # a ruling says what to do or why not
+            self.refused("continue: <how>", *base, "--text", "h4; check; no", "--architect", ruling)
         for n in range(4, 7):
             out = self.ok(*base, "--text", f"h{n}; check; ruled out", "--architect", "continue: the writer")
         self.assertEqual((out["round"], "hand over" in out["next"]), (6, True))
+        self.assertEqual(self.text(f"loc/inbox/{number}-quick-export.md").count("architect: continue: the writer"), 3)
         self.refused("no further round", *base, "--text", "h7", "--architect", "continue: more")
 
     def test_stuck_ends_the_rounds(self):

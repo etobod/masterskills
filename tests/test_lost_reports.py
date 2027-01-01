@@ -121,6 +121,12 @@ class AttemptsTest(LostReportCase):
         self.assertEqual((out["next"], out["attempt"]), ("failed_round", 3))
         self.assertIn("the model cuts every answer", out["summary"])
 
+    def test_a_ruling_needs_its_reason(self):
+        self.lose(3)
+        self.report("")
+        self.assertIn("needs its reason", self.ruling("--continue", " ").get("error", ""))
+        self.assertIn("error", self.report(""), "attempt 4 still waits for it")
+
     def test_no_ruling_before_it_is_due(self):
         self.report("")
         self.assertIn("error", self.ruling("--continue", "x"))
@@ -281,13 +287,18 @@ class StateHistoryTest(LostReportCase):
             path.write_text(json.dumps(data), encoding="utf-8")
             return self.problems()
         self.assertEqual(broken(lambda r: None), [])
-        for name, change in (("an attempt removed", lambda r: r["attempts"].pop(1)),
+        for name, change in (("an error removed", lambda r: r["attempts"][1].pop("error")),
+                             ("a ruling without guidance", lambda r: r["attempts"][3].update(ruling="continue:")),
+                             ("open after stuck", lambda r: r["attempts"][-1].update(ruling="stuck: no use")),
+                             ("an attempt removed", lambda r: r["attempts"].pop(1)),
                              ("no architect", lambda r: r["attempts"][3].pop("ruling")),
                              ("failed too early", lambda r: r.update(status="failed")),
                              ("a 7th", lambda r: r["attempts"].extend({"n": n, "error": "x", "ruling": "continue: y"} for n in (5, 6, 7))),
                              ("no next action", lambda r: r.pop("next_action"))):
             with self.subTest(name):
                 self.assertTrue(broken(change))
+        path.write_text(json.dumps({**whole, "lost": whole["lost"] * 2}), encoding="utf-8")
+        self.assertIn("a second series", " ".join(self.problems()))
 
 
 # Who starts an agent, where its attempts are kept, and what it never starts instead.

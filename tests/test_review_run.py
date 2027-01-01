@@ -312,6 +312,7 @@ class JudgeTest(OneBatchCase):
         self.assertIn("- **[Non-blocking]** `app.py:1` — says hello twice → say it once [rubber-duck] [code-review] "
                       "Judge: fix — real", text)
         self.assertEqual(text.count("\n- **["), 4)
+        self.assertIn("(rejected: it does not)", text)  # the reader sees what the code did not confirm
 
     def test_a_verdict_is_given_once(self):
         self.done("product-01/rubber-duck", FINDING)
@@ -346,6 +347,14 @@ class TerminalTest(OneBatchCase):
         self.assertEqual(out["status"], "done — no findings")
         self.assertNotIn("path", out)
         self.assertEqual(self.reviews() + self.reviews("loc/inbox/done"), [])
+
+    def test_a_finished_run_takes_nothing_more(self):
+        self.clean()
+        self.finish()
+        before = self.data()
+        for call in (lambda: self.call("add", "--check", "shared/late", code=1), lambda: self.finish(code=1)):
+            self.assertIn("the run is finished", call()["error"])
+            self.assertEqual(self.data(), before)
 
     def test_only_rejected_or_unrealistic_findings_that_are_enough_make_no_file(self):
         self.done("product-01/rubber-duck", {**FINDING, "check": "rejected", "why": "no"})

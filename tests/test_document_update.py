@@ -115,6 +115,8 @@ class DocumentUpdateTest(unittest.TestCase):
                 ("draft gone", lambda pairs: (self.project / pairs[1]["after"]).unlink(), "no such file"),
                 ("the user's section", lambda pairs: [self.write("CLAUDE.md", locked), self.write(pairs[1]["before"], locked)],
                  "READ-ONLY FOR AI"),
+                ("a set without drafts", lambda pairs: self.write(SET, json.dumps({"documents": [{"path": "loc/PRD.md"}]})),
+                 "expected documents with path, before and after"),
                 ("outside", lambda pairs: self.write(SET, json.dumps({"documents": [{**pairs[1], "path": "../x.md"}]})), "outside")):
             with self.subTest(name=name):
                 self.setUp()
@@ -218,6 +220,14 @@ class DocumentUpdateTest(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertFalse(self.run_script("first-command", "--command", command)["ok"])
                 self.assertEqual(self.text("CLAUDE.md"), CLAUDE)
+
+    def test_the_users_own_commands_section_stays_as_it_is(self):
+        locked = CLAUDE.replace("## Commands\n", "## Commands\nREAD-ONLY FOR AI\n")
+        self.assertNotEqual(locked, CLAUDE)
+        self.write("CLAUDE.md", locked)
+        data = self.run_script("first-command", "--command", "node --test tests/")
+        self.assertIn("READ-ONLY FOR AI", " ".join(data["problems"]))
+        self.assertEqual(self.text("CLAUDE.md"), locked)
 
     # ---- who uses it
 

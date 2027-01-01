@@ -398,6 +398,8 @@ class CheckStateTest(unittest.TestCase):
                               (finding(status="closed"), "the judge's `fix` is never `closed`"),
                               (finding() + "\n" + finding().split("\n\n", 1)[1], "F1 is there twice"),
                               (finding(more="**Colour:** red\n"), "unknown field 'Colour'"),
+                              (finding(more="**Where:** b.py:9\n"), "'where' is there twice"),
+                              (finding().replace("## F1\n", "## F1\nwrong greeting\n"), "belongs to no field"),
                               ("# 007 — Findings\n", "write `None.`")):
             self.assertIn(problem, self.markdown_check("qa", text))
         self.assertIn("F1: still open", self.markdown_check("journal", finding(), **self.BLIND))

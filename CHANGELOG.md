@@ -2,6 +2,13 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.23 — 2027-01-01
+
+Tests only; the plugin behaves as before.
+
+- **Every test that replaced an older one is shown to fail on the old behaviour**, by running it on the version before the change or on a deliberate defect.
+- **Rules that no test could fail on have one now**: writes outside the project with `tee`, `../` or a text that only mentions one; planning again over a running plan or two notes; a history of lost reports or of checked questions changed by hand; a QA file too big to keep; a document set without drafts; a findings file with a field given twice or text outside a field; a finished review run that is added to; an architect's ruling without its content; a protected `## Commands` section.
+
 ## 2.39.22 — 2027-01-01
 
 The OpenCode build works as the plugin does in Claude Code. Claude Code itself behaves as before.
