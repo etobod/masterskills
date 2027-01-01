@@ -120,22 +120,19 @@ def test_plan(project: Path, migrating: bool) -> str:
     if data["unmapped"] is None:
         return "the parts map has no `Unmapped:` line"
     new = parts_map.new_files(project, data)
-    return f"test files neither mapped nor unmapped: {', '.join(new)}" if new else ""
+    if new:
+        return f"test files neither mapped nor unmapped: {', '.join(new)}"
+    stale = parts_map.stale_unmapped(project, data)
+    return f"unmapped files that are not there: {', '.join(stale)}" if stale else ""
 
 
 def parts(project: Path, migrating: bool) -> str:
     data = parts_map.read(project)
-    problems, seen_parts, seen_files = [], set(), {}
-    for row in data["rows"]:
-        if row["part"] in seen_parts:
-            problems.append(f"part {row['part']} twice")
-        seen_parts.add(row["part"])
-        if len(row["files"]) != 1:
-            problems.append(f"part {row['part']} has {len(row['files'])} test files, not one")
-        for file in row["files"]:
-            if file in seen_files:
-                problems.append(f"{file} covers both {seen_files[file]} and {row['part']}")
-            seen_files[file] = row["part"]
+    problems = parts_map.duplicates(data) + parts_map.owners(data)
+    # Only a plan's QA step takes such a row away, and no plan runs before the migration is done.
+    stale = [] if migrating else parts_map.stale_rows(project, data)
+    if stale:
+        problems.append(f"test files that are not there: {', '.join(stale)}")
     return "; ".join(problems)
 
 
@@ -247,10 +244,10 @@ ITEMS = [
      "loc-init drafting", "draft from the project (frame.md)"),
     ("P7-07", "CLAUDE.md ## Tests: a project `qa-*` skill never checks what the plugin's part and e2e tests cover",
      overlap, "script", "add the rule line from the template"),
-    ("P7-08", "loc/TEST-PLAN.md has sections (a) to (f), and every test file is mapped or listed as unmapped",
-     test_plan, "script", "copy the template or add section (f); list each test file no row names as unmapped"),
-    ("P7-09", "the parts map has each part once, with one test file, and no file under two parts", parts,
-     "loc-qa", "the next plan's QA step merges the duplicates"),
+    ("P7-08", "loc/TEST-PLAN.md has sections (a) to (f), every test file is mapped or listed as unmapped, and no unmapped one is gone",
+     test_plan, "script", "copy the template or add section (f); list as unmapped each test file no row names, and no other"),
+    ("P7-09", "the parts map has each part once, with one test file that is there, and no file under two parts", parts,
+     "loc-qa", "the next plan's QA step merges the duplicates and takes away a row whose file is gone"),
     ("P7-10", "no open plan or unfinished run of the old flow (milestone criteria, red, code-review or "
      "final-review gates)", old_runs, "script", "mark such a plan `needs rework`; keep such a run as NNN.format6.json"),
     ("P7-11", "claude.bat runs claude.exe; open-code.bat is loc-init's launcher and updates from origin/main",

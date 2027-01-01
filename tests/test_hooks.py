@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from migrate import FORMAT  # noqa: E402  the current loc/ format
 # Scratch projects stay inside the repository (nothing is written outside it), in an ignored directory.
 sys.path.insert(0, str(ROOT / "tests"))
-from test_scripts import SCRATCH, scratch_dir  # noqa: E402
+from test_scripts import SCRATCH, needs_shell, scratch_dir  # noqa: E402
 PY_SH = f'sh "{ROOT.as_posix()}/scripts/py.sh"'
 
 
@@ -185,6 +185,7 @@ class SharedHelpersTest(unittest.TestCase):
         self.assertEqual(drive_path("/cd/x"), "/cd/x")
 
 
+@needs_shell("sh")
 class PyShTest(unittest.TestCase):
     def test_leaves_no_bytecode_in_the_plugin(self):
         plugin = scratch_dir(self)

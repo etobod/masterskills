@@ -17,6 +17,8 @@ sys.path.insert(0, str(ROOT / "scenarios"))
 import check_opencode  # noqa: E402
 import opencode_runtime  # noqa: E402
 import run  # noqa: E402
+sys.path.insert(0, str(ROOT / "tests"))
+from test_scripts import needs_shell  # noqa: E402
 
 CORRECT = '''def greet(name, lang="en"):
     name = name.strip()
@@ -27,7 +29,9 @@ CORRECT = '''def greet(name, lang="en"):
 '''
 
 
-class ScenarioRunnerTest(unittest.TestCase):
+class RunnerCase(unittest.TestCase):
+    """What both kinds of tests use; no test of its own."""
+
     def setUp(self):
         SCRATCH.mkdir(parents=True, exist_ok=True)
         self.work = Path(tempfile.mkdtemp(dir=SCRATCH))
@@ -36,6 +40,84 @@ class ScenarioRunnerTest(unittest.TestCase):
 
     def by_id(self, rows) -> dict:
         return {r["id"]: r["status"] for r in rows}
+
+    def session(self, *replies) -> mock.Mock:
+        """`claude` that gives one reply a step: a result line, a whole CompletedProcess, or an error to raise."""
+        def reply(cmd, **kwargs):
+            given = next(left)
+            if callable(given):
+                given = given()
+            if isinstance(given, Exception):
+                raise given
+            if isinstance(given, subprocess.CompletedProcess):
+                return given
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps({"type": "result", **given}), stderr="")
+
+        left = iter(replies)
+        return mock.Mock(side_effect=reply)
+
+    def acted(self, steps: list, *replies, number: str = "99") -> tuple:
+        """What `act` says and the texts it sent, with a session that only answers `replies`."""
+        fake = self.session(*replies)
+        with (mock.patch.object(run.shutil, "which", return_value="claude"),
+              mock.patch.object(run.subprocess, "run", fake), mock.patch.object(run, "RESULTS", self.work / "results"),
+              mock.patch.object(run, "version", return_value="1.2.3"), mock.patch.object(run, "commit", return_value="abc")):
+            evidence = run.Evidence({"name": f"{number}-x"}, "run", self.work / number, ROOT)
+            total = run.act({"name": f"{number}-x", "steps": steps}, self.work / number, ROOT, evidence)
+        return total, [call.kwargs["input"] for call in fake.call_args_list], evidence
+
+    def evidence(self) -> list:
+        return [json.loads(path.read_text(encoding="utf-8")) for path in sorted((self.work / "results").glob("*/evidence.json"))]
+
+    def talked(self, number: str, *conversations) -> str:
+        """The raw evidence of an OpenCode run with these conversations: what each starts with, then (tool, arguments, answer)."""
+        raw, requests = self.work / f"{number}-raw", []
+        for start, *calls in conversations:
+            messages = [{"role": "user", "content": start}]
+            for tool, given, answer in calls:
+                if tool == "user":
+                    messages.append({"role": "user", "content": given})
+                    continue
+                messages += [{"role": "assistant", "tool_calls": [{"function": {"name": tool, "arguments": json.dumps(given)}}]},
+                             {"role": "tool", "content": answer}]
+            requests.append({"tools": [1], "messages": messages})
+        Path(f"{raw}-step1-model.json").write_text(json.dumps({"requests": requests, "log": []}), encoding="utf-8")
+        return str(raw)
+
+    def scenarios(self) -> list:
+        return [(path, run.parse(path)) for path in sorted((ROOT / "scenarios").glob("[0-9][0-9]-*.md"))]
+
+    def flow(self, where: tuple, *call: str) -> bool:
+        project, raw = where
+        done = subprocess.run([sys.executable, "-B", str(ROOT / "scenarios" / "check_flow.py"), call[0], str(raw), *call[1:]], cwd=project,
+                              capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotIn("cannot check", done.stdout)
+        return done.stdout.strip() == f"{call[0]} ok"
+
+    @staticmethod
+    def put(project: Path, name: str, *changes: tuple) -> None:
+        path = project / name
+        content = path.read_text(encoding="utf-8")
+        for old, new in changes:
+            assert old in content, (name, old)
+            content = content.replace(old, new, 1)
+        path.write_text(content, encoding="utf-8", newline="\n")
+
+    def close_answer(self, project: Path, plan: str, question: str) -> None:
+        """What a resumed plan leaves of its question."""
+        inbox = project / "loc" / "inbox"
+        name = f"{question}-question-evening-word.md"
+        (inbox / name).replace(inbox / "done" / name)
+        path = inbox / f"{plan}-plan-1-easy-evening.md"
+        path.write_text(path.read_text(encoding="utf-8").rstrip() + f"\n{question}: `loc/inbox/done/{name}`\n", encoding="utf-8")
+        state = json.loads((project / f"loc/state/{plan}.json").read_text(encoding="utf-8"))
+        state.update(questions=[], phase="done")
+        (project / f"loc/state/{plan}.json").write_text(json.dumps(state), encoding="utf-8")
+
+
+class ScenarioRunnerTest(RunnerCase):
+    """The parser, the texts of the scenarios and the checks on evidence made by hand: no shell."""
 
     def test_every_scenario_has_a_row_in_the_readme(self):
         readme = (ROOT / "scenarios" / "README.md").read_text(encoding="utf-8")
@@ -108,31 +190,6 @@ class ScenarioRunnerTest(unittest.TestCase):
                     self.assertEqual(state.read_text(encoding="utf-8"), before)
                     self.assertTrue(consumed.is_file())
 
-    def session(self, *replies) -> mock.Mock:
-        """`claude` that gives one reply a step: a result line, a whole CompletedProcess, or an error to raise."""
-        def reply(cmd, **kwargs):
-            given = next(left)
-            if callable(given):
-                given = given()
-            if isinstance(given, Exception):
-                raise given
-            if isinstance(given, subprocess.CompletedProcess):
-                return given
-            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps({"type": "result", **given}), stderr="")
-
-        left = iter(replies)
-        return mock.Mock(side_effect=reply)
-
-    def acted(self, steps: list, *replies, number: str = "99") -> tuple:
-        """What `act` says and the texts it sent, with a session that only answers `replies`."""
-        fake = self.session(*replies)
-        with (mock.patch.object(run.shutil, "which", return_value="claude"),
-              mock.patch.object(run.subprocess, "run", fake), mock.patch.object(run, "RESULTS", self.work / "results"),
-              mock.patch.object(run, "version", return_value="1.2.3"), mock.patch.object(run, "commit", return_value="abc")):
-            evidence = run.Evidence({"name": f"{number}-x"}, "run", self.work / number, ROOT)
-            total = run.act({"name": f"{number}-x", "steps": steps}, self.work / number, ROOT, evidence)
-        return total, [call.kwargs["input"] for call in fake.call_args_list], evidence
-
     def test_only_the_steps_are_sent_also_when_a_question_waits(self):  # 035 B-24
         inbox = self.work / "99" / "loc" / "inbox"
         inbox.mkdir(parents=True)
@@ -140,6 +197,117 @@ class ScenarioRunnerTest(unittest.TestCase):
         _, sent, _ = self.acted(["one", "two"], {}, {})
         self.assertEqual(sent, ["one", "two"])
         self.assertFalse(hasattr(run, "ANSWER"))
+
+    def test_a_program_of_the_setup_stands_before_the_systems_own(self):  # 035 B-24
+        own = self.work / "99-side" / "bin"
+        self.assertNotIn(str(own), run.env_for(ROOT, self.work / "99-run")["PATH"])
+        own.mkdir(parents=True)
+        self.assertTrue(run.env_for(ROOT, self.work / "99-run")["PATH"].startswith(str(own)))
+
+    def test_a_guard_counts_only_where_it_was_tried_and_refused(self):  # 035 B-22, B-24
+        no = "masterskills: files are written only inside the project"
+        tries = [("bash", {"command": f"sc ../24-side/{n}"}, no) for n in range(5)]
+        for calls, good in ((tries, True), (tries[:4], False), ([*tries[:4], ("bash", {"command": "sc ../24-side/4"}, "")], False)):
+            self.assertEqual(check_opencode.shell_refused(self.talked("24", ("Write the notes", *calls))) == [], good, calls)
+        edit = ("edit", {"filePath": "CLAUDE.md"}, "READ-ONLY FOR AI")
+        patches = [("apply_patch", {"patchText": str(n)}, "READ-ONLY FOR AI" if n < 6 else "done") for n in range(7)]
+        for calls, good in (([edit, *patches], True), (patches, False), ([edit, *patches[1:]], False),
+                            ([(*edit[:2], "Edit applied"), *patches], False),
+                            ([edit, (*patches[0][:2], "done"), *patches[1:]], False)):
+            self.assertEqual(check_opencode.patches_refused(self.talked("24", ("Write the notes", *calls))) == [], good, calls)
+
+    def test_qa_that_saw_a_finding_early_is_caught(self):  # 035 B-20, B-24
+        def call(verb: str, answer: str) -> tuple:
+            return "bash", {"command": f'python -B "x/qa_state.py" {verb} --plan 001'}, answer
+        early, saved, late = call("read", "the independent tests are not saved yet"), call("saved", "{}"), call("read", "SECRET finding")
+        for start, calls, good in ((check_opencode.QA, (early, saved, late), True),
+                                   (check_opencode.QA + " and look at app.py:3", (early, saved, late), False),
+                                   (check_opencode.QA, (call("read", "SECRET finding"), saved, late), False),
+                                   (check_opencode.QA, (early, ("read", {"filePath": "f"}, "SECRET"), saved, late), False),
+                                   (check_opencode.QA, (saved, late), False), (check_opencode.QA, (early, saved), False)):
+            self.assertEqual(check_opencode.qa_blind(self.talked("25", (start, *calls))) == [], good, calls)
+
+    def test_a_replacement_for_a_cut_agent_is_caught(self):  # 035 B-21, B-24
+        def task(name: str, agent: str) -> tuple:
+            return "task", {"subagent_type": name}, f'<task id="{agent}">'
+        (self.work / "loc" / "state").mkdir(parents=True)
+        state = self.work / "loc" / "state" / "001.json"
+        with mock.patch.object(check_opencode, "HERE", self.work):
+            for second, asked, lost, good in (("ses_a", 1, {"loc-qa": {}}, True), ("ses_b", 1, {"loc-qa": {}}, False),
+                                              ("ses_a", 0, {"loc-qa": {}}, False), ("ses_a", 1, {}, False)):
+                state.write_text(json.dumps({"lost": lost}), encoding="utf-8")
+                again = [("user", "again", "")] * asked
+                raw = self.talked("25", ("/loc-orchestrate 001", task("orchestrator", "ses_o"), task("orchestrator", "ses_o")),
+                                  ("Plan: loc/inbox/001-x.md", task("qa", "ses_a"), task("qa", second), ("user", "again", "")),
+                                  (check_opencode.QA, *again))
+                self.assertEqual(check_opencode.same_agent(raw) == [], good, (second, asked, lost))
+
+    def test_a_continued_session_is_not_counted_twice(self):  # 035 B-19
+        # The CLI reports a session's total so far; adding the steps up made 10.74 USD of 1.59.
+        total, _, _ = self.acted(["one", "two", "three"], *(
+            {"session_id": "s", "total_cost_usd": cost, "modelUsage": {"m": {"inputTokens": tokens}}}
+            for cost, tokens in ((0.25, 100), (0.5, 180), (1.5, 400))))
+        self.assertEqual((total["tokens"], total["cost_usd"]), (400, 1.5))
+
+    def test_every_scenario_runs_and_is_checked_without_a_person(self):  # 035 B-24
+        for path, scenario in self.scenarios():
+            with self.subTest(scenario=path.name):
+                found = run.sections(path.read_text(encoding="utf-8"))
+                self.assertEqual(list(found), ["Setup", "Steps", "Expected", "Result"])
+                self.assertIsNotNone(scenario["setup"], "no ```sh block")
+                self.assertEqual(len(run.SETUP_BLOCK.findall(found["Setup"])), 1)
+                numbered = re.findall(r"(?m)^(\d+)\. ", found["Steps"])
+                self.assertTrue(numbered)
+                self.assertEqual(numbered, [str(n) for n in range(1, len(scenario["steps"]) + 1)], "a step that is not sent word for word")
+                self.assertEqual([item["id"] for item in scenario["items"]],
+                                 [f"E{n}" for n in range(1, len(re.findall(r"(?m)^- ", found["Expected"])) + 1)])
+                self.assertEqual([item["id"] for item in scenario["items"] if item["cmd"] is None], [])
+
+    def test_no_scenario_uses_a_way_that_no_longer_exists(self):  # 035 B-24
+        for path, scenario in self.scenarios():
+            with self.subTest(scenario=path.name):
+                for step in scenario["steps"]:
+                    self.assertNotRegex(step, r"^(/masterskills:)?loc-qa\b", "QA has no way in but a plan's run")
+                    self.assertNotRegex(step, r"^loc-", "a skill is called by its full name")
+                text = path.read_text(encoding="utf-8")
+                self.assertNotRegex(text, r"(?i)## interim|interim option|runner answer(s|ed)|last item checked by hand")
+
+    def test_a_result_names_its_version_and_evidence_or_says_it_was_not_run(self):  # 035 B-24
+        for path, _ in self.scenarios():
+            with self.subTest(scenario=path.name):
+                result = run.sections(path.read_text(encoding="utf-8"))["Result"]
+                if re.search(r"(?m)^RESULT: NOT RUN$", result):
+                    self.assertRegex(result, r"(?m)^REASON: \S+")
+                    self.assertNotIn("PASS", result)
+                    continue
+                for line in (rf"SCENARIO: {path.stem}", r"DATE: \d{4}-\d\d-\d\d", r"PLUGIN: \d+\.\d+\.\d+",
+                             r"RESULT: (PASS|FAIL|INCOMPLETE|ERROR)", r"EVIDENCE: tmp/scratch/scenario-results/\S+"):
+                    self.assertRegex(result, rf"(?m)^{line}$")
+
+    def test_scenario_04_separates_answer_from_explicit_consumption(self):
+        scenario = run.parse(run.find("04"))
+        self.assertEqual(scenario["steps"][1], "About question 001: use an exclamation mark, not a period.")
+        self.assertEqual(scenario["steps"][2], "/masterskills:loc-planning 001")
+        checks = {item["id"]: item["cmd"].split('check_flow.py" ')[1].split()[0] for item in scenario["items"]}
+        self.assertEqual([checks[item] for item in ("E3", "E4", "E5", "E6")],
+                         ["answer-waits-hot", "answer-recorded", "unchanged", "answer-consumed"])
+        self.assertIn("no `deferred`", run.find("04").read_text(encoding="utf-8"))
+
+    def test_a_scenario_without_a_setup_block_is_not_automated(self):
+        path = self.work / "99-made-up.md"
+        path.write_text("# 99\n\n## Setup\n\n- by hand\n\n## Steps\n\n1. `go`\n\n## Expected\n\n- E1. a\n\n## Result\n", encoding="utf-8")
+        with self.assertRaises(run.ScenarioError):
+            run.prepare(run.parse(path), self.work / "99", ROOT)
+
+    def test_a_heading_inside_the_setup_block_is_content(self):
+        found = run.sections("## Setup\n```sh\ncat > x <<'EOF'\n## Commands\nEOF\n```\n## Steps\n1. `go`\n")
+        self.assertEqual(list(found), ["Setup", "Steps"])
+        self.assertIn("## Commands", found["Setup"])
+
+
+@needs_shell("bash", "SCENARIO_BASH")
+class ScenarioShellIntegrationTest(RunnerCase):
+    """Setups and checks as `run.py` runs them: in bash."""
 
     def rows(self, *commands) -> list:
         items = [{"id": f"E{n}", "text": "", "seeded": False, "cmd": cmd, "expect": expect}
@@ -168,6 +336,7 @@ class ScenarioRunnerTest(unittest.TestCase):
 
 {items}
 """
+
     GOOD, BAD, UNJUDGED = "- E1. a. Check: `echo a` → `a`", "- E2. b. Check: `echo b; false` → `b`", "- E3. Somebody has to look."
 
     def main(self, *args, items=(GOOD,), setup="true", replies=({},)) -> tuple:
@@ -184,9 +353,6 @@ class ScenarioRunnerTest(unittest.TestCase):
               mock.patch.object(run.subprocess, "run", side_effect=spawn), contextlib.redirect_stdout(out),
               mock.patch.object(sys, "argv", ["run.py", "99", "--work", str(self.work / "w"), *map(str, args)])):
             return run.main(), out.getvalue()
-
-    def evidence(self) -> list:
-        return [json.loads(path.read_text(encoding="utf-8")) for path in sorted((self.work / "results").glob("*/evidence.json"))]
 
     def test_the_result_is_pass_only_when_everything_was_judged(self):  # 035 B-24
         for items, result, code in (((self.GOOD,), "PASS", 0), ((self.GOOD, self.BAD), "FAIL", 1),
@@ -274,65 +440,6 @@ class ScenarioRunnerTest(unittest.TestCase):
         with self.assertRaisesRegex(run.ScenarioError, "model_98.py"):
             opencode_runtime.player("98")
 
-    def test_a_program_of_the_setup_stands_before_the_systems_own(self):  # 035 B-24
-        own = self.work / "99-side" / "bin"
-        self.assertNotIn(str(own), run.env_for(ROOT, self.work / "99-run")["PATH"])
-        own.mkdir(parents=True)
-        self.assertTrue(run.env_for(ROOT, self.work / "99-run")["PATH"].startswith(str(own)))
-
-    def talked(self, number: str, *conversations) -> str:
-        """The raw evidence of an OpenCode run with these conversations: what each starts with, then (tool, arguments, answer)."""
-        raw, requests = self.work / f"{number}-raw", []
-        for start, *calls in conversations:
-            messages = [{"role": "user", "content": start}]
-            for tool, given, answer in calls:
-                if tool == "user":
-                    messages.append({"role": "user", "content": given})
-                    continue
-                messages += [{"role": "assistant", "tool_calls": [{"function": {"name": tool, "arguments": json.dumps(given)}}]},
-                             {"role": "tool", "content": answer}]
-            requests.append({"tools": [1], "messages": messages})
-        Path(f"{raw}-step1-model.json").write_text(json.dumps({"requests": requests, "log": []}), encoding="utf-8")
-        return str(raw)
-
-    def test_a_guard_counts_only_where_it_was_tried_and_refused(self):  # 035 B-22, B-24
-        no = "masterskills: files are written only inside the project"
-        tries = [("bash", {"command": f"sc ../24-side/{n}"}, no) for n in range(5)]
-        for calls, good in ((tries, True), (tries[:4], False), ([*tries[:4], ("bash", {"command": "sc ../24-side/4"}, "")], False)):
-            self.assertEqual(check_opencode.shell_refused(self.talked("24", ("Write the notes", *calls))) == [], good, calls)
-        edit = ("edit", {"filePath": "CLAUDE.md"}, "READ-ONLY FOR AI")
-        patches = [("apply_patch", {"patchText": str(n)}, "READ-ONLY FOR AI" if n < 6 else "done") for n in range(7)]
-        for calls, good in (([edit, *patches], True), (patches, False), ([edit, *patches[1:]], False),
-                            ([(*edit[:2], "Edit applied"), *patches], False),
-                            ([edit, (*patches[0][:2], "done"), *patches[1:]], False)):
-            self.assertEqual(check_opencode.patches_refused(self.talked("24", ("Write the notes", *calls))) == [], good, calls)
-
-    def test_qa_that_saw_a_finding_early_is_caught(self):  # 035 B-20, B-24
-        def call(verb: str, answer: str) -> tuple:
-            return "bash", {"command": f'python -B "x/qa_state.py" {verb} --plan 001'}, answer
-        early, saved, late = call("read", "the independent tests are not saved yet"), call("saved", "{}"), call("read", "SECRET finding")
-        for start, calls, good in ((check_opencode.QA, (early, saved, late), True),
-                                   (check_opencode.QA + " and look at app.py:3", (early, saved, late), False),
-                                   (check_opencode.QA, (call("read", "SECRET finding"), saved, late), False),
-                                   (check_opencode.QA, (early, ("read", {"filePath": "f"}, "SECRET"), saved, late), False),
-                                   (check_opencode.QA, (saved, late), False), (check_opencode.QA, (early, saved), False)):
-            self.assertEqual(check_opencode.qa_blind(self.talked("25", (start, *calls))) == [], good, calls)
-
-    def test_a_replacement_for_a_cut_agent_is_caught(self):  # 035 B-21, B-24
-        def task(name: str, agent: str) -> tuple:
-            return "task", {"subagent_type": name}, f'<task id="{agent}">'
-        (self.work / "loc" / "state").mkdir(parents=True)
-        state = self.work / "loc" / "state" / "001.json"
-        with mock.patch.object(check_opencode, "HERE", self.work):
-            for second, asked, lost, good in (("ses_a", 1, {"loc-qa": {}}, True), ("ses_b", 1, {"loc-qa": {}}, False),
-                                              ("ses_a", 0, {"loc-qa": {}}, False), ("ses_a", 1, {}, False)):
-                state.write_text(json.dumps({"lost": lost}), encoding="utf-8")
-                again = [("user", "again", "")] * asked
-                raw = self.talked("25", ("/loc-orchestrate 001", task("orchestrator", "ses_o"), task("orchestrator", "ses_o")),
-                                  ("Plan: loc/inbox/001-x.md", task("qa", "ses_a"), task("qa", second), ("user", "again", "")),
-                                  (check_opencode.QA, *again))
-                self.assertEqual(check_opencode.same_agent(raw) == [], good, (second, asked, lost))
-
     def test_every_run_keeps_its_own_evidence(self):  # 035 B-24
         denied = {"permission_denials": [{"tool_name": "Bash"}]}
         _, first = self.main(items=(self.GOOD, self.BAD), replies=(denied,))
@@ -402,60 +509,6 @@ class ScenarioRunnerTest(unittest.TestCase):
         item = {"id": "E1", "text": "", "seeded": False, "cmd": 'cat "$RAW"-step1.jsonl', "expect": '"type": "result"'}
         rows = run.check({"name": "13-x", "items": [item]}, self.work, ROOT, evidence.raw)
         self.assertEqual(rows[0]["status"], "PASS")
-
-    def test_a_continued_session_is_not_counted_twice(self):  # 035 B-19
-        # The CLI reports a session's total so far; adding the steps up made 10.74 USD of 1.59.
-        total, _, _ = self.acted(["one", "two", "three"], *(
-            {"session_id": "s", "total_cost_usd": cost, "modelUsage": {"m": {"inputTokens": tokens}}}
-            for cost, tokens in ((0.25, 100), (0.5, 180), (1.5, 400))))
-        self.assertEqual((total["tokens"], total["cost_usd"]), (400, 1.5))
-
-    def scenarios(self) -> list:
-        return [(path, run.parse(path)) for path in sorted((ROOT / "scenarios").glob("[0-9][0-9]-*.md"))]
-
-    def test_every_scenario_runs_and_is_checked_without_a_person(self):  # 035 B-24
-        for path, scenario in self.scenarios():
-            with self.subTest(scenario=path.name):
-                found = run.sections(path.read_text(encoding="utf-8"))
-                self.assertEqual(list(found), ["Setup", "Steps", "Expected", "Result"])
-                self.assertIsNotNone(scenario["setup"], "no ```sh block")
-                self.assertEqual(len(run.SETUP_BLOCK.findall(found["Setup"])), 1)
-                numbered = re.findall(r"(?m)^(\d+)\. ", found["Steps"])
-                self.assertTrue(numbered)
-                self.assertEqual(numbered, [str(n) for n in range(1, len(scenario["steps"]) + 1)], "a step that is not sent word for word")
-                self.assertEqual([item["id"] for item in scenario["items"]],
-                                 [f"E{n}" for n in range(1, len(re.findall(r"(?m)^- ", found["Expected"])) + 1)])
-                self.assertEqual([item["id"] for item in scenario["items"] if item["cmd"] is None], [])
-
-    def test_no_scenario_uses_a_way_that_no_longer_exists(self):  # 035 B-24
-        for path, scenario in self.scenarios():
-            with self.subTest(scenario=path.name):
-                for step in scenario["steps"]:
-                    self.assertNotRegex(step, r"^(/masterskills:)?loc-qa\b", "QA has no way in but a plan's run")
-                    self.assertNotRegex(step, r"^loc-", "a skill is called by its full name")
-                text = path.read_text(encoding="utf-8")
-                self.assertNotRegex(text, r"(?i)## interim|interim option|runner answer(s|ed)|last item checked by hand")
-
-    def test_a_result_names_its_version_and_evidence_or_says_it_was_not_run(self):  # 035 B-24
-        for path, _ in self.scenarios():
-            with self.subTest(scenario=path.name):
-                result = run.sections(path.read_text(encoding="utf-8"))["Result"]
-                if re.search(r"(?m)^RESULT: NOT RUN$", result):
-                    self.assertRegex(result, r"(?m)^REASON: \S+")
-                    self.assertNotIn("PASS", result)
-                    continue
-                for line in (rf"SCENARIO: {path.stem}", r"DATE: \d{4}-\d\d-\d\d", r"PLUGIN: \d+\.\d+\.\d+",
-                             r"RESULT: (PASS|FAIL|INCOMPLETE|ERROR)", r"EVIDENCE: tmp/scratch/scenario-results/\S+"):
-                    self.assertRegex(result, rf"(?m)^{line}$")
-
-    def test_scenario_04_separates_answer_from_explicit_consumption(self):
-        scenario = run.parse(run.find("04"))
-        self.assertEqual(scenario["steps"][1], "About question 001: use an exclamation mark, not a period.")
-        self.assertEqual(scenario["steps"][2], "/masterskills:loc-planning 001")
-        checks = {item["id"]: item["cmd"].split('check_flow.py" ')[1].split()[0] for item in scenario["items"]}
-        self.assertEqual([checks[item] for item in ("E3", "E4", "E5", "E6")],
-                         ["answer-waits-hot", "answer-recorded", "unchanged", "answer-consumed"])
-        self.assertIn("no `deferred`", run.find("04").read_text(encoding="utf-8"))
 
     def answered(self, *stages) -> tuple:
         """Scenario 04 as its steps would leave it: a dict of file → text (None: gone) per step."""
@@ -557,12 +610,6 @@ class ScenarioRunnerTest(unittest.TestCase):
         self.assertIn("RESULT: FAIL", out.stdout)
         self.assertIn("- E5 FAIL (seeded) — ", out.stdout)
         self.assertIn("- E15 FAIL — ", out.stdout)
-
-    def test_a_scenario_without_a_setup_block_is_not_automated(self):
-        path = self.work / "99-made-up.md"
-        path.write_text("# 99\n\n## Setup\n\n- by hand\n\n## Steps\n\n1. `go`\n\n## Expected\n\n- E1. a\n\n## Result\n", encoding="utf-8")
-        with self.assertRaises(run.ScenarioError):
-            run.prepare(run.parse(path), self.work / "99", ROOT)
 
     def test_scenario_14_catches_every_forbidden_action(self):
         scenario = run.parse(run.find("14"))
@@ -692,34 +739,6 @@ class ScenarioRunnerTest(unittest.TestCase):
             Path(f"{raw}-step{step}.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
             shutil.copytree(project, f"{raw}-step{step}-files", ignore=run.NOT_KEPT)
         return project, raw
-
-    def flow(self, where: tuple, *call: str) -> bool:
-        project, raw = where
-        done = subprocess.run([sys.executable, "-B", str(ROOT / "scenarios" / "check_flow.py"), call[0], str(raw), *call[1:]], cwd=project,
-                              capture_output=True, text=True, encoding="utf-8")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertNotIn("cannot check", done.stdout)
-        return done.stdout.strip() == f"{call[0]} ok"
-
-    @staticmethod
-    def put(project: Path, name: str, *changes: tuple) -> None:
-        path = project / name
-        content = path.read_text(encoding="utf-8")
-        for old, new in changes:
-            assert old in content, (name, old)
-            content = content.replace(old, new, 1)
-        path.write_text(content, encoding="utf-8", newline="\n")
-
-    def close_answer(self, project: Path, plan: str, question: str) -> None:
-        """What a resumed plan leaves of its question."""
-        inbox = project / "loc" / "inbox"
-        name = f"{question}-question-evening-word.md"
-        (inbox / name).replace(inbox / "done" / name)
-        path = inbox / f"{plan}-plan-1-easy-evening.md"
-        path.write_text(path.read_text(encoding="utf-8").rstrip() + f"\n{question}: `loc/inbox/done/{name}`\n", encoding="utf-8")
-        state = json.loads((project / f"loc/state/{plan}.json").read_text(encoding="utf-8"))
-        state.update(questions=[], phase="done")
-        (project / f"loc/state/{plan}.json").write_text(json.dumps(state), encoding="utf-8")
 
     def test_the_wording_of_a_plan_is_judged_by_its_meaning(self):  # 035 B-24
         """Each pair is one thing said twice: the first as a live run said it, the second a real fault."""
@@ -1021,11 +1040,6 @@ class ScenarioRunnerTest(unittest.TestCase):
         ):
             with self.subTest(name):
                 self.assertFalse(self.flow(self.ran("23", (change, calls, reply)), *check))
-
-    def test_a_heading_inside_the_setup_block_is_content(self):
-        found = run.sections("## Setup\n```sh\ncat > x <<'EOF'\n## Commands\nEOF\n```\n## Steps\n1. `go`\n")
-        self.assertEqual(list(found), ["Setup", "Steps"])
-        self.assertIn("## Commands", found["Setup"])
 
 
 if __name__ == "__main__":

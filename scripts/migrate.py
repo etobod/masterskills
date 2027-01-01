@@ -459,8 +459,8 @@ def step_6_to_7(project: Path, report: dict) -> None:
     init_project.move_foreign_skills(project, done)
     report["changed"] += [entry["from"] for entry in done.get("moved", [])]
     report["changed"] += [entry["path"] for entry in done["updated"]] + done["created"]
-    report["unmapped"] = parts_map.add_unmapped(project)
-    if report["unmapped"]:
+    report["unmapped"], dropped = parts_map.update_unmapped(project)
+    if report["unmapped"] or dropped:
         report["changed"].append(parts_map.TEST_PLAN)
     # Leftovers of the flow before format 6 (it marked open plans, but a plan written later by an
     # older plugin, or a run started by one, may still be there).

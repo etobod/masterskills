@@ -38,3 +38,7 @@ class MovesTest(unittest.TestCase):
 
     def test_an_empty_move_is_refused(self):
         self.assertEqual(run("moves.py", "add", "  ", cwd=self.project).returncode, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

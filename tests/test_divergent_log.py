@@ -154,3 +154,7 @@ class DivergentLogTest(unittest.TestCase):
         code, out = self.check()
         self.assertEqual(code, 1)
         self.assertIn("no log", out)
+
+
+if __name__ == "__main__":
+    unittest.main()

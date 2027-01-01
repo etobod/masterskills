@@ -2,6 +2,16 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.25 — 2027-01-01
+
+The parts map of `loc/TEST-PLAN.md` is checked whole, and this repository follows its own test contract.
+
+- **The parts map is checked against the disk.** `parts_map.py --check` names test files no row names, rows whose file or named part is gone, files with two rows and parts with two tests. The format check reports the same.
+- **A product file named like a test** (`scripts/test_copies.py`) is no longer listed as a test file when a row names it as the tested part.
+- **`init_project.py` and the migration clean `Unmapped:`** of names that are gone, already mapped or written twice, and say which they dropped.
+- **Tests that need `sh` or `bash` are skipped by name** where there is none, instead of ending in an error; a shell that is there and fails still fails the test.
+- **Every test file runs on its own**: three of them printed nothing and ended with 0.
+
 ## 2.39.24 — 2027-01-01
 
 - **Fixed: on Windows the Microsoft Store's `python3` stub could switch the guards off.** Every hook tried it first, and it can take most of a minute to answer, longer than the 10 seconds a hook has: the write and commit guards were then silently skipped and the plugin's own commands were refused. A Python from WindowsApps is now tried last, in Claude Code and in the OpenCode version.
