@@ -125,6 +125,24 @@ class ScenarioRunnerTest(RunnerCase):
             with self.subTest(scenario=path.name):
                 self.assertIn(f"| `{path.name}` |", readme)
 
+    def test_the_readme_gives_the_runners_own_words(self):  # 035 B-26
+        readme = (ROOT / "scenarios" / "README.md").read_text(encoding="utf-8")
+        table = dict(re.findall(r"(?m)^\| `([A-Z]+)` \| (\d) \|", readme))
+        self.assertEqual({name: int(code) for name, code in table.items()}, run.EXIT)
+        listed = re.findall(r"(?m)^\| `(\d\d-[\w-]+\.md)` \|", readme)
+        self.assertEqual(listed, [path.name for path in sorted((ROOT / "scenarios").glob("[0-9][0-9]-*.md"))])
+        for option in re.findall(r"scenarios/run\.py \d\d (--[a-z]+)", readme):
+            self.assertIn(f'"{option}"', (ROOT / "scenarios" / "run.py").read_text(encoding="utf-8"))
+        used = {path.name for path in (ROOT / "scenarios").glob("check_*.py")
+                if any(path.name in text.read_text(encoding="utf-8") for text in (ROOT / "scenarios").glob("[0-9][0-9]-*.md"))}
+        self.assertEqual(set(re.findall(r"`(check_\w+\.py)`", readme)), used)
+        opencode = {path.name for path in (ROOT / "scenarios").glob("[0-9][0-9]-*.md")
+                    if re.search(r"(?m)^Runtime: opencode", path.read_text(encoding="utf-8"))}
+        self.assertEqual({name for name, what in re.findall(r"(?m)^\| `(\d\d-[\w-]+\.md)` \| (.+?) \|$", readme)
+                          if what.startswith("OpenCode")}, opencode)
+        for rule in ("Only the written steps are sent", "never answered by the runner", "`RAW`", "RESULT: NOT RUN", "never counted as passed"):
+            self.assertIn(rule, readme)
+
     def test_remove_tree_clears_read_only_files_on_any_python(self):
         from unittest import mock
         for version in ((3, 11, 0), (3, 12, 0)):

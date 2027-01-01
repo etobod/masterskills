@@ -2,6 +2,14 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.26 — 2027-01-01
+
+The shipped texts say what the plugin does now, and tests keep them so.
+
+- **The `TEST-PLAN.md` template no longer suggests an `xfail` mark for a known defect**: its test stays an ordinary test that fails until the fix. A project that already has the old line keeps it until someone changes it.
+- **README**: an end-to-end row is added for each change a plan makes, not one per scenario of the PRD, and the word limits are given with their exceptions.
+- **Tests compare the texts with the code**: the inbox templates with what the skills expect, the README's skills, agents and limits with the files, the scenario guide with the runner, and no text gives a dropped rule as a present one.
+
 ## 2.39.25 — 2027-01-01
 
 The parts map of `loc/TEST-PLAN.md` is checked whole, and this repository follows its own test contract.

@@ -49,7 +49,7 @@ Example:
 - tests with random data (e.g. hypothesis): a fixed seed or a deterministic mode, so the gate does not fail at random;
 - browser tests: one browser per run, each page loaded once per width;
 - text the user reads: its structure is tested, never its exact wording;
-- marker of a known defect (e.g. `@pytest.mark.xfail(strict=True, reason="loc/inbox/NNN-…")`);
+- a known defect: its test stays an ordinary test that fails until the fix, never marked or skipped;
 - directory of recorded data.
 -->
 
