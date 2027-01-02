@@ -23,7 +23,7 @@ COMMANDS = "# CLAUDE.md\n\n## Commands\n- Tests: `python -m unittest`\n- Fast te
 
 
 class FrameTest(unittest.TestCase):
-    def run_frame(self, prd: str = None, claude: str = COMMANDS, version: str = f"{FORMAT}\n") -> tuple:
+    def run_frame(self, prd: str = None, claude: str = COMMANDS, version: str = f"{FORMAT}\n", plan: str = None) -> tuple:
         SCRATCH.mkdir(parents=True, exist_ok=True)
         project = Path(tempfile.mkdtemp(dir=SCRATCH))
         self.addCleanup(shutil.rmtree, project, True)
@@ -34,6 +34,9 @@ class FrameTest(unittest.TestCase):
                 (project / "loc" / "VERSION").write_text(version, encoding="utf-8")
         if claude is not None:
             (project / "CLAUDE.md").write_text(claude, encoding="utf-8")
+        if plan is not None:
+            (project / "loc" / "inbox").mkdir()
+            (project / "loc" / "inbox" / "012-plan-1-easy-x.md").write_text(plan, encoding="utf-8")
         env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
         result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "frame.py"), "--project", str(project)],
                                 capture_output=True, text=True, encoding="utf-8", env=env)
@@ -92,6 +95,12 @@ class FrameTest(unittest.TestCase):
         # No VERSION file is the oldest format.
         code, out = self.run_frame(FULL, version=None)
         self.assertEqual(out["missing"], [f"loc/ format 1: migrate to format {FORMAT}"])
+
+    def test_plans_to_rework_are_listed(self):  # 022 AC-41
+        for status, listed in (("needs rework (format 6)", ["012"]), ("ready", None)):
+            with self.subTest(status):
+                out = self.run_frame(FULL, plan=f"# Plan\n\n**Status:** {status}\n")[1]
+                self.assertEqual(out.get("rework"), listed)
 
 
 if __name__ == "__main__":

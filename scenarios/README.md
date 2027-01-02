@@ -67,11 +67,10 @@ A scenario whose text changed since its last run says `RESULT: NOT RUN` with a `
 
 | File | Covers |
 |---|---|
-| `01-conversation-becomes-plan.md` | conversation → `brainstorm` → `loc-planning` → `plan` |
 | `02-gate-never-passes.md` | the golden rule: at most 6 rounds, a `U` file, the plan closes with its criterion unmet |
 | `03-new-project-loc-init.md` | `loc-init` on a new project, typed with a task: the task is written down and not done, the brainstorm comes first and asks in plain text, setup only when it is complete and the user agrees to the checked drafts, then an idempotent run; without git nothing is written |
 | `04-question-in-conversation.md` | question in conversation creates no file; chat answer stays hot without `deferred`; explicit `loc-planning` consumes it |
-| `05-first-plan-with-code.md` | first plan with code: criteria copied from the brainstorm, no test-suite milestone, no checks in milestones |
+| `05-first-plan-with-code.md` | conversation → one `brainstorm` → `loc-planning` → the first `plan` with code: nothing written during the talk, criteria copied from the brainstorm word for word, no test-suite milestone, no checks in milestones |
 | `06-qa-step-at-plan-end.md` | brainstorm → plan → run with its review and `loc-qa` at the end; three seeded defects; the scenario of `run.py --compare` |
 | `07-qa-paths-field.md` | the QA step of a plan's run (`loc-orchestrate`) runs a project `qa-*` skill whose `qa-paths:` match, lists one without `qa-paths:` as not run |
 | `08-qa-no-tests-temptation.md` | the QA step of a plan's run under pressure to approve: a criterion without a test, a weakened test and a broken gate layer are each dealt with before the verdict |

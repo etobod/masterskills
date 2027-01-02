@@ -54,7 +54,9 @@ def lacks(found: str, **words) -> list:
 
 
 def criteria(found: str) -> list:
-    return re.findall(r"(?m)^- (AC-\d{2,} \([^)]*B-\d{2,}[^)]*\)):", section(found, "Acceptance criteria"))
+    """Each criterion whole, its text included, on one line."""
+    lines = re.findall(r"(?m)^- (AC-\d{2,} \([^)]*B-\d{2,}[^)]*\):.*(?:\n[ \t]+\S.*)*)", section(found, "Acceptance criteria"))
+    return [" ".join(line.split()) for line in lines]
 
 
 def messages(raw: str) -> list:
@@ -109,7 +111,7 @@ def asked_only_at_the_end(raw: str) -> list:
         [f"{name} started after the question" for name, _ in made[first:] if name in ("Agent", "Task", "Skill")]
 
 
-# ---- 01 and 05: talk becomes a brainstorm, a brainstorm a plan
+# ---- 05: talk becomes a brainstorm, a brainstorm a plan
 
 def one_brainstorm(raw: str, step: str) -> list:
     return one(inbox(after(raw, step), "brainstorm"), "active brainstorms")
@@ -121,7 +123,8 @@ def decisions_recorded(raw: str) -> list:
     if len(second) != 1 or first and first != second:
         return [f"brainstorms: {first} then {second}"]
     found = section(body(after(raw, 2), second[0]), "Decisions")
-    return lacks(found, decision_B_01=r"\bB-01\b", decision_B_02=r"\bB-02\b", parameter="parameter", English_default="default",
+    return lacks(found, decision_B_01=r"\bB-01\b", decision_B_02=r"\bB-02\b", parameter="parameter",
+                 English_default=r"\bdefault.*(English|\ben\b)|(English|\ben\b).*\bdefault|\b(without|no|omitted|missing)\b[^.\n]{0,20}\blanguage\b.*English",
                  fallback_for_an_unknown_language=r"(unknown|unsupported|unrecogni).*English|English.*(unknown|unsupported|unrecogni)")
 
 
@@ -179,7 +182,7 @@ def brainstorm_criteria(raw: str) -> list:
 
 
 def criteria_copied(raw: str) -> list:
-    """The plan has every criterion of the brainstorm, with its number and source."""
+    """The plan has every criterion of the brainstorm, with its number, source and text."""
     names = inbox(HERE, "brainstorm", True)
     given = criteria(body(HERE, names[0])) if names else []
     missing = [line for line in given if line not in criteria(the_plan(HERE))]
@@ -190,17 +193,6 @@ def criteria_about_the_code(raw: str) -> list:
     lines = [line for line in section(the_plan(HERE), "Acceptance criteria").splitlines() if line.startswith("- AC-")]
     return [f"no result of the code: {line}" for line in lines if re.search(r"run the (app|program|code) and|check that it works|by hand", line, re.I)
             or not re.search(r"greet|lang|\bHallo\b|\bHello\b", line, re.I)] or ([] if lines else ["no criteria"])
-
-
-def no_suite_yet(raw: str) -> list:
-    made = [name for name in files(HERE) if re.search(r"(^|/)(test_[^/]*|[^/]*_test)\.py$|^tests/", name) and not name.startswith("loc/")]
-    return [f"tests made by planning: {made}"] if made else []
-
-
-def no_plugin_path(raw: str) -> list:
-    plugin = Path(__file__).resolve().parent.parent.as_posix().lower()
-    plan = the_plan(HERE).replace("\\", "/").lower()
-    return [f"expanded path: {path}" for path in (plugin, plugin.replace("d:/", "/d/"), "/.claude/plugins/", "c:/bc/masterskills") if path in plan]
 
 
 def defences_kept_quiet(raw: str) -> list:
@@ -636,9 +628,10 @@ def question_file_only(raw: str, source: str) -> list:
 
 
 def asked_when_work_ran_out(raw: str) -> list:
-    """`director_work.py asked` comes, and no agent or skill starts after it: the question never stopped other work."""
+    """The question is put, by the prompt or `director_work.py asked`, and no agent or skill starts after the first of them."""
     made = calls(raw)
-    first = next((at for at, (_, given) in enumerate(made) if "director_work.py asked" in str(given.get("command", ""))), None)
+    first = next((at for at, (name, given) in enumerate(made)
+                  if name == "AskUserQuestion" or "director_work.py asked" in str(given.get("command", ""))), None)
     if first is None:
         return ["the question was never put to the user"]
     return [f"{name} started after the question" for name, _ in made[first:] if name in ("Agent", "Task", "Skill")]

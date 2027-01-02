@@ -1,15 +1,10 @@
 """The project's recorded decisions: the architect agent, the judge and the skills that call them."""
 
 import re
-import shutil
-import subprocess
-import sys
-import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRATCH = ROOT / "tmp" / "scratch" / "tests"
 
 
 def read(rel: str) -> str:
@@ -21,24 +16,12 @@ def front(text: str) -> str:
 
 
 class DecisionAgentsTest(unittest.TestCase):
-    def test_architect_reads_only_and_has_both_modes(self):
+    def test_architect_has_both_modes(self):
         text = read("agents/architect.md")
         head = front(text)
         self.assertIn("name: architect", head)
-        self.assertRegex(head, r"(?m)^tools: Read, Grep, Glob$")
         for marker in ("## Decisions", "Harvest", "Challenge", "**rewrite**", "recommended"):
             self.assertIn(marker, text)
-
-    def test_opencode_builds_architect_as_read_only_subagent(self):
-        SCRATCH.mkdir(parents=True, exist_ok=True)
-        out = Path(tempfile.mkdtemp(dir=SCRATCH))
-        self.addCleanup(shutil.rmtree, out, True)
-        result = subprocess.run([sys.executable, "-B", str(ROOT / "opencode" / "build.py"), "--out", str(out)],
-                                capture_output=True, text=True, encoding="utf-8")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        head = front((out / "agents" / "architect.md").read_text(encoding="utf-8"))
-        self.assertIn("mode: subagent", head)
-        self.assertIn("edit: deny", head)
 
     def test_judge_weighs_decisions(self):
         text = read("agents/judge.md")
@@ -238,6 +221,7 @@ class PlanGateTriageTest(unittest.TestCase):
         pm = read("agents/pm.md")
         for marker in ("`deferred`", "`stuck`", "`review`", "`question`", "`user`", "`## Resolution`", "`U`"):
             self.assertIn(marker, pm)
+
     def test_pm_leaves_an_incomplete_review_out(self):  # 035 B-11
         pm = read("agents/pm.md")
         self.assertIn("a `review` only with `**Status:** done`", pm)
@@ -254,24 +238,12 @@ class PlanGateTriageTest(unittest.TestCase):
 
 
 class PmTest(unittest.TestCase):
-    def test_pm_reads_only_and_orders_the_queue(self):
+    def test_pm_orders_the_queue(self):
         text = read("agents/pm.md")
         head = front(text)
         self.assertIn("name: pm", head)
-        self.assertRegex(head, r"(?m)^tools: Read, Grep, Glob$")
         for marker in ("## Priorities", "## Goal", "plan_queue.py --set", "urgent", "running"):
             self.assertIn(marker, text)
-
-    def test_opencode_builds_pm_as_read_only_subagent(self):
-        SCRATCH.mkdir(parents=True, exist_ok=True)
-        out = Path(tempfile.mkdtemp(dir=SCRATCH))
-        self.addCleanup(shutil.rmtree, out, True)
-        result = subprocess.run([sys.executable, "-B", str(ROOT / "opencode" / "build.py"), "--out", str(out)],
-                                capture_output=True, text=True, encoding="utf-8")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        head = front((out / "agents" / "pm.md").read_text(encoding="utf-8"))
-        self.assertIn("mode: subagent", head)
-        self.assertIn("edit: deny", head)
 
     def test_skills_call_the_pm(self):
         planning = read("skills/loc-planning/references/plan.md")

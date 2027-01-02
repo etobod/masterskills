@@ -25,24 +25,6 @@ def read(rel: str) -> str:
     return (ROOT / rel).read_text(encoding="utf-8")
 
 
-class DocumentationTest(unittest.TestCase):
-    """What a reader of the repository is told about AC-05 and AC-06."""
-
-    def bullet(self, name: str) -> str:
-        return read("README.md").split(f"**{name}**", 1)[1].split("\n", 1)[0]
-
-    def test_the_readme_tells_who_checks_a_question_first(self):
-        text = self.bullet("Only you decide what needs your answer.")
-        for part in ("`architect`", "`judge`", "three rounds", "no longer true", "both sources", "waits"):
-            self.assertIn(part, text)
-
-    def test_the_readme_tells_what_a_failed_write_leaves(self):
-        text = self.bullet("Your guidelines change only on your word.")
-        for part in ("`document_update.py`", "all or none", "original", "how to recover", "first test command", "`loc-debug`"):
-            self.assertIn(part, text)
-        self.assertNotIn("written in one step", text)
-
-
 class DocumentUpdateTest(unittest.TestCase):
     def setUp(self):
         SCRATCH.mkdir(parents=True, exist_ok=True)

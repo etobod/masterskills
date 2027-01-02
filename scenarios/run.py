@@ -174,6 +174,11 @@ def env_for(plugin: Path, project: Path | None = None) -> dict:
     return env
 
 
+def says(output: str, expect: str) -> bool:
+    """The output holds the expected words; a number is a whole line of it, so 1 is not found in 10."""
+    return expect in ([line.strip() for line in output.splitlines()] if expect.isdigit() else output)
+
+
 def check(scenario: dict, project: Path, plugin: Path, raw: Path | None = None) -> list:
     rows = []
     env = {**env_for(plugin, project), **({"RAW": raw.as_posix()} if raw else {})}
@@ -187,7 +192,7 @@ def check(scenario: dict, project: Path, plugin: Path, raw: Path | None = None) 
         output = (out.stdout + out.stderr).strip()
         last = output.splitlines()[-1] if output else "(no output)"
         failed = f" (exit {out.returncode})" if out.returncode else ""
-        row.update(status="PASS" if not out.returncode and item["expect"] in output else "FAIL",
+        row.update(status="PASS" if not out.returncode and says(output, item["expect"]) else "FAIL",
                    evidence=f"{item['cmd']} → {last[:120]}{failed}", command=item["cmd"], expected=item["expect"],
                    returncode=out.returncode, stdout=out.stdout, stderr=out.stderr)
     return rows
@@ -456,6 +461,7 @@ def main() -> int:
     parser.add_argument("--plugin", type=Path, default=REPO, help="plugin directory under test")
     parser.add_argument("--work", type=Path, default=WORK, help="where test projects are created")
     args = parser.parse_args()
+    args.plugin, args.work = args.plugin.resolve(), args.work.resolve()  # a step runs in the project, not here
     try:
         scenario = parse(find(args.scenario))
         if args.compare:

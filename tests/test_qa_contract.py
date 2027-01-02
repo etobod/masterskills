@@ -1,6 +1,5 @@
 """loc-qa's contract: only inside a plan run, own test directories, honest results (035 B-14, PRD 4.4.5-4.4.15)."""
 import json
-import re
 import sys
 import unittest
 from pathlib import Path
@@ -111,18 +110,16 @@ class HonestResultsTest(unittest.TestCase):
     def test_the_first_command_and_the_waiting_question_stay(self):  # plans 96 and 102
         self.assertIn('first-command --command "<exactly that command>"', step(1))
         self.assertIn("An existing command is used, never changed.", step(1))
-        self.assertIn("| `waiting for question` |", read("skills/loc-qa/references/findings.md"))
+        findings = read("skills/loc-qa/references/findings.md")
+        self.assertIn("| `waiting for question` |", findings)
+        self.assertIn("`question`: its file", findings)
 
-
-class ReadmeTest(unittest.TestCase):
-    def test_the_readme_says_what_qa_does_now(self):
-        readme = read("README.md")
-        row = next(line for line in readme.splitlines() if line.startswith("| `loc-qa` |"))
-        self.assertIn("only within `loc-orchestrate`", row)
-        self.assertNotIn("at any time", row)
-        for part in ("before it opens the review", "`loc/state/<NNN>-findings.md`", "`## Review traceability`",
-                     "`loc/tmp/qa-<plan>-<test>-<id>/`", "a wrong old test is corrected"):
-            self.assertIn(part, readme)
+    def test_the_first_test_command_is_the_one_that_ran(self):  # PRD 1.2.6, 4.4.12
+        setup = read("skills/loc-qa/SKILL.md").split("**No test suite yet**", 1)[1].split("\n\n", 1)[0]
+        order = [setup.index(part) for part in ("run it", "`architect`", "`judge`", "document_update.py first-command")]
+        self.assertEqual(order, sorted(order))
+        self.assertIn("existing command", setup)
+        self.assertIn("first-command", read("agents/qa.md"))
 
 
 class ScenarioTest(unittest.TestCase):

@@ -172,9 +172,9 @@ class SharedHelpersTest(unittest.TestCase):
     """One command builder and one drive-path conversion: the copies had drifted apart."""
 
     def test_one_copy_of_each(self):
-        for name in ("def script_command", "def command(", "def drive_path", r're.match(r"^/'):
+        for name in ("def script_command(", "def drive_path(", r're.match(r"^/'):
             holders = [p.name for p in (ROOT / "hooks").glob("*.py") if name in p.read_text(encoding="utf-8")]
-            self.assertLessEqual(len(holders), 1, (name, holders))
+            self.assertEqual(len(holders), 1, (name, holders))
 
     @unittest.skipUnless(os.name == "nt", "drive paths exist only on Windows")
     def test_drive_path(self):

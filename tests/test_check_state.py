@@ -502,10 +502,6 @@ class CheckStateTest(unittest.TestCase):
         code, out = self.run_check(self.finished("journal", {"qa": {"rounds": 2, "passed": True, "stuck": None}}), PLAN)
         self.assertEqual(code, 0, out)
 
-    def test_done_milestone_needs_no_red_gate_or_code_review(self):
-        code, out = self.run_check(self.finished("done", {"qa": {"rounds": 1, "passed": True, "stuck": None}}), PLAN)
-        self.assertEqual(code, 0, out)
-
     def test_stuck_qa_names_its_stuck_file_and_needs_triage(self):
         stuck = "loc/inbox/008-stuck-x.md"
         data = self.finished("journal", {"qa": {"rounds": 3, "passed": False, "stuck": "plan"}})
@@ -551,6 +547,10 @@ class CheckStateTest(unittest.TestCase):
         code, out = self.run_check(self.finished("qa", {"qa": {"rounds": 1, "passed": False, "stuck": None,
                                                               "verdicts": counts}}), PLAN)
         self.assertEqual(code, 0, out)
+        for bad in ({"confirmed": 1}, {**counts, "rejected": -1}, {**counts, "maybe": 1}, {**counts, "confirmed": True}, [1, 0, 0]):
+            code, out = self.run_check(self.finished("qa", {"qa": {"rounds": 1, "passed": False, "stuck": None, "verdicts": bad}}), PLAN)
+            self.assertEqual(code, 1, bad)
+            self.assertIn("gates.qa.verdicts", "\n".join(out["problems"]), bad)
         data = self.finished("qa", {})
         data["gates"]["M1/proof"]["verdicts"] = counts
         code, out = self.run_check(data, PLAN)
@@ -717,6 +717,7 @@ class CheckStateTest(unittest.TestCase):
             self.assertEqual(code, 0, (rel, out))
         for bad in (
             [{"file": "loc/inbox/done/009-question-cache.md", "ask": "Which cache?"}],
+            [{"file": "loc/inbox/009-deferred-cache.md", "ask": "Which cache?"}],
             [{"file": "loc/inbox/009-question-cache.md", "ask": ""}],
             [{}],
             [{"file": "", "ask": ""}],
@@ -727,10 +728,10 @@ class CheckStateTest(unittest.TestCase):
             self.assertTrue(any(p.startswith("questions:") for p in out["problems"]), (bad, out))
 
     def test_no_empty_questions_entries_after_consumption(self):
-        for questions in ([], None):
+        for questions in ([], None, [{"file": "loc/inbox/008-U-checks.html", "ask": "Rate M2"}]):
             code, out = self.run_check({**state({}), "questions": questions})
             self.assertEqual(code, 0, (questions, out))
-        for bad in ([{}], [{"file": "loc/inbox/009-question-cache.md"}], [{"ask": "only ask"}]):
+        for bad in ([{"file": "loc/inbox/009-question-cache.md"}], [{"ask": "only ask"}]):
             code, out = self.run_check({**state({}), "questions": bad})
             self.assertEqual(code, 1, (bad, out))
             self.assertTrue(any(p.startswith("questions:") for p in out["problems"]), (bad, out))

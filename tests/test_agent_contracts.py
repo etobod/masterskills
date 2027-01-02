@@ -78,7 +78,9 @@ class CallersTest(unittest.TestCase):
             self.assertLessEqual({"Agent", "SendMessage", "Skill"}, set(tools(agent)))
 
     def test_every_unique_finding_reaches_the_judge(self):
-        self.assertIn("none is dropped, the `judge` gets every one", read("agents/reviewer.md"))
+        agent = read("agents/reviewer.md")
+        self.assertIn("none is dropped, the `judge` gets every one", agent)
+        self.assertNotIn("is dropped,", agent.replace("none is dropped,", ""))
         self.assertIn("duplicates merged (`merge`) before the judge", read("skills/loc-review/references/review.md"))
 
     def test_the_agents_that_only_read_stay_so(self):
@@ -100,22 +102,6 @@ class WebTest(unittest.TestCase):
         for part in ("only when", "is not there or could not get", "never the project's name, its files or the user's words",
                      "really fetched", "`Path: Scrapling`", "`Fallback: <", "never a reference", "Only `GET`"):
             self.assertIn(part, mode)
-
-
-class ReadmeTest(unittest.TestCase):
-    def line(self, start: str) -> str:
-        return next(line for line in read("README.md").splitlines() if line.startswith(start))
-
-    def test_the_readme_says_what_the_guards_do(self):
-        self.assertIn("any mention of AI", self.line("- **No AI in commits.**"))
-        self.assertIn("`ad_hoc_commit.py`", self.line("- **No AI in commits.**"))
-        self.assertIn("additionalDirectories", self.line("- **Writes stay in the project.**"))
-        self.assertIn("unfinished `quick`", self.line("- **Agents start only after their checks.**"))
-
-    def test_the_readme_says_how_the_researcher_uses_the_web(self):
-        for start in ("| 🔎 | **Researcher**", "- **`loc-planning`** has you choose a visual direction"):
-            with self.subTest(line=start):
-                self.assertIn("Scrapling first", self.line(start))
 
 
 if __name__ == "__main__":

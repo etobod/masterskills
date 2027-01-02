@@ -295,13 +295,6 @@ class WorkflowTest(unittest.TestCase):
         for part in ("`related files`", "`overlap scope`", "another `signature` is a new problem", "`seen again` line is no work"):
             self.assertIn(part, run)
 
-    def test_the_readme_says_who_owns_a_failure_and_when_ci_makes_a_file(self):
-        readme = self.read("README.md")
-        self.assertNotIn("a failed or timed-out one becomes a `stuck` inbox file", readme)
-        for part in ("only a failure that no open file has becomes a `stuck` inbox file", "`failure_signature.py`",
-                     "the same failure stays in the one file that has it"):
-            self.assertIn(part, readme)
-
 
 if __name__ == "__main__":
     unittest.main()

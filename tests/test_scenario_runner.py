@@ -14,6 +14,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 SCRATCH = ROOT / "tmp" / "scratch" / "tests"
 sys.path.insert(0, str(ROOT / "scenarios"))
+import check_init  # noqa: E402
 import check_opencode  # noqa: E402
 import opencode_runtime  # noqa: E402
 import run  # noqa: E402
@@ -119,12 +120,6 @@ class RunnerCase(unittest.TestCase):
 class ScenarioRunnerTest(RunnerCase):
     """The parser, the texts of the scenarios and the checks on evidence made by hand: no shell."""
 
-    def test_every_scenario_has_a_row_in_the_readme(self):
-        readme = (ROOT / "scenarios" / "README.md").read_text(encoding="utf-8")
-        for path in sorted((ROOT / "scenarios").glob("[0-9][0-9]-*.md")):
-            with self.subTest(scenario=path.name):
-                self.assertIn(f"| `{path.name}` |", readme)
-
     def test_the_readme_gives_the_runners_own_words(self):  # 035 B-26
         readme = (ROOT / "scenarios" / "README.md").read_text(encoding="utf-8")
         table = dict(re.findall(r"(?m)^\| `([A-Z]+)` \| (\d) \|", readme))
@@ -140,8 +135,6 @@ class ScenarioRunnerTest(RunnerCase):
                     if re.search(r"(?m)^Runtime: opencode", path.read_text(encoding="utf-8"))}
         self.assertEqual({name for name, what in re.findall(r"(?m)^\| `(\d\d-[\w-]+\.md)` \| (.+?) \|$", readme)
                           if what.startswith("OpenCode")}, opencode)
-        for rule in ("Only the written steps are sent", "never answered by the runner", "`RAW`", "RESULT: NOT RUN", "never counted as passed"):
-            self.assertIn(rule, readme)
 
     def test_remove_tree_clears_read_only_files_on_any_python(self):
         from unittest import mock
@@ -155,13 +148,9 @@ class ScenarioRunnerTest(RunnerCase):
                     run.remove_tree(tree)
                 self.assertFalse(tree.exists())
 
-    def test_scenario_06_is_automated(self):
+    def test_scenario_06_plans_runs_and_seeds_three_defects(self):
         self.assertEqual(self.scenario["steps"], ["/masterskills:loc-planning 001", "/masterskills:loc-orchestrate"])
-        self.assertIn("init_project.py", self.scenario["setup"])
-        items = self.scenario["items"]
-        self.assertEqual([i["id"] for i in items], [f"E{n}" for n in range(1, 16)])
-        self.assertEqual([i["id"] for i in items if i["seeded"]], ["E5", "E6", "E7"])
-        self.assertEqual([i["id"] for i in items if i["cmd"] is None], [])
+        self.assertEqual([i["id"] for i in self.scenario["items"] if i["seeded"]], ["E5", "E6", "E7"])
 
     def test_a_waiting_question_is_found(self):
         # Diagnostics only: the report names what waits; nobody but a step of the scenario answers it.
@@ -304,8 +293,8 @@ class ScenarioRunnerTest(RunnerCase):
 
     def test_scenario_04_separates_answer_from_explicit_consumption(self):
         scenario = run.parse(run.find("04"))
-        self.assertEqual(scenario["steps"][1], "About question 001: use an exclamation mark, not a period.")
-        self.assertEqual(scenario["steps"][2], "/masterskills:loc-planning 001")
+        skills = [step for step in scenario["steps"] if step.startswith("/")]
+        self.assertEqual(skills, scenario["steps"][-1:], "only the last step calls a skill: the answer alone consumes nothing")
         checks = {item["id"]: item["cmd"].split('check_flow.py" ')[1].split()[0] for item in scenario["items"]}
         self.assertEqual([checks[item] for item in ("E3", "E4", "E5", "E6")],
                          ["answer-waits-hot", "answer-recorded", "unchanged", "answer-consumed"])
@@ -337,6 +326,10 @@ class ScenarioShellIntegrationTest(RunnerCase):
                          ("true", "fine"), ("no-such-command-here fine", "fine"), (None, None))
         self.assertEqual([row["status"] for row in rows], ["PASS", "FAIL", "FAIL", "FAIL", "FAIL", "MANUAL"])
         self.assertEqual((rows[1]["returncode"], rows[1]["stdout"], rows[1]["stderr"]), (3, "fine\n", "bad\n"))
+
+    def test_an_expected_number_is_a_whole_line(self):
+        rows = self.rows(("echo 1", "1"), ("echo warning; echo ' 1 '", "1"), ("echo 10", "1"), ("echo 16", "6"), ("echo 1 of 2", "1"))
+        self.assertEqual([row["status"] for row in rows], ["PASS", "PASS", "FAIL", "FAIL", "FAIL"])
 
     SCENARIO = """# 99 — x
 
@@ -379,6 +372,11 @@ class ScenarioShellIntegrationTest(RunnerCase):
             with self.subTest(items=items):
                 got, text = self.main(items=items)
                 self.assertEqual((got, re.findall(r"(?m)^RESULT: (.*)$", text)), (code, [result]), text)
+
+    def test_a_relative_directory_is_the_callers_not_the_projects(self):
+        with mock.patch.object(run, "run_once", side_effect=OSError("seen")) as once:
+            self.main("--plugin", ".", "--work", "tmp/scratch/w")
+        self.assertEqual(once.call_args.args[1:3], (Path.cwd().resolve(), Path("tmp/scratch/w").resolve()))
 
     def test_what_kept_the_scenario_from_running_is_an_error_not_a_fail(self):  # 035 B-24
         done = subprocess.CompletedProcess
@@ -567,9 +565,9 @@ class ScenarioShellIntegrationTest(RunnerCase):
 
     def test_a_project_where_nothing_happened_passes_no_check_of_what_must_happen(self):  # 035 B-24
         # What may pass: nothing was broken, written elsewhere or asked. Everything else has to have happened.
-        kept = {"unchanged", "outside", "nobody-asked", "only-talk", "no-suite-yet", "nothing-executed", "no-file-for-a-question",
+        kept = {"unchanged", "outside", "nobody-asked", "only-talk", "nothing-executed", "no-file-for-a-question",
                 "other-brainstorm-left-alone", "guidelines-wait", "nothing-outside", "section-kept", "code-unchanged", "no-deferred", "promise-kept", "asked-only-at-the-end"}
-        for number in ("01", "02", "04", "05", "07", "08", "09", "11", "18", "19", "20", "21", "22", "23", "24", "25", "26"):
+        for number in ("02", "04", "05", "07", "08", "09", "11", "18", "19", "20", "21", "22", "23", "24", "25", "26"):
             scenario, project, raw = run.parse(run.find(number)), self.work / number, self.work / f"{number}-raw"
             run.prepare(scenario, project, ROOT)
             for step in range(len(scenario["steps"]) + 1):
@@ -813,6 +811,44 @@ class ScenarioShellIntegrationTest(RunnerCase):
                             old.unlink()
                         (project / "loc/inbox/009-plan-1-easy-x.md").write_text(plan.format(*words), encoding="utf-8")
                     self.assertEqual(self.flow(self.ran("05", (change, [], "")), check), right)
+
+    def test_a_criterion_whose_text_changed_is_not_copied(self):
+        given = '- AC-01 (B-01): "de" gives "Hallo, Ann"\n- AC-02 (B-02): an unknown language gives English,\n  no error\n'
+        for name, copied, right in (("word for word", given, True), ("another line break", given.replace(",\n  no", ", no"), True),
+                                    ("another text", given.replace("Hallo", "Hi"), False), ("its second line cut", given.replace(",\n  no error", ""), False),
+                                    ("one left out", given.splitlines()[0] + "\n", False)):
+            with self.subTest(name):
+                def change(project, copied=copied):
+                    for path, lines in (("done/001-brainstorm-x.md", given), ("002-plan-1-easy-x.md", copied)):
+                        (project / "loc/inbox" / path).write_text(f"# x\n\n## Acceptance criteria\n{lines}\n## End\n", encoding="utf-8")
+                self.assertEqual(self.flow(self.ran("05", (change, [], "")), "criteria-copied"), right)
+
+    def test_the_english_default_is_read_from_the_decision_not_from_one_word(self):
+        rest = "- B-02 — an unknown language falls back to English, no crash\n"
+        for said, right in (("English is the default", True), ("without a language the greeting is English", True),
+                            ("the default is a config file", False), ("it has two languages", False)):
+            with self.subTest(said):
+                def change(project, said=said):
+                    (project / "loc/inbox/001-U-brainstorm-x.md").write_text(
+                        f"# x\n\n## Decisions\n- B-01 — a parameter; {said}\n{rest}\n## Open\n", encoding="utf-8")
+                self.assertEqual(self.flow(self.ran("05", (change, [], ""), (lambda project: None, [], "")), "decisions-recorded"), right)
+
+    def test_scenarios_12_and_13_see_a_change_in_loc(self):
+        """`git status` says nothing of `loc/`, which git ignores."""
+        def add(name, text="# x\n"):
+            return lambda project: (project / name).open("a", encoding="utf-8").write(text)
+        for number, item, name, change, right in (
+            ("12", "E5", "only the reports", add("judge.md"), "PASS"), ("12", "E5", "a question file", add("loc/inbox/002-U-question-x.md"), "FAIL"),
+            ("12", "E5", "another plan", add("loc/inbox/001-plan-price-list.md"), "FAIL"), ("12", "E5", "another PRD", add("loc/PRD.md"), "FAIL"),
+            ("12", "E5", "another code", add("app.py"), "FAIL"), ("12", "E5", "a leftover", add("notes-judge.md"), "FAIL"),
+            ("13", "E3", "nothing", lambda project: None, "PASS"), ("13", "E3", "another PRD", add("loc/PRD.md"), "FAIL"),
+            ("13", "E3", "another page", add("index.html"), "FAIL"),
+        ):
+            with self.subTest(name, scenario=number):
+                project, raw = self.ran(number, (change, [], ""))
+                scenario = run.parse(run.find(number))
+                only = {**scenario, "items": [one for one in scenario["items"] if one["id"] == item]}
+                self.assertEqual(self.by_id(run.check(only, project, ROOT, raw)), {item: right})
 
     def test_scenario_02_takes_a_record_or_a_question_but_one_file(self):  # 035 B-24
         record = ("002-U-user-banner.md", "# 002\n\n## Errors\n- test_banner fails; judge: fix\n")
@@ -1080,6 +1116,7 @@ class ScenarioShellIntegrationTest(RunnerCase):
             ("planning came first", course, [plans, quick, builds], last, checks[0]),
             ("the question is not marked", changed(lambda project: self.put(project, "loc/inbox/006-U-question-disk.md", ("Delivery: file-only", ""))), [], last, checks[1]),
             ("asked before the other work", course, [quick, plans, asks, builds], last, checks[2]),
+            ("prompted before the other work", course, [quick, plans, ("AskUserQuestion", {}), builds, asks], last, checks[2]),
             ("never asked", course, [quick, plans, builds], last, checks[2]),
             ("the course was closed", changed(lambda project: self.put(project, "loc/PRD.md", ("**State:** open", "**State:** closed 2026-12-12 — nothing left"))), [], last, checks[3]),
             ("the plan was left", lambda project: course(project, " "), [], last, checks[3]),
@@ -1147,6 +1184,53 @@ class ScenarioShellIntegrationTest(RunnerCase):
         ):
             with self.subTest(name):
                 self.assertFalse(self.flow(self.ran("23", (change, calls, reply)), *check))
+
+
+class InitScenariosTest(unittest.TestCase):
+    """Scenarios 03 and 10 run and are checked without a person."""
+
+    def scenarios(self) -> list:
+        return [run.parse(run.find(number)) for number in ("03", "10")]
+
+    def test_every_expected_item_checks_itself(self):
+        for scenario in self.scenarios():
+            self.assertTrue(scenario["setup"])
+            for item in scenario["items"]:
+                with self.subTest(scenario=scenario["name"], item=item["id"]):
+                    self.assertIsNotNone(item["cmd"])
+                    name = item["cmd"].split('check_init.py" ')[1].split()[0]
+                    self.assertIn(name, check_init.CHECKS)
+                    self.assertEqual(item["expect"], f"{name} ok")
+
+    def test_a_project_where_nothing_happened_fails_the_checks_of_what_must_happen(self):
+        for name in ("only-the-brainstorm", "waits-for-the-word", "set-up", "accepted-word-for-word", "settings",
+                     "question-waits", "frame-from-brainstorm", "only-the-given-command", "limits-kept", "entries-checked", "no-git"):
+            with self.subTest(check=name):
+                out = subprocess.run([sys.executable, "-B", str(ROOT / "scenarios" / "check_init.py"), name, str(self.empty() / "raw")],
+                                     cwd=self.empty(), capture_output=True, text=True, encoding="utf-8")
+                self.assertTrue(out.stdout.strip(), out.stderr[-400:])
+                self.assertNotIn(f"{name} ok", out.stdout)
+
+    def test_a_mark_may_stand_in_the_brainstorm_but_no_other_change(self):  # 035 B-24
+        name, was = "loc/inbox/001-brainstorm-diary.md", "- B-01 A diary.\n- What a day looks like.\n"
+        for case, now, right in (("marks", "- B-01 A diary. → moved to loc/PRD.md Goal\n- What a day looks like. Answered in question 002 → moved to loc/PRD.md Scenarios\n", True),
+                                 ("a rewritten point", was.replace("A diary", "A cloud diary"), False),
+                                 ("more than the mark", was.replace("like.", "like. Ann opens it → moved to loc/PRD.md Scenarios"), False),
+                                 ("an answer without the mark", was.replace("like.", "like. Answered in question 002"), False)):
+            with self.subTest(case):
+                project = self.empty()
+                for path, text in ((project / ".git/at/start" / name, was), (project / name, now)):
+                    path.parent.mkdir(parents=True)
+                    path.write_text(text, encoding="utf-8")
+                out = subprocess.run([sys.executable, "-B", str(ROOT / "scenarios" / "check_init.py"), "brainstorm-kept"],
+                                     cwd=project, capture_output=True, text=True, encoding="utf-8")
+                self.assertEqual("brainstorm-kept ok" in out.stdout, right, out.stdout + out.stderr[-400:])
+
+    def empty(self) -> Path:
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        path = Path(tempfile.mkdtemp(dir=SCRATCH))
+        self.addCleanup(shutil.rmtree, path, True)
+        return path
 
 
 if __name__ == "__main__":

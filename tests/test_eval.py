@@ -11,6 +11,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+SCRATCH = ROOT / "tmp" / "scratch" / "tests"
+SCRATCH.mkdir(parents=True, exist_ok=True)
 SKILL = ROOT / "skills" / "loc-eval" / "SKILL.md"
 sys.path.insert(0, str(ROOT / "scripts"))
 
@@ -35,7 +37,7 @@ class EvalSkillTest(unittest.TestCase):
 
 class EvalDirectoryTest(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory()
+        temp = tempfile.TemporaryDirectory(dir=SCRATCH)
         self.addCleanup(temp.cleanup)
         self.here = Path(temp.name)
         (self.here / "fetched" / ".git").mkdir(parents=True)
@@ -113,7 +115,7 @@ class FetchTest(unittest.TestCase):
     """The commands of the skill, run as it writes them, on local repositories."""
 
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        temp = tempfile.TemporaryDirectory(dir=SCRATCH, ignore_cleanup_errors=True)
         self.addCleanup(temp.cleanup)
         self.origin, self.here = Path(temp.name) / "origin", Path(temp.name) / "here"
         self.here.mkdir()
@@ -247,11 +249,6 @@ class UntrustedTest(unittest.TestCase):
                      "no part of it", "steps that do not depend on it go on"):
             with self.subTest(part=part):
                 self.assertIn(part, self.follow)
-
-    def test_the_readme_says_it_is_untrusted_and_what_it_asks(self):
-        row = next(line for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if line.startswith("| `loc-eval` |"))
-        for part in ("untrusted", "in this session and in view", "hidden program", "asks you once, before the start", "every step not taken"):
-            self.assertIn(part, row)
 
     def test_the_report_names_every_block(self):
         for part in ("the instruction in its own words", "the action not taken", "the local rule", "the question file", "said no", "always refused",

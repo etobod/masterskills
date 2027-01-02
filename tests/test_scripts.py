@@ -330,29 +330,6 @@ class NextNumberTest(unittest.TestCase):
         self.assertFalse((project / "loc" / "inbox").exists() and any((project / "loc" / "inbox").iterdir()))
 
 
-class ReviewDiffTest(unittest.TestCase):
-    def test_review_without_commits(self):
-        project = scratch_dir(self)
-        subprocess.run(["git", "init", "-q"], cwd=project, check=True)
-        (project / "app.js").write_text("const x = 1;\n", encoding="utf-8")
-        (project / "loc").mkdir()
-        (project / "loc" / "notes.md").write_text("x\n", encoding="utf-8")
-        out = run("review_diff.py", "--project", ".", "--from", "HEAD", "--out", "loc/review/x.diff", cwd=project)
-        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-        result = json.loads(out.stdout)
-        self.assertEqual(result["files"], ["app.js"])
-        self.assertIn("+const x = 1;", (project / "loc" / "review" / "x.diff").read_text(encoding="utf-8"))
-
-    def test_a_file_not_in_utf8_still_gives_a_diff(self):
-        # git prints the file's own bytes; strict UTF-8 decoding left the review with no diff.
-        project = scratch_dir(self)
-        subprocess.run(["git", "init", "-q"], cwd=project, check=True)
-        (project / "old.txt").write_bytes("zażółć\n".encode("cp1250"))
-        out = run("review_diff.py", "--project", ".", "--from", "HEAD", "--out", "loc/review/x.diff", cwd=project)
-        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-        self.assertEqual(json.loads(out.stdout)["files"], ["old.txt"])
-
-
 @unittest.skipUnless(sys.platform == "win32", "launchers are .bat files")
 class LauncherTest(unittest.TestCase):
     """loc-init leaves a launcher for the tool that ran it, and never touches an existing one."""

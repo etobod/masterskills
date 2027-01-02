@@ -45,7 +45,7 @@ class DebugSkillTest(unittest.TestCase):
         text = self.steps()
         self.assertIn("never fix on a guess", text.lower())
         for part in ("golden rule", "`architect` agent in Triage mode", "leftover.py --quick ", "round 6", "loc/tmp/", "loc/PATTERNS.md",
-                     "loc-journal", "CLAUDE.md", "loc/TEST-PLAN.md", "e.g."):
+                     "loc-journal", "CLAUDE.md", "loc/TEST-PLAN.md"):
             self.assertIn(part, text)
 
     def test_document_entries_come_before_the_findings_or_after_the_fix(self):  # PRD 4.6.1, 1.2.6
@@ -142,15 +142,6 @@ class DebugSkillTest(unittest.TestCase):
         self.assertRegex(record, r"(?i)never push")
         self.assertNotIn("Commit only when the user asks", self.text())
         self.assertIn("loc-qa", self.steps())  # named only as what it never runs
-
-    def test_the_reader_of_the_repository_sees_it(self):
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertNotRegex(readme, r"one bug you report|fix a bug outside a plan, cause first")
-        for part in ("quick_debug.py", "abandon quick", "commits"):
-            self.assertTrue(any(part in line and "loc-debug" in line for line in readme.splitlines()), part)
-
-    def test_readme_lists_it(self):
-        self.assertRegex((ROOT / "README.md").read_text(encoding="utf-8"), r"(?m)^\| `loc-debug` \| ")
 
 
 if __name__ == "__main__":

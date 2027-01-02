@@ -73,14 +73,10 @@ class ShellDependencyTest(unittest.TestCase):
                 self.assertRegex(said, r"(?m)^OK \(skipped=[1-9]")
 
     @unittest.skipUnless(shutil.which("sh") and shutil.which("bash"), "`sh` or `bash` is not on PATH")
-    def test_with_the_shell_every_one_of_them_runs(self):
-        bash = shutil.which("bash")
-        for name, path, env in ((self.PY_SH, os.environ["PATH"], {}), (self.CHECK, os.environ["PATH"], {}),
-                                (self.CHECK, self.without("sh", "bash"), {"SCENARIO_BASH": bash})):
-            with self.subTest(name=name, **env):
-                said = self.suite(name, path, **env)
-                self.assertRegex(said, r"(?m)^Ran [1-9]")
-                self.assertRegex(said, r"(?m)^OK$", said)
+    def test_a_bash_named_by_scenario_bash_needs_no_path(self):
+        said = self.suite(self.CHECK, self.without("sh", "bash"), SCENARIO_BASH=shutil.which("bash"))
+        self.assertRegex(said, r"(?m)^Ran [1-9]")
+        self.assertRegex(said, r"(?m)^OK$", said)
 
     @unittest.skipUnless(shutil.which("sh") and shutil.which("bash"), "`sh` or `bash` is not on PATH")
     def test_a_shell_that_fails_is_a_failure_not_a_skip(self):

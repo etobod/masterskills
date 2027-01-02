@@ -1,15 +1,8 @@
 """Brainstorm 022, plan B1: lighter plan runs, acceptance criteria and format 6, as the texts state them."""
-import json
-import os
-import shutil
-import subprocess
-import sys
-import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRATCH = ROOT / "tmp" / "scratch" / "tests"
 
 
 def read(rel: str) -> str:
@@ -109,11 +102,6 @@ class RunTest(unittest.TestCase):
         self.assertIn("write its name into `test` now, before any fix", findings)
         self.assertIn("It passes: `tested`, without the judge.", findings)
 
-    def test_a_finding_that_waits_keeps_its_question(self):  # 035 B-12
-        findings = read("skills/loc-qa/references/findings.md")
-        self.assertIn("| `waiting for question` |", findings)
-        self.assertIn("`question`: its file", findings)
-
     def test_a_passed_test_counts_for_the_code_it_ran_on(self):  # issue 106
         skill = read("skills/loc-qa/SKILL.md")
         findings = read("skills/loc-qa/references/findings.md")
@@ -137,21 +125,12 @@ class RunTest(unittest.TestCase):
         self.assertIn("It need not fail.", findings)
         self.assertNotIn("| `false` |", findings)
 
-    def test_the_first_test_command_is_the_one_that_ran(self):  # PRD 1.2.6, 4.4.12
-        setup = read("skills/loc-qa/SKILL.md").split("**No test suite yet**", 1)[1].split("\n\n", 1)[0]
-        order = [setup.index(part) for part in ("run it", "`architect`", "`judge`", "document_update.py first-command")]
-        self.assertEqual(order, sorted(order))
-        self.assertIn("existing command", setup)
-        self.assertIn("first-command", read("agents/qa.md"))
-
     def test_the_judge_says_what_a_failing_test_means(self):
         skill, judge = read("skills/loc-qa/SKILL.md"), read("agents/judge.md")
         self.assertIn('A failing test is never "enough".', skill)
-        self.assertIn("A failing test is never `enough`.", judge)
         for word in ("`plan broke it", "`changed on purpose", "`not the plan", "`unclear`"):
             self.assertIn(word, skill)
             self.assertIn(word, judge)
-        self.assertIn('`test — "<criterion>"`', judge)
 
     def test_an_older_test_never_changes_the_verdict(self):
         skill = read("skills/loc-qa/SKILL.md")
@@ -179,7 +158,6 @@ class RunTest(unittest.TestCase):
         self.assertIn("The `judge` gets **every** finding", read("skills/loc-orchestrate/references/qa.md"))
         self.assertIn("at once: every finding", read("skills/loc-review/references/review.md"))
         self.assertIn("**Every finding goes to the judge**", read("skills/loc-planning/references/plan.md"))
-        self.assertIn("**Not in the code → `enough`.**", read("agents/judge.md"))
 
     def test_qa_writes_criterion_tests_and_may_edit_the_test_plan(self):  # AC-23, AC-26
         skill = read("skills/loc-qa/SKILL.md")
@@ -189,7 +167,6 @@ class RunTest(unittest.TestCase):
             self.assertIn(part, skill)
         # The set grows with every plan; most of it cannot be affected by the change.
         for part in ("**Never the whole set**, also when TEST-PLAN says \"full\"", "**single tests, by name, never a whole file**",
-                     "Cannot tell: leave it out, and say nothing of it.",
                      "unless the change reaches every test (say why)", "(check, also when no test is chosen)"):
             self.assertIn(part, skill)
         for rel in ("skills/loc-qa/SKILL.md", "agents/qa.md", "skills/loc-orchestrate/references/qa.md",
@@ -217,25 +194,6 @@ class JudgeTest(unittest.TestCase):
         # 024 B-54: a question blocks dependent work; it never applies the recommended text.
         self.assertIn("**A question from the review is asked before `loc-qa` starts**", qa)
         self.assertIn("what depends on it waits for the answer, everything else goes on", read("skills/loc-qa/SKILL.md"))
-
-
-class ReworkFrameTest(unittest.TestCase):
-    def frame(self, status: str) -> dict:
-        SCRATCH.mkdir(parents=True, exist_ok=True)
-        project = Path(tempfile.mkdtemp(dir=SCRATCH))
-        self.addCleanup(shutil.rmtree, project, True)
-        (project / "loc" / "inbox").mkdir(parents=True)
-        (project / "loc" / "inbox" / "012-plan-1-easy-x.md").write_text(f"# Plan\n\n**Status:** {status}\n", encoding="utf-8")
-        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
-        out = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "frame.py"), "--project", str(project)],
-                             capture_output=True, text=True, encoding="utf-8", env=env)
-        return json.loads(out.stdout)
-
-    def test_plans_to_rework_are_listed(self):  # AC-41
-        self.assertEqual(self.frame("needs rework (format 6)").get("rework"), ["012"])
-
-    def test_other_plans_are_not(self):
-        self.assertNotIn("rework", self.frame("ready"))
 
 
 if __name__ == "__main__":

@@ -2,6 +2,16 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.32 — 2027-01-02
+
+The plugin's own tests and scenarios, after a review of the whole suite. Nothing changes in what the plugin does.
+
+- **Six checks that could not fail now can**: the guard of `mutate.py` against a file outside the project, the order of a new project's setup, the text of a copied criterion (scenario 05), changes in `loc/` (scenarios 12 and 13), and a question asked in the middle of a course (scenario 21).
+- **The scenario runner** compares an expected number with a whole line, and takes a relative `--plugin` or `--work` from the caller's directory.
+- **The English-only test** covers `opencode/` too, and allows old Polish names in `migrate.py` only inside quotes.
+- **Repeated tests are gone.** Each part is tested in one file; the wording of `README.md` is no longer tested, only its names, numbers and versions (`tests/test_shipped_docs.py`). Scenario 01 is part of scenario 05.
+- Scenario 05 reads the English default from the decision's meaning, not from the word "default".
+
 ## 2.39.31 — 2027-01-02
 
 Your answer carries the work on: no command is needed after it.

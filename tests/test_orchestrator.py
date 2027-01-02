@@ -3,15 +3,13 @@
 poe: the main session used 61% of the tokens, about 135k of context per call and 179 compactions.
 """
 
-import json
 import re
-import subprocess
 import sys
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_scripts import ROOT, scratch_dir  # noqa: E402
+from test_scripts import ROOT  # noqa: E402
 
 
 def read(rel: str) -> str:
@@ -36,7 +34,6 @@ class OrchestratorAgentTest(unittest.TestCase):
                      "Write it out in every command", "`rules/core.md`", "**No forgotten shells.**",
                      "follow **Long commands** in `run.md`", "only with a deadline", "stopped (`TaskStop`)"):
             self.assertIn(part, agent)
-        self.assertNotIn("test-author", agent)  # no tests before the code since loc/ format 6 (022 B-04)
         for worker in ("designer", "design-critic", "searcher", "researcher", "rubber-duck", "judge", "architect"):
             self.assertIn(f"`{worker}`", agent)
 
@@ -67,14 +64,11 @@ class OrchestratorAgentTest(unittest.TestCase):
         self.assertLess(end.index("1. **The review**"), end.index("**2. `loc-qa`**"))
         self.assertLess(end.index("**2. `loc-qa`**"), end.index("3. **Close the plan**"))
         self.assertIn("its fixes are the last code changes", end)
-        for gone in ("final-review", "red gate", "test-author", "M<n>/code-review"):
-            self.assertNotIn(gone, run)
+        self.assertNotIn("final-review", run)
         stuck = read("skills/loc-orchestrate/references/stuck.md")
         self.assertIn("never a second stuck file", stuck)
         self.assertNotIn("**retry**", stuck)
         self.assertIn("then `review`, `qa`, `journal`, `done`", read("skills/loc-orchestrate/references/state.md"))
-        self.assertFalse((ROOT / "skills" / "loc-orchestrate" / "references" / "tests.md").exists())
-        self.assertFalse((ROOT / "agents" / "test-author.md").exists())
 
     def test_a_milestone_runs_no_tests(self):
         # Tests run in the QA step; a milestone runs none (issue #61).
@@ -233,12 +227,6 @@ class OrchestrateSkillTest(unittest.TestCase):
         self.assertIn("never commit it yourself", skill)
         self.assertIn("`failed: <reason>`", read("skills/loc-orchestrate/references/state.md"))
 
-    def test_the_readme_says_how_a_plan_closes(self):  # 035 B-12
-        closing = read("README.md").split("**A plan always closes, and says how.**", 1)[1].split("\n", 1)[0]
-        for part in ("complete file in `loc/inbox/`", "`NOT APPROVED:`", "not a release", "stay uncommitted",
-                     "is not tried again"):
-            self.assertIn(part, closing)
-
     def test_explicit_resume_preserves_answer_paths_for_continued_and_fresh_agents(self):
         # plan93 M2 finding 2: neither SendMessage nor the fresh fallback may drop consumed answer identities.
         skill = read("skills/loc-orchestrate/SKILL.md")
@@ -285,35 +273,6 @@ class OrchestrateSkillTest(unittest.TestCase):
         self.assertIn("an answer that needs a new plan stays non-U in `loc/inbox/` for `/masterskills:loc-planning <NNN>`", report)
         run = read("skills/loc-orchestrate/references/run.md")
         self.assertIn("Start the review only when no milestone is left to build and `questions` is empty", run)
-
-
-class QuestionsInStateTest(unittest.TestCase):
-    def check(self, questions) -> list:
-        project = scratch_dir(self)
-        state = {"plan": "loc/inbox/007-plan-x.md", "mode": "agent", "milestone": 1, "phase": "implement",
-                 "milestones": [{"id": "M1", "status": "in_progress", "start": None, "end": None}],
-                 "gates": {}, "deviations": [], "next_action": "x", "updated": "2026-11-25 10:00",
-                 "questions": questions}
-        path = project / "loc" / "state" / "007.json"
-        path.parent.mkdir(parents=True)
-        path.write_text(json.dumps(state), encoding="utf-8")
-        out = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "check_state.py"), str(path)],
-                             capture_output=True, text=True, cwd=project)
-        return json.loads(out.stdout)["problems"]
-
-    def test_a_question_file_or_the_sheet(self):
-        self.assertEqual(self.check([{"file": "loc/inbox/009-U-question-plan-007.md", "ask": "Which store?"},
-                                     {"file": "loc/inbox/008-U-checks.html", "ask": "Rate M2"}]), [])
-
-    def test_null_is_no_questions(self):
-        self.assertEqual(self.check(None), [])
-
-    def test_anything_else_is_a_problem(self):
-        for bad in ([{"file": "loc/inbox/009-deferred-x.md", "ask": "x"}],
-                    [{"file": "loc/inbox/009-U-question-x.md", "ask": ""}],
-                    [{"file": "loc/inbox/009-U-question-x.md"}], "x"):
-            problems = self.check(bad)
-            self.assertTrue(any(p.startswith("questions:") for p in problems), (bad, problems))
 
 
 if __name__ == "__main__":

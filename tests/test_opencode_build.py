@@ -91,11 +91,11 @@ class OpenCodeBuildTest(unittest.TestCase):
 
     def test_agents_are_subagents_with_permissions(self):
         out = self.built()
-        judge = front((out / "agents" / "judge.md").read_text(encoding="utf-8"))
-        self.assertIn("mode: subagent", judge)
-        self.assertIn("edit: deny", judge)
-        self.assertIn("bash: deny", judge)
-        self.assertNotRegex(judge, r"^tools:")
+        for name in ("judge", "architect", "pm"):
+            head = front((out / "agents" / f"{name}.md").read_text(encoding="utf-8"))
+            for line in ("mode: subagent", "edit: deny", "bash: deny"):
+                self.assertIn(line, head, name)
+            self.assertNotRegex(head, r"(?m)^tools:", name)
         qa = front((out / "agents" / "qa.md").read_text(encoding="utf-8"))
         self.assertIn("edit: allow", qa)
         self.assertIn("bash: allow", qa)
@@ -313,15 +313,6 @@ class OpenCodeBuildTest(unittest.TestCase):
         self.assertIn("`question` tool", text)
         self.assertNotIn("AskUserQuestion", text)
         self.assertNotIn("CLAUDE_PLUGIN_ROOT", text)
-
-    def test_the_readme_says_what_the_build_does(self):
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        section = readme.split("\n## OpenCode\n")[1].split("\n## ")[0]
-        self.assertNotIn("cannot resume an agent", section)
-        self.assertNotIn("starts a fresh agent", section)
-        for said in ("goes on in the same session", "without approval", "A hook that fails stops", "PowerShell", "patch",
-                     "`max`", "in a context of its own", "timeout"):
-            self.assertIn(said, section)
 
     def test_the_hooks_plugin_points_at_the_install(self):
         out = self.built()
