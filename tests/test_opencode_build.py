@@ -180,20 +180,19 @@ class OpenCodeBuildTest(unittest.TestCase):
         self.assertIn("Only such a call that fails (the agent is gone) starts one fresh planner with the same prompt as §3", planning)
         orchestrate = (out / "skills" / "loc-orchestrate" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("Answers: <done paths, or none>", orchestrate)
-        self.assertIn("appends them to `next_action`", orchestrate)
-        self.assertIn("preserving its existing text", orchestrate)
+        self.assertIn("append them to `next_action` (keep its text", orchestrate)
         self.assertIn("Then resume the same `orchestrator` with a `task` call that has its `task_id`", orchestrate)
         self.assertIn("Only such a call that fails (the agent is gone) starts one fresh orchestrator", orchestrate)
         self.assertIn("Pass `Answers: <done paths>` in that fresh prompt too", orchestrate)
-        self.assertLess(orchestrate.index("appends them to `next_action`"),
-                        orchestrate.index("moves every answered file to `loc/inbox/done/`"))
-        self.assertLess(orchestrate.index("moves every answered file to `loc/inbox/done/`"),
-                        orchestrate.index("clears `questions`"))
-        self.assertLess(orchestrate.index("clears `questions`"),
+        self.assertLess(orchestrate.index("append them to `next_action`"),
+                        orchestrate.index("move those files to `loc/inbox/done/`"))
+        self.assertLess(orchestrate.index("move those files to `loc/inbox/done/`"),
+                        orchestrate.index("remove their entries from `questions`"))
+        self.assertLess(orchestrate.index("remove their entries from `questions`"),
                         orchestrate.index("Pass `Answers: <done paths>` in that fresh prompt too"))
         self.assertIn("it goes on from the note. Its report goes back to §3's list", planning)
         run = (out / "skills" / "loc-orchestrate" / "references" / "run.md").read_text(encoding="utf-8")
-        self.assertIn("reads the recorded answer paths from the plan's `## Resolution`, `next_action` and the prompt's `Answers:`", run)
+        self.assertIn("are named in the plan's `## Resolution`, `next_action` and the prompt's `Answers:`: follow them", run)
         for path in out.rglob("*.md"):
             for claude in ("SendMessage", "TaskStop", "Skill(", "Agent(subagent_type"):
                 self.assertNotIn(claude, path.read_text(encoding="utf-8"), path.name)

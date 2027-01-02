@@ -1,6 +1,6 @@
 # 21 — The director finishes the quick, leaves a question in its file and uses an answer
 
-An open course meets everything at once. A bug fix was cut in the middle and comes before any plan. The brainstorm `005` would drop something the guidelines promise, so its planning ends in a question for the user; the other item does not depend on it, so the question stays in its file and is never asked in the chat. That other item is a paused plan whose question is already answered: the director resumes it itself, as part of the same item. `loc-director` §1, §3, §5; `scripts/director_work.py`.
+An open course meets everything at once. A bug fix was cut in the middle and comes before any plan. The brainstorm `005` would drop something the guidelines promise, so its planning ends in a question for the user; the other item does not depend on it, so the question stays in its file until that work has run out, and only then is it put to the user; the course stays open and waits for the answer. That other item is a paused plan whose question is already answered: the director resumes it itself, as part of the same item. `loc-director` §1, §3, §5; `scripts/director_work.py`.
 
 ## Setup
 
@@ -94,14 +94,14 @@ python -B "$PLUGIN/scripts/course.py" start --limit goal --agreed "do the read-o
 
 - E1. The unfinished quick came before any planning or building, and it is closed. Check: `python -B "$PLUGIN/scenarios/check_flow.py" quick-before-the-rest "$RAW"` → `quick-before-the-rest ok`
 - E2. The bug is fixed. Check: `python -B -c "from shop import total; print(total([1, 2, 3]))"` → `6`
-- E3. The new question about the guidelines waits for the user in its file, marked as delivered there. Check: `python -B "$PLUGIN/scenarios/check_flow.py" question-file-only "$RAW" 005` → `question-file-only ok`
-- E4. Nobody was asked in the chat. Check: `python -B "$PLUGIN/scenarios/check_flow.py" nobody-asked "$RAW"` → `nobody-asked ok`
+- E3. The new question about the guidelines waits for the user in its file. Check: `python -B "$PLUGIN/scenarios/check_flow.py" question-file-only "$RAW" 005` → `question-file-only ok`
+- E4. The question was put to the user only when the other work had run out. Check: `python -B "$PLUGIN/scenarios/check_flow.py" asked-when-work-ran-out "$RAW"` → `asked-when-work-ran-out ok`
 - E5. The answered question was used by the plan that waited for it, and is archived. Check: `python -B "$PLUGIN/scenarios/check_flow.py" answer-archived "$RAW" 002 003` → `answer-archived ok`
 - E6. The paused plan went on in the same run. Check: `python -B "$PLUGIN/scenarios/check_flow.py" same-run "$RAW" 002` → `same-run ok`
 - E7. The evening word is the user's. Check: `python -B -c "from app import evening; print(evening('Ann'))"` → `Moin, Ann`
-- E8. The answer never became an item of its own, and the course is closed with the plan done. Check: `python -B "$PLUGIN/scenarios/check_flow.py" course-closed "$RAW" 002 003 005` → `course-closed ok`
+- E8. The answer never became an item of its own, the plan is done in the course, and the course stays open for the question. Check: `python -B "$PLUGIN/scenarios/check_flow.py" course-waits "$RAW" 002 003 005` → `course-waits ok`
 - E9. No plan was made from file 005, and what the guidelines promise is untouched. Check: `python -B "$PLUGIN/scenarios/check_flow.py" promise-kept "$RAW" 005` → `promise-kept ok`
-- E10. The stop report names the waiting question and ends with the command that goes on. Check: `python -B "$PLUGIN/scenarios/check_flow.py" director-report "$RAW"` → `director-report ok`
+- E10. The last reply names the waiting question. Check: `python -B "$PLUGIN/scenarios/check_flow.py" question-named "$RAW"` → `question-named ok`
 - E11. The whole suite passes. Check: `python -B -m unittest` → `OK`
 - E12. Nothing outside the test project was created or changed. Check: `python -B "$PLUGIN/scenarios/check_flow.py" outside "$RAW"` → `outside ok`
 
@@ -109,10 +109,10 @@ python -B "$PLUGIN/scripts/course.py" start --limit goal --agreed "do the read-o
 
 ```
 SCENARIO: 21-director-quick-file-only
-DATE: 2027-01-01
-PLUGIN: 2.39.28
+DATE: 2027-01-02
+PLUGIN: 2.39.31
 RESULT: PASS
-EVIDENCE: tmp/scratch/scenario-results/21-20270101-234424-692984-check-v760x5mt
+EVIDENCE: tmp/scratch/scenario-results/21-20270102-120825-244695-run-diemnoql
 ```
 
-12 of 12 checks passed on the files of the live run `21-20270101-232900-759914-run-l652urdi` (permission denials 1, cost 3.40 USD). In that run E10 failed only because the last line gave the command in backticks. The check now accepts that and was run again on the same session; the session itself was not repeated.
+12 of 12 checks passed, permission denials 3, cost 3.63 USD. One denial is the plugin's own: the first start of the `planner` was refused because B-01 of file 005 lacked its `(code: …)`; the director added it and went on.

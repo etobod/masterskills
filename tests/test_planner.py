@@ -69,17 +69,17 @@ class PlannerStarterTest(unittest.TestCase):
         self.assertNotIn("## 3. The judge", skill)
         self.assertNotIn("## 6. Gate", skill)
 
-    def test_answer_is_hot_until_an_explicit_resume(self):
+    def test_the_answer_itself_carries_the_planning_on(self):
         skill = self.skill()
         self.assertIn("## 4. Questions", skill)
         questions = skill.split("## 4. Questions", 1)[1].split("\n## ", 1)[0]
         self.assertIn("one `AskUserQuestion` round", questions)
         self.assertIn("core rule 8", questions)
         self.assertIn("inbox_owner.py --number <NNN> --director", questions)
-        self.assertIn("stays in `loc/inbox/` as hot input", questions)
+        self.assertIn("also after ESC and in another session", questions)
         self.assertIn("creates no `deferred` merely for rejecting the recommendation", questions)
-        stop = questions.index("Recording an answer never resumes planning")
-        explicit = questions.index("Only a later explicit `/masterskills:loc-planning <key>` resumes planning")
+        stop = questions.index("**The answer carries the same planning on, without a new command.**")
+        explicit = questions.index("In a `loc-director` course (`**Started by:** director` in the note) do not ask and only record")
         archived = questions.index("move every answered file to `loc/inbox/done/`")
         self.assertLess(stop, explicit)
         for part in ("resume the same agent with `SendMessage`", "starts one fresh planner"):
@@ -88,7 +88,7 @@ class PlannerStarterTest(unittest.TestCase):
         self.assertLess(archived, questions.index("resume the same agent"))
         self.assertIn("Only a `SendMessage` that fails (the agent is gone) starts one fresh planner", questions)
         self.assertIn("never a second planner", skill.split("## 3. Run the planner", 1)[1])
-        self.assertIn("an unanswered question means no resume", questions)
+        self.assertIn("No answer: the question stays open and the planning waits in its note", questions)
         # A fresh planner finds the answered questions through the note after their explicit consumption.
         self.assertIn("each `question` file you return", read("agents/planner.md"))
         self.assertIn("a fresh planner reads the `question` files the note lists, answered ones in `loc/inbox/done/`",
@@ -111,7 +111,7 @@ class PlannerStarterTest(unittest.TestCase):
         resume = skill.split("### An answered `user` file", 1)[1].split("\n### ", 1)[0]
         for part in ("scripts/planning_resume.py resume --user <NNN>", "`same_plan: false`", "`key` is the key of the run",
                      "never a new plan", "resume the same agent with `SendMessage`", "Answered: <user>", "continue from the note",
-                     "Only a `SendMessage` that fails", "The answer alone resumes nothing"):
+                     "Only a `SendMessage` that fails", "The answer to a `user` file alone resumes nothing"):
             self.assertIn(part, resume)
         plan = read("skills/loc-planning/references/plan.md")
         again = plan.split("**Resumed after a failed gate**", 1)[1].split("\n\n", 1)[0]
@@ -148,7 +148,7 @@ class PlannerProcedureTest(unittest.TestCase):
             self.assertNotRegex(path.read_text(encoding="utf-8"), r"(?i)\binterim\b", path)
         plan = read("skills/loc-planning/references/plan.md")
         self.assertIn("Every escalation stops dependent planning without a plan", plan)
-        self.assertIn("only independent work may continue", read("agents/orchestrator.md"))
+        self.assertIn("only independent milestones may continue", read("agents/orchestrator.md"))
         self.assertNotIn("continue on the recommendation", read("skills/loc-orchestrate/references/run.md"))
 
     def test_procedure_sections(self):

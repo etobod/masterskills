@@ -98,7 +98,7 @@ M2 of plan {plan}.
 {answer}
 """.rstrip() + "\n", encoding="utf-8", newline="\n")
 Path(f"loc/state/{plan}.json").write_text(json.dumps({
-    "plan": f"loc/inbox/{plan}-plan-1-easy-evening.md", "mode": "agent", "milestone": 1, "phase": "implement",
+    "plan": f"loc/inbox/{plan}-plan-1-easy-evening.md", "mode": "agent", "started_by": "user", "milestone": 1, "phase": "implement",
     "milestones": [{"id": "M1", "status": "in_progress", "start": None, "end": None},
                    {"id": "M2", "status": "pending", "start": None, "end": None}],
     "gates": {}, "deviations": [], "next_action": "Build M1.", "updated": "2026-12-12 10:00"}, indent=1), encoding="utf-8")

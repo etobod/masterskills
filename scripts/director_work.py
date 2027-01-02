@@ -4,8 +4,10 @@
     director_work.py status [--item "<item>"]...       the quicks, the current hot file, what can run and what waits
     director_work.py wait --quick NNN                  returns when no other session works on that quick any more
     director_work.py file-only --question NNN [--item "<item>"]...
+    director_work.py asked --question NNN               the blocking prompt with this question was presented
 
-`status` prints {"action", "quick", "quicks", "hot", "runnable", "held", "scopes", "unplaced", "file_only"}. The items are
+`status` prints {"action", "quick", "quicks", "hot", "runnable", "resume", "held", "present", "waiting", "scopes",
+"unplaced", "file_only"}. The items are
 those of `--item`, in the `pm`'s order, or the open ones of `## Course` in loc/PRD.md. `action`:
 
 - `wait`: another session works on `quick`; no planning or building starts meanwhile;
@@ -23,11 +25,20 @@ is closed.
 `held` names each item that waits, with the file it waits for and why: an unanswered question holds the item, and the
 plans, its `**Source:**` names; an error waiting in a `U-user` file holds what names one of its related files, or its
 overlap scope, outside `## Code context` and `## Out of scope`. A stuck file whose failing test is recorded elsewhere
-with another signature counts the same way and is itself the first item. `scopes` lists the overlap scopes, for the match
+with another signature counts the same way and is itself the first item.
+
+A paused plan (its state file has `questions` or `waits_for_plan`) also holds a plan paused later, or not started, that
+changes one of its files: what the paused plan changed and did not commit, and what its text names. The workflow's own
+records do not count, except `loc/MEMORY.md`, `loc/PATTERNS.md` or `loc/TEST-PLAN.md` named in the `## Milestones` of
+either plan. A plan with `waits_for_plan` waits until that plan is closed. `resume` names the paused plans and plannings
+with an answer not applied yet; they come first in `runnable`. `present` names the questions to ask now with a blocking
+prompt: nothing else can run and they were not asked since the last step. `waiting` names every question the course waits
+for, asked or not. `scopes` lists the overlap scopes, for the match
 only a reader can see; `unplaced` the questions whose Source names no work.
 
 `file-only` writes `Delivery: file-only` into a question while independent work can run, and is refused otherwise: then
-the question is asked at once. Nothing takes the line back during the course.
+the question is asked at once. `asked` writes `Delivery: asked` in its place; the next step of the course (`course.py
+next`) turns it back into `file-only`, so what is still unanswered is asked again when the work runs out again.
 
 Prints JSON. Exit 1 with {"error"} when refused, 2 on a bad argument.
 """
@@ -47,9 +58,14 @@ import course  # noqa: E402
 import failure_signature  # noqa: E402
 import leftover  # noqa: E402
 import quick_debug  # noqa: E402
+import snapshot  # noqa: E402
 from inbox_summary import COMMENT, SOURCE, answered, read_title  # noqa: E402
 
 FILE_ONLY = "Delivery: file-only"
+ASKED = "Delivery: asked"
+DELIVERY = re.compile(r"(?m)^Delivery:[ \t]*(file-only|asked)[ \t]*$")
+MILESTONES = re.compile(r"(?ms)^## Milestones[ \t]*$.*?(?=^## |\Z)")
+RECORDS = ("loc/MEMORY.md", "loc/PATTERNS.md", "loc/TEST-PLAN.md")  # every plan may write them as its record
 OPEN_FILE = re.compile(r"(\d{3,})-(U-)?([a-z]+)-")
 NAMED = re.compile(r"(?:\b(?:plan|quick|question|stuck|brainstorm|deferred|review|loc-planning|loc-orchestrate|loc-debug)\s+(\d{3,})\b"
                    r"|(?<![\w-])(\d{3,})-(?:U-)?[a-z]+-)", re.I)
@@ -169,8 +185,12 @@ def questions(project: Path) -> list:
     found = []
     for path, number, _, kind in inbox(project):
         if kind == "question" and not answered(text := text_of(path)):
+            delivery = DELIVERY.search(text)
+            created = course.CREATED.search(text)
             found.append({"file": name(project, path), "number": number, "title": read_title(path),
-                          "source": source_of(text), "file_only": bool(re.search(rf"(?m)^{FILE_ONLY}[ \t]*$", text))})
+                          "source": source_of(text), "created": created[1] if created else "",
+                          "file_only": bool(delivery) and delivery[1] == "file-only",
+                          "asked": bool(delivery) and delivery[1] == "asked"})
     return found
 
 
@@ -214,6 +234,91 @@ def item_file(project: Path, item: str):
     return chosen[0] if chosen else None
 
 
+# --- paused plans -----------------------------------------------------------------------------------------------------
+
+def run_state(project: Path, number: str) -> dict:
+    """The state file of a plan whose run began and is not over, or {}."""
+    try:
+        data = json.loads((project / "loc" / "state" / f"{number}.json").read_text(encoding="utf-8-sig"))
+        begun = data.get("phase") not in (None, "done") and any(m.get("start") for m in data["milestones"])
+        return data if begun else {}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
+def changed_files(project: Path, start: str) -> set:
+    """What changed since the snapshot `start` and is not committed; empty when git cannot say."""
+    try:
+        now = snapshot.snapshot(project)
+        names = [set(snapshot.git(["-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", revision, now],
+                                  project).splitlines()) for revision in (start, "HEAD")]
+        return names[0] & names[1]
+    except (RuntimeError, OSError):
+        return set()
+
+
+def own_files(text: str) -> set:
+    """The files a plan's text says it works on, without the workflow's own records."""
+    return {path for path in paths_in(UNREAD_PARTS.sub("", COMMENT.sub("", text))) if not path.startswith("loc/")
+            } | ({"loc/PRD.md"} & paths_in("\n".join(MILESTONES.findall(text))))
+
+
+def tasks_on_records(text: str) -> set:
+    return set(RECORDS) & paths_in(COMMENT.sub("", "\n".join(MILESTONES.findall(text))))
+
+
+def paused_plans(project: Path) -> list:
+    """The plans whose run waits for an answer or for another plan, the one paused first at the head."""
+    found = []
+    for path, number, _, kind in inbox(project):
+        state = run_state(project, number) if kind == "plan" else {}
+        if not (state.get("questions") or state.get("waits_for_plan")):
+            continue
+        text = text_of(path)
+        start = next((m["start"] for m in state["milestones"] if m.get("start")), "")
+        changed = {file for file in changed_files(project, start) if not file.startswith("loc/")}
+        found.append({"file": name(project, path), "number": number, "updated": str(state.get("updated")),
+                      "waits_for": numbers(str(state.get("waits_for_plan") or "")),
+                      "files": own_files(text) | changed, "records": tasks_on_records(text)})
+    return sorted(found, key=lambda plan: (plan["updated"], plan["number"]))
+
+
+def held_by_plan(path: Path, number: str, paused: list):
+    """(file, reason): the paused plan this plan must let finish first, or None."""
+    me = next((plan for plan in paused if plan["number"] == number), None)
+    for other in (me or {}).get("waits_for", ()):
+        if open_ := next((p.name for p in path.parent.glob(f"{other}-plan-*.md")), None):
+            return f"loc/inbox/{open_}", "changes its files; it goes first"
+    text = text_of(path)
+    files, records = (me["files"], me["records"]) if me else (own_files(text), tasks_on_records(text))
+    for plan in paused:
+        if plan is me:
+            return None  # the plans after this one were paused later
+        if number in plan["waits_for"]:
+            continue
+        if shared := sorted(plan["files"] & files | plan["records"] | records):
+            return plan["file"], f"a paused plan; both change {', '.join(shared)}"
+    return None
+
+
+def answers_for(project: Path, item: str, path) -> list:
+    """The answered questions of a paused plan or planning that its run has not applied yet."""
+    if not path:
+        return []
+    number = path.name.split("-", 1)[0]
+    if "-plan-" in path.name:
+        state = run_state(project, number)
+        if not state:
+            return []
+        listed = {n for q in state.get("questions") or [] if isinstance(q, dict) for n in numbers(str(q.get("file")))}
+    elif (project / "loc" / "state" / f"plan-{number}.md").is_file():
+        listed = set()
+    else:
+        return []
+    return [name(project, file) for file, its, is_u, kind in inbox(project) if kind == "question" and not is_u
+            and answered(text := text_of(file)) and (its in listed or number in numbers(source_of(text)))]
+
+
 def why_held(item: str, path, asked: list, failing: list):
     """(file, reason) of what the item waits for, or None."""
     text = text_of(path) if path else ""
@@ -241,17 +346,31 @@ def why_held(item: str, path, asked: list, failing: list):
 def sort_items(project: Path, items: list) -> dict:
     asked, failing = questions(project), errors(project)
     changed = {entry["number"] for entry in failing if entry["changed"] and not entry["waits"]}
-    runnable, held = [], []
+    runnable, held, resume = [], [], []
+    paused = paused_plans(project)
     for item in items:
         path = item_file(project, item)
+        number = path.name.split("-", 1)[0] if path else ""
         if path and re.match(r"\d+-U-", path.name):
             held.append({"item": item, "by": name(project, path), "why": "waits for the user"})
+        elif path and "-plan-" in path.name and (reason := held_by_plan(path, number, paused)):
+            held.append({"item": item, "by": reason[0], "why": reason[1]})
+        elif ready := answers_for(project, item, path):
+            resume.append({"item": item, "answers": ready})
+            runnable.append(item)
         elif reason := why_held(item, path, asked, failing):
             held.append({"item": item, "by": reason[0], "why": reason[1]})
         else:
             runnable.append(item)
-    runnable.sort(key=lambda item: not numbers(item) & changed)  # stable: the pm's order stays
-    return {"runnable": runnable, "held": held,
+    first = {entry["item"] for entry in resume}
+    runnable.sort(key=lambda item: (item not in first, not numbers(item) & changed))  # stable: the pm's order stays
+    agreed = course.fields(section(project)).get("Agreed", "")[:16]
+    holding = {entry["by"] for entry in held}
+    waiting = [q for q in asked if q["file"] in holding
+               or ((q["file_only"] or q["asked"]) and agreed and q["created"] >= agreed)]
+    return {"runnable": runnable, "resume": resume, "held": held,
+            "present": [] if runnable else [q["file"] for q in waiting if not q["asked"]],
+            "waiting": [q["file"] for q in waiting],
             "scopes": [{"file": e["file"], "scope": e["scope"]} for e in failing if e["scope"]],
             "unplaced": [q["file"] for q in asked if not numbers(q["source"])],
             "file_only": [q["file"] for q in asked if q["file_only"]]}
@@ -269,6 +388,11 @@ def status(project: Path, items: list = None) -> dict:
         result["error"] = quick["error"]
     if action == "ask":
         result["questions"] = quick["questions"]
+        mine = [q for q in questions(project) if q["number"] in quick["questions"]]
+        result["present"] = [q["file"] for q in mine if not q["asked"]]
+        result["waiting"] += [q["file"] for q in mine if q["file"] not in result["waiting"]]
+    elif action != "work":
+        result["present"] = []
     if action != "work":
         result["held"] = [{"item": item, "by": quick["file"], "why": "a quick run comes first"}
                           for item in result["runnable"]] + result["held"]
@@ -306,6 +430,35 @@ def wait(project: Path, number: int) -> dict:
         time.sleep(INTERVAL)
 
 
+def deliver(path: Path, line: str) -> None:
+    """Write how the question reaches the user, in place of what the file says now."""
+    text = text_of(path)
+    if DELIVERY.search(text):
+        new = DELIVERY.sub(line, text, count=1)
+    else:
+        head = re.search(r"(?m)^\*\*(?:Recommended by|Source):\*\*[^\n]*\n(?!\*\*)", text)
+        if not head:
+            raise quick_debug.Refused(f"{path.name} has no **Source:** line")
+        new = f"{text[:head.end()]}{line}\n{text[head.end():]}"
+    if new != text:
+        quick_debug.write(path, new)
+
+
+def asked_now(project: Path, number: int) -> dict:
+    question = next((q for q in questions(project) if int(q["number"]) == number), None)
+    if not question:
+        raise quick_debug.Refused(f"no unanswered question {number} in loc/inbox/")
+    deliver(project / question["file"], ASKED)
+    return {"question": question["file"], "delivery": "asked"}
+
+
+def put_aside_again(project: Path) -> None:
+    """A step starts: what was asked and is not answered yet is asked again when the work runs out."""
+    for question in questions(project):
+        if question["asked"]:
+            deliver(project / question["file"], FILE_ONLY)
+
+
 def file_only(project: Path, number: int, items: list) -> dict:
     question = next((q for q in questions(project) if int(q["number"]) == number), None)
     if not question:
@@ -313,13 +466,7 @@ def file_only(project: Path, number: int, items: list) -> dict:
     now = status(project, items)
     if not now["runnable"]:
         raise quick_debug.Refused("no independent work can run: ask the question now, with a blocking prompt")
-    path = project / question["file"]
-    if not question["file_only"]:
-        text = text_of(path)
-        head = re.search(r"(?m)^\*\*(?:Recommended by|Source):\*\*[^\n]*\n(?!\*\*)", text)
-        if not head:
-            raise quick_debug.Refused(f"{path.name} has no **Source:** line")
-        quick_debug.write(path, f"{text[:head.end()]}{FILE_ONLY}\n{text[head.end():]}")
+    deliver(project / question["file"], FILE_ONLY)
     return {"question": question["file"], "delivery": "file-only", "next": now["runnable"][0]}
 
 
@@ -332,6 +479,7 @@ def main() -> int:
     only = commands.add_parser("file-only")
     only.add_argument("--question", type=int, required=True, metavar="NNN")
     only.add_argument("--item", action="append", default=[])
+    commands.add_parser("asked").add_argument("--question", type=int, required=True, metavar="NNN")
     args = parser.parse_args()
     project = args.project.resolve()
     try:
@@ -339,6 +487,8 @@ def main() -> int:
             result = status(project, args.item)
         elif args.command == "wait":
             result = wait(project, args.quick)
+        elif args.command == "asked":
+            result = asked_now(project, args.question)
         else:
             result = file_only(project, args.question, args.item)
     except quick_debug.Refused as error:

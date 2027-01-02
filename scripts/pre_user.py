@@ -13,7 +13,7 @@ The user gets only what nothing and nobody else can settle: first the sources, t
     pre_user.py open  --matter "<the question>" --looked "<where you looked>"
 
     open takes also:
-    --when end          nothing waits for it: it is checked once, with the others, at the end of the plan
+    --when end          nothing waits for it: it is checked with the others, once, at the end of the stage
     --reserved <what>   always the user's: Goal, Core idea, Scenarios, Priorities, a recorded decision,
                         removing what the user accepted, a Pick. The check only makes sure that the
                         question is needed, clear and has a sensible recommendation.
@@ -44,7 +44,9 @@ date: never defend it or work around it. It is asked at once, without this check
 `context` in the output is the question file's Context. A source can be checked (`file:line`, a URL, a command in
 backticks). "Another way would be better" is no fact: it challenges the decision, which stands.
 
-    pre_user.py package --store <file>    the end of the plan, once: the matters that waited for it
+    pre_user.py package --store <file>    the end of a stage: the matters that waited for it. In a plan the stages are
+                                          the milestones (before the review), the review (before loc-qa), loc-qa
+                                          (before its verdict) and its supplement (before the plan closes)
     pre_user.py show --store <file>       the whole history, e.g. on a resume
 
 `next` in the output says what follows, and `next_action` how: `architect`, `judge`, `wait_end`,
@@ -114,7 +116,7 @@ def line(record: dict) -> str:
 def action(record: dict) -> str:
     what, rounds, matter = step(record), record["rounds"], record["matter"]
     if what == "wait_end":
-        return "Go on. At the end of the plan `package` gives it to the architect and the judge with the others."
+        return "Go on. At the end of this stage `package` gives it to the architect and the judge with the others."
     if what == "architect":
         text = f"Give the architect (Decide) \"{matter}\", where you looked, the options with cost and your recommendation"
         if record.get("reserved"):
@@ -177,7 +179,7 @@ def due(records: list, matter: str, what: str) -> dict:
     if now == what:
         return record
     raise Refused({"architect": "the architect first, then the judge", "judge": "the judge has not checked the last answer",
-                   "wait_end": "it waits for the end of the plan: run `package` there"}.get(
+                   "wait_end": "it waits for the end of this stage: run `package` there"}.get(
                        now, f"the check of this matter is over: {record['next_action']}"))
 
 
@@ -194,8 +196,6 @@ def do_open(records: list, matter: str, args) -> dict:
     if args.kind == "look":
         fields["no_test"] = needed(args.no_test, "--no-test: why no test or screenshot that can be run here settles it; "
                                                  "one that can is run first")
-    if args.when == "end" and any(r.get("released") for r in records):
-        raise Refused("the end of the plan is checked once: open it with --when now")
     if args.reserved:
         fields["reserved"] = args.reserved
     return new(records, matter, args.kind, when=args.when, **fields)
@@ -256,7 +256,7 @@ def do_changed(records: list, matter: str, args) -> dict:
 def package(records: list) -> dict:
     waiting = [r for r in records if step(r) == "wait_end"]
     if not waiting:
-        raise Refused("nothing waits for the end of the plan, or it was already checked")
+        raise Refused("nothing waits for the end of this stage")
     for record in waiting:
         record["released"] = True
         record["next_action"] = action(record)

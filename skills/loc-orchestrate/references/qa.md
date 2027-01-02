@@ -42,10 +42,10 @@ When every review of §2 has reported, give each finding a category and a verdic
 
 - `fix`;
 - `enough`;
-- `challenges D-NN`;
+- `challenges D-NN` (`references/gates.md`, "A challenged decision");
 - `fix` with a new criterion: a real defect that breaks no criterion. Keep it as `**Criterion:**` in the finding (§4), not in the plan: `loc-qa` adds it there when its own tests miss the defect.
 
-`question` (no document settles it): `pre_user.py` first (core rule 3), the judge's text as the recommendation; `ask_user`: its `question` file, and the finding goes into the list (§4) as `waiting for question`. Dependent work waits for its answer; only independent work may continue.
+`question` (no document settles it): `pre_user.py` first (core rule 3), the judge's text as the recommendation; `ask_user`: its `question` file, into the state's `questions`, and the finding goes into the list (§4) as `waiting for question`.
 
 ## 4. The findings file
 
@@ -63,9 +63,15 @@ Fix nothing here. Write **every** finding, whatever its verdict, into `loc/state
 **Evidence:** `export.py:41` returns before the header is written; confirmed
 ```
 
-`**Status:**` is `open` for a `fix` and `closed` for `enough` and `challenges D-NN`. Each `enough` becomes a review note too, gate `review` (`references/gates.md`).
+`**Status:**` is `open` for a `fix` and `closed` for `enough`. Each `enough` becomes a review note too, gate `review` (`references/gates.md`).
 
 Then the gate `review` gets `rounds: 1`, `passed: true` and `"findings": "loc/state/<NNN>-findings.md"`. A report lost for good (§2): `passed` is `false`, with `left`; a finding the `judge` never weighed is `open` with the verdict `none — never judged`.
+
+**A question from the review is asked before `loc-qa` starts**, a challenged decision too: write the whole list, set `next_action`, and stop `waiting: questions` (`references/run.md` §4). The answer goes into its finding:
+
+- it requires a change: `**Verdict:** fix — <the answer>, question <NNN>`, status `open`; `loc-qa` carries it out like any `fix`, also when no test can check it;
+- it requires none: `**Verdict:** enough — <the answer>, question <NNN>`, status `closed`;
+- it says what the plan must do: also a line `- AC-NN: … (added in run)` in the plan's `## Acceptance criteria`, in words that do not name the finding: `loc-qa` tests it without seeing the review.
 
 `loc-qa` gives each finding its outcome, and `check_state.py` refuses `journal` and `done` while one is `open`.
 
@@ -80,10 +86,14 @@ Then the gate `review` gets `rounds: 1`, `passed: true` and `"findings": "loc/st
 - runs the other tests the change can break; they no longer change the verdict;
 - records what is left.
 
-Its prompt is that line alone: never tell it what the review found or where that is written, or its tests are written for the bugs instead of the behaviour.
+Its prompt is that line alone: never tell it what the review found, where that is written or which question came from it, or its tests are written for the bugs instead of the behaviour.
 
-It returns the verdict and each criterion `met`, `not met` or `for a person`. Record the gate `qa` from it: `rounds` its rounds, `passed` true on APPROVED, `left` the file it named. A finding `waiting for question`: add its file to the state's `questions`. One still `open` after its report: run `loc-qa` again, once; it goes on from the list. Still `open`: `leftover.py --part errors` and status `left`. Never run its steps yourself, and never review its changes.
+It returns the verdict and each criterion `met`, `not met` or `for a person`. Record the gate `qa` from it: `rounds` its rounds, `passed` true on APPROVED, `left` the file it named. **`Status: waiting: questions`** instead of a verdict: add each file it names to the state's `questions`, no gate `qa` yet, and report the same. After the answers run `loc-qa` again with the same line: it goes on from its saved state, its rounds kept. A finding still `open` after its report: run `loc-qa` again, once; it goes on from the list. Still `open`: `leftover.py --part errors` and status `left`. Never run its steps yourself, and never review its changes.
 
-**What nothing waited for**, once, after `loc-qa`: each thing to look at, a criterion `for a person` included, and each question no work waited on is opened with `pre_user.py open --when end`; then `pre_user.py package` gives them all to the `architect` and the `judge` in one call each. A test or screenshot that can settle one is run first. What stays: a `question` file, or `leftover.py --part look --text "<where> — <what to look at>; evidence: <…>; no test: <why>; suggest: <the steps>"`.
+A question that comes up after the verdict goes into `questions` too and is asked before the plan closes; its answer never changes the verdict.
+
+## 6. What nothing waited for
+
+Each thing to look at and each question no work waits on is opened with `pre_user.py open --when end` and checked with the others of its stage, once: the milestones' before the review starts, the review's before `loc-qa` starts; `loc-qa` checks its own before its verdict, and what comes up after it you check before the plan closes. `pre_user.py package` gives them all to the `architect` and the `judge` in one call each. A test or screenshot that can settle one is run first. What stays: a `question` file, added to `questions`, or `leftover.py --part look --text "<where> — <what to look at>; evidence: <…>; no test: <why>; suggest: <the steps>"`.
 
 `suite review due` from QA: name it in your report with `/masterskills:loc-review tests`; never start it: only the user does.

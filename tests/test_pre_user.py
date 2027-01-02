@@ -126,12 +126,12 @@ class PreUserTest(StoreCase):
         for path in ("scripts/pre_user.py", "agents/judge.md", "agents/architect.md"):
             self.assertNotRegex(read(path), r"(?i)\binterim\b")
 
-    # ---- the end of a plan
+    # ---- the end of a stage
 
     def test_matters_nothing_waits_for_are_checked_together_once(self):
         self.assertEqual(self.opened("--when", "end")["next"], "wait_end")
         self.opened("--when", "end", matter="second")
-        self.assertIn("end of the plan", self.refused("architect", "--answer", "x", "--source", "y"))
+        self.assertIn("end of this stage", self.refused("architect", "--answer", "x", "--source", "y"))
         data = self.run_script("package")
         self.assertEqual((data["code"], data["matters"]), (0, [MATTER, "second"]))
         self.assertEqual(data["next"], "architect")
@@ -139,8 +139,10 @@ class PreUserTest(StoreCase):
         self.answered(matter="second")
         self.assertEqual(self.step("judge", "--agree", "Goal 1", matter="second")["next"], "apply")
         self.assertEqual(self.run_script("package")["code"], 1)
-        self.assertIn("once", self.refused("open", "--looked", LOOKED, "--when", "end", matter="third"))
-        self.assertEqual(self.opened(matter="third")["next"], "architect")
+        # Each stage of a plan has its own check: the milestones, the review, loc-qa, its supplement.
+        self.assertEqual(self.opened("--when", "end", matter="third")["next"], "wait_end")
+        data = self.run_script("package")
+        self.assertEqual((data["code"], data["matters"]), (0, ["third"]))
 
     def test_a_test_or_a_screenshot_settles_a_look_first(self):
         self.assertIn("--no-test", self.refused("open", "--looked", LOOKED, "--kind", "look", matter="the colours"))

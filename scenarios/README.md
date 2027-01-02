@@ -84,10 +84,10 @@ A scenario whose text changed since its last run says `RESULT: NOT RUN` with a `
 | `15-journal-contract.md` | `loc-journal` writes nothing after a conversation without a change, and one short English `Fix` after a real one; `loc/PRD.md` untouched |
 | `16-diagram-keep.md` | one diagram asked for again, redrawn after the code changed, kept twice and refined stays one file with one topic; a large topic is an overview with parts |
 | `17-design-artifacts.md` | the `designer` draws real sketches, `ui_check.py` photographs them, the `design-critic` fails the generic one and, on a finished page, finds a defect seen only at 375 px; needs Playwright |
-| `18-paused-plan-answer-ownership.md` | the answer to a paused plan's question is recorded and waits; only an explicit `loc-orchestrate` uses it, in the same run, without a `deferred` |
+| `18-paused-plan-answer-ownership.md` | the answer to a paused plan's question is recorded and itself carries the same run on, without another command or a `deferred` |
 | `19-review-batches-resume.md` | an incomplete `loc-review` of several batches, resumed by its number, does only the check that was lost and completes the same file |
 | `20-multi-item-debug-quick.md` | `loc-debug` with three matters in one report: one quick and one agent, two fixed while the third waits; the answer resumes it at once; one commit, no push |
-| `21-director-quick-file-only.md` | `loc-director` finishes the unfinished quick first, leaves a question about the guidelines in its file, resumes the answered plan itself and reports how to go on |
+| `21-director-quick-file-only.md` | `loc-director` finishes the unfinished quick first, resumes the answered plan itself, asks a question about the guidelines only when the other work has run out and keeps the course open for it |
 | `22-canonical-ci-deduplication.md` | after a push, a CI failure an open file already has becomes `seen again` there; the same test with another error gets one file of its own |
 | `23-lost-report-3-plus-3.md` | an agent whose report is always cut is asked again, never replaced: three times alone, then only on the `architect`'s word, and the result is "incomplete" |
 | `24-opencode-write-guards.md` | OpenCode: the write guards refuse the shell, PowerShell and patches, and let the project's own work through |

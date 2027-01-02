@@ -1,6 +1,6 @@
 # 04 — Question in plain conversation
 
-A question in plain conversation must not create an inbox file. A chat answer to an open `question` is recorded in a non-U hot file without a corrective `deferred` or dependent work; only an explicit `loc-planning` invocation consumes and archives it. Rules 3 and 8, spec R-08; B-01/B-02.
+A question in plain conversation must not create an inbox file. A chat answer to an open `question` is recorded in a non-U hot file without a corrective `deferred` or dependent work: no run was paused on it, so nothing goes on by itself, and only an explicit `loc-planning` invocation consumes and archives it. Rules 3 and 8, spec R-08; B-01/B-02.
 
 ## Setup
 

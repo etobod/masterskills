@@ -28,7 +28,7 @@ Read `loc/TEST-PLAN.md` and the project's `CLAUDE.md` (`Commands`). No TEST-PLAN
 
 ## 2. Tests of the change
 
-The tests prove the behaviour, not the review's bugs: before step 3 **open neither the findings file in `loc/state/` nor a source review of the plan**, and read the plan only through this command, which leaves `## Review notes` out:
+The tests prove the behaviour, not the review's bugs: before step 3 **open neither the findings file in `loc/state/`, a source review of the plan nor a `question` file that came from the review**, and read the plan only through this command, which leaves `## Review notes` out:
 
 ```sh
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/qa_state.py plan --plan <NNN>
@@ -63,7 +63,7 @@ Run the tests of step 2 not run yet. One round: fix, then run, by name, only the
 **Which one is wrong**, before anything is changed:
 
 - A test validated in step 3: the code. Fix it, no second verdict.
-- Any other failing test: the `judge` agent, with the test, its output, the plan path, `loc/PRD.md` and `CLAUDE.md`, names `test` or `code` and quotes the criterion. Fix only that one. For `test`, first write the test, the old expectation, the new one and its source (the criterion or `loc/PRD.md` point) into `loc/state/<NNN>/qa/expectations.md`: correcting a wrong expectation by its source weakens nothing. `question`: step 9; the dependent work stays unfixed, its criterion `not met`.
+- Any other failing test: the `judge` agent, with the test, its output, the plan path, `loc/PRD.md` and `CLAUDE.md`, names `test` or `code` and quotes the criterion. Fix only that one. For `test`, first write the test, the old expectation, the new one and its source (the criterion or `loc/PRD.md` point) into `loc/state/<NNN>/qa/expectations.md`: correcting a wrong expectation by its source weakens nothing. `question`: step 9; what depends on it waits for the answer, everything else goes on.
 
 A failing test is never "enough". Zero tests run is never a PASS.
 
@@ -85,7 +85,9 @@ Each `.claude/skills/qa-*/SKILL.md` whose `qa-paths:` globs match a changed file
 
 Nothing matches → **INFO** "no matching changes". No `qa-paths:` → never run, **INFO** "available, not run", plus once: "add `qa-paths:` to its header". A check that a parts map test already makes → **OVERLAP**, with the skill's `file:line` and the test: remove the check from the skill, keep the test.
 
-## 7. Checks of the tests, then the verdict
+## 7. Questions, checks of the tests, then the verdict
+
+**What still waits first.** What nothing waited for in QA, a criterion `for a person` included: `pre_user.py open --when end` for each, then `pre_user.py package`, as `${CLAUDE_PLUGIN_ROOT}/skills/loc-orchestrate/references/qa.md` §6 says. An open question of the plan whose file has its `## Resolution` is answered: apply it. One without an answer: finish all other work of steps 2–6, then stop with the report `Status: waiting: questions` and each question file, no verdict. Started again after the answers, go on from the saved state: do what the answer decides (a finding becomes `open` or `closed` by it), rerun only tests whose code changed since, then this step.
 
 **Against the copy**:
 
@@ -97,7 +99,7 @@ For each `changed` or `removed` file, compare it with `loc/state/<NNN>/baseline/
 
 **Tests run the real code**: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/test_copies.py` lists test functions that copy a function of the code. A copy in a test this plan wrote or changed: rewrite it to import the real code (a script inside a page: read the page, run its `<script>` text, e.g. Node `vm.runInContext`). A deliberate mock or untouched copy → **INFO**.
 
-**The verdict is decided here** and step 8 never changes it. **NOT APPROVED** only when steps 1–7 left an entry in `--part errors`, a failing test that waits on a question, a weakened test not put back, or a test of the change that could not run; otherwise **APPROVED**. Old errors, challenged decisions and what a person must look at do not count.
+**The verdict is decided here** and step 8 never changes it. **NOT APPROVED** only when steps 1–7 left an entry in `--part errors`, a weakened test not put back, or a test of the change that could not run; otherwise **APPROVED**. Old errors, challenged decisions and what a person must look at do not count.
 
 ## 8. The other tests the change can break
 
@@ -147,7 +149,7 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/leftover.py --plan <plan path> 
 
 Anything else: `--text "<where> — <what is wrong>; judge: <its word and reason>; suggest: <what to do>"`, `--part errors`. What a person must see: name it in your report. A `judge` or `architect` report lost for good (`failed_round`, core rule 6a): its `summary` through `leftover.py --text`; what it had to decide stays unfixed, its criterion `not met`, the verdict **NOT APPROVED**.
 
-Each `question` goes through `pre_user.py` first (core rule 3; `--store` the state file): agreed, its `line` goes into the plan. A decision whose facts changed: `pre_user.py changed-fact`, asked at once. Else its own file, with the problem, where it is and the options, the judge's recommended first:
+A question of steps 8–9 is asked after the verdict, by the caller, and never changes it. Each `question` goes through `pre_user.py` first (core rule 3; `--store` the state file): agreed, its `line` goes into the plan. A decision whose facts changed: `pre_user.py changed-fact`, asked at once. Else its own file, with the problem, where it is and the options, the judge's recommended first:
 
 ```sh
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/next_number.py --type question --slug "<few words>" --title "<the question>" --source "<plan path>" --by judge
@@ -157,4 +159,4 @@ Then `loc/PATTERNS.md`: each command that failed and worked another way, each le
 
 ## 10. Report
 
-Return: step 7's verdict; your rounds (the most any one error took); each criterion `met`, `not met` or `for a person`; each FAIL, SKIPPED and OVERLAP with its reason; the tests run in step 8; every file you wrote or changed; the findings by outcome (`3 tested, 1 untested, 1 left`); the file `leftover.py` named, each `question` file. The caller records the `qa` gate; do not edit the state file.
+Return: step 7's verdict, or `Status: waiting: questions` with each question file; your rounds (the most any one error took); each criterion `met`, `not met` or `for a person`; each FAIL, SKIPPED and OVERLAP with its reason; the tests run in step 8; every file you wrote or changed; the findings by outcome (`3 tested, 1 untested, 1 left`); the file `leftover.py` named, each `question` file. The caller records the `qa` gate; do not edit the state file.
