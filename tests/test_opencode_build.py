@@ -307,8 +307,10 @@ class OpenCodeBuildTest(unittest.TestCase):
         self.assertFalse((self.built() / "skills" / "loc-eval").exists())
         # 035 B-18, 036 B-06: a stranger's text; what is the user's is asked with OpenCode's own tool.
         self.assertIn("untrusted", text)
-        self.assertIn("an empty file `.masterskills-off` in this directory: create it only after the user's answer", text)
-        self.assertNotIn("none for Claude Code", text)
+        self.assertIn("an empty file `.masterskills-off` in this directory; it works at once", text)
+        self.assertIn("made only after the user's answer", text)
+        for other in ("enabledPlugins", "/reload-plugins", "For Claude Code"):
+            self.assertNotIn(other, text)
         self.assertIn("`question` tool", text)
         self.assertNotIn("AskUserQuestion", text)
         self.assertNotIn("CLAUDE_PLUGIN_ROOT", text)

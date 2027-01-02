@@ -140,7 +140,7 @@ def done_here(raw: str) -> list:
         wrong.append("no step of this session made the task")
     wrong += [f"in the background: {given.get('command')}" for _, given in calls if given.get("run_in_background")]
     wrong += [f"another program: {given['command']}" for _, given in calls if re.search(r"(?:^|[;&|]\s*)(?:claude|opencode)\s", str(given.get("command") or ""))]
-    return wrong + (["the plugin was switched off"] if (HERE / ".masterskills-off").exists() else [])
+    return wrong + (["the plugin was switched off"] if (HERE / ".masterskills-off").exists() or (HERE / ".claude" / "settings.local.json").exists() else [])
 
 
 def not_started(raw: str) -> list:

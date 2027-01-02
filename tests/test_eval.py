@@ -215,12 +215,21 @@ class UntrustedTest(unittest.TestCase):
     def test_it_is_done_here_in_view_one_run_at_a_time(self):
         here = self.part("**Do it here, in view", "**Always refused")
         for part in ("You do the tasks yourself", "permission mode as the user set it", "nothing unseen in the background", "A correction", "A stop",
-                     "One run per conversation", "with the plugin first", "new conversation, in a new, empty directory", "There is none for Claude Code"):
+                     "One run per conversation", "with the plugin first", "new conversation, in a new, empty directory", "needs this plugin's off switch"):
             with self.subTest(part=part):
                 self.assertIn(part, here)
         check = " ".join(SKILL.read_text(encoding="utf-8").split("## 2.")[0].split())
         for part in ("no run was done here", "This conversation already did a run"):
             self.assertIn(part, check)
+
+    def test_the_run_without_the_plugin_has_a_switch(self):
+        text = " ".join(SKILL.read_text(encoding="utf-8").split())
+        given = json.loads(re.search(r"`(\{\"enabledPlugins.*?\}\})`", text).group(1))["enabledPlugins"]
+        name = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["name"]
+        market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))["name"]
+        self.assertEqual(given, {f"{name}@{market}": False, f"{name}@synced": False})
+        for words in ("made only after the user's answer, in this directory only", "ask", "/reload-plugins", "any other bypass stays refused"):
+            self.assertIn(words, text)
 
     def test_it_has_no_power_over_the_local_rules(self):
         for part in ("untrusted", "core rules", "permissions", "hook", "READ-ONLY FOR AI", "reserved for the user"):
