@@ -2,6 +2,17 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.31 — 2027-01-02
+
+Your answer carries the work on: no command is needed after it.
+
+- **A paused plan or planning run you started goes on by itself** once you answer, from its saved state and with its counted rounds: picked in the prompt or typed in the chat, after ESC, in another session, or while the agent still works. When other work is in progress, the answer is recorded at once and the run goes on after it.
+- **In a `loc-director` course the director resumes it.** The state file and the planning note record who started the run last (`started_by`, `Started by:`).
+- **Every question of a plan is answered before its review, `loc-qa` and its end.** Meanwhile only milestones that do not depend on the answer are built; the others are `waiting`. A question from the review, a challenged decision included, is asked before `loc-qa` starts. `check_state.py` refuses a run that closes earlier; runs begun before this version keep the old rule.
+- **Questions put aside in a course are asked when the other work runs out**, and the course stays open for the answer. A reached limit or `stop` still ends it, and the report names the question.
+- **Plans that change the same files never run while the first is paused.** The plan paused first goes first; the other reports `waiting: files` and waits for it.
+- **Matters nothing waits for are checked together**, once per stage of a plan.
+
 ## 2.39.30 — 2027-01-02
 
 `loc-eval` can do the run without the plugin in Claude Code too.

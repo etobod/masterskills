@@ -130,7 +130,7 @@ class RunTest(unittest.TestCase):
         findings = read("skills/loc-qa/references/findings.md")
         steps = [skill.index(f"## {n}. {name}") for n, name in
                  ((3, "Validate the tests"), (4, "Run the tests of the change"), (5, "Review what no test"), (6, "The project's `qa-*` skills"),
-                  (7, "Checks of the tests, then the verdict"), (8, "The other tests"), (9, "What is left"), (10, "Report"))]
+                  (7, "Questions, checks of the tests, then the verdict"), (8, "The other tests"), (9, "What is left"), (10, "Report"))]
         self.assertEqual(steps, sorted(steps))
         self.assertIn("No code is fixed here.", findings)
         self.assertIn("rewrite the test, never the code, and run it again, by the golden rule", findings)
@@ -215,8 +215,8 @@ class JudgeTest(unittest.TestCase):
             self.assertIn(part, judge)
         qa = read("skills/loc-orchestrate/references/qa.md")
         # 024 B-54: a question blocks dependent work; it never applies the recommended text.
-        self.assertIn("Dependent work waits for its answer; only independent work may continue.", qa)
-        self.assertIn("the dependent work stays unfixed", read("skills/loc-qa/SKILL.md"))
+        self.assertIn("**A question from the review is asked before `loc-qa` starts**", qa)
+        self.assertIn("what depends on it waits for the answer, everything else goes on", read("skills/loc-qa/SKILL.md"))
 
 
 class ReworkFrameTest(unittest.TestCase):

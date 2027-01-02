@@ -23,7 +23,7 @@ An unfinished `loc-debug` run comes before the table and any next step. Run `sh 
 - `wait`: another session works on it: no planning, no building. Run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/director_work.py wait --quick <NNN>` in the background; when it ends, ask again.
 - `resume`: `loc-debug <NNN>` before any other work, written with `course.py next` when a course is open. `"owner": "this session"` and its `debugger` still runs here: wait for its report instead.
 - `escalate`, or the resumed run crashed or cannot go on: `references/quick.md`.
-- `ask`: ask `questions` now; the answer resumes the quick.
+- `ask`: ask `present` now (§3 step 6); the answer resumes the quick.
 - `work`: go on.
 
 A quick is never moved to `done/` unfinished, nor counted as done.
@@ -51,11 +51,12 @@ A quick is never moved to `done/` unfinished, nor counted as done.
 Repeat, never asking to continue:
 
 1. Ask `director_work.py status` (§1) and take the first of `runnable`. Then run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/course.py next --text "<the step, e.g. loc-orchestrate 084>"`, so a cut run resumes there; an `error` (a limit) stops. Show its `banner` unchanged, alone on a line.
-2. Route answered non-U `question`/`user` by `**Source:**`: a `**Source:**` plan with active state (`phase` other than `done`) merges into the existing `loc-orchestrate <plan NNN>` item; only a later explicit `loc-orchestrate <NNN>` resumes the paused plan; a closed plan or no active plan goes to `loc-planning <NNN>`; only a later explicit `loc-planning <key>` resumes from its note when one exists. It never adds a second item for the same answer. Run the routed skill; each plan with a **new** agent. `loc-planning` that stopped on a `PRD:` or `Pick:` question wrote no plan: skip step 3; it and the plans from its input wait on that `U` file until answered; the rest goes on.
+2. Run its skill; each plan with a **new** agent. An answered non-U `question`/`user` goes by its `**Source:**`: a paused plan or planning (`resume` names it) goes on with `loc-orchestrate <NNN>` or `loc-planning <key>`, its own item, before any new one except a quick, and is no new step; a closed plan or none: `loc-planning <NNN>`. Never a second item for one answer.
+   The skill reports `Status: waiting: …`: skip step 3, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/course.py pause --item "<item>"`, then step 6 per question. `waiting: files — <plan>`: it goes on after that plan is closed.
 3. Run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/course.py done --item "<item>"`. One finished item is one step of the cap (agreed items + 10, or the user's `--cap`), planned, built or debugged; a resumed item counts once, a new file raises no cap.
 4. New inbox files: a course's `stuck` file goes in at once, without asking (one more plan; failing again, it leaves a `U` file). The architect (Route) says what others need; within the limit, add them with `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/course.py add --item "<item>" --source "<file> (<the plan that made it>)"`; `pm` orders them. Rejecting a recommendation alone creates no `deferred`.
-5. `held` names what waits and for which file: the items of an open question, and those that touch the `related files` or `overlap scope` of an error in a `U` file. A line of `## Code context` alone holds nothing back. Weigh `scopes` and `unplaced` against the item yourself: the script sees only equal words. A `seen again` line is no work; another `signature` is a new problem, handed over before the items it touches.
-6. A new `U` question, whichever skill made it: with an independent item in `runnable`, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/director_work.py file-only --question <NNN> --item "<item>"` (each item) instead of asking, and go on; it is never asked in the chat during this course, also when that work runs out. Refused: ask it now, and wait. A recommendation is never carried out as an interim.
+5. `held` names what waits and for which file: the items of an open question, a plan that changes a file of a plan paused before it (never run it meanwhile), and those that touch the `related files` or `overlap scope` of an error in a `U` file. A line of `## Code context` alone holds nothing back. Weigh `scopes` and `unplaced` against the item yourself: the script sees only equal words. A `seen again` line is no work; another `signature` is a new problem, handed over before the items it touches.
+6. A new `U` question, whichever skill made it: with an independent item in `runnable`, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/director_work.py file-only --question <NNN> --item "<item>"` (each item) instead of asking, and go on. Refused, or `runnable` is empty: ask every question of `present` now from its file, in one `AskUserQuestion` round, recommended first, right after `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/director_work.py asked --question <NNN>` for each. The course stays open and waits, also after ESC. Record an answer, picked or typed, at once as core rule 8 says; then step 1, when your current item ends or pauses. A recommendation is never carried out as an interim.
 7. Read user messages; check stop rules.
 
 Follow the architect's ruling, marking it `(architect, <date>)`; a matter beyond its competence becomes a `question` with `U` and waits.
@@ -65,11 +66,11 @@ Follow the architect's ruling, marking it `(architect, <date>)`; a matter beyond
 Stop only when:
 
 - every item is done (with `goal`, also what they produced, within the limit);
-- what is left waits for the user (`U` files; an open `PRD:` question named as the cause), and nothing else can go on;
+- what is left waits for the user in something other than a question of this course (a `U-user` file). Only questions left: ask them (§3 step 6) and wait, never stop;
 - `course.py` refuses a stuck file: it waits in the stuck list; go on with the rest;
 - the Stop hook or `course.py next` says the time limit or step cap is reached: finish the started step first.
 
-Then `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/course.py stop --reason "<which rule>"` and the stop report; add `--ended` when the started step waits for the user. It is refused while a quick can go on or a handed-over file lacks its facts: do that first. After a limit or the user's stop an unfinished quick is first in the next course.
+Then `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/course.py stop --reason "<which rule>"` and the stop report; add `--ended` when the started step waits for the user. It is refused while a quick can go on, a question of the course waits or a handed-over file lacks its facts: do that first. After a limit or the user's stop an unfinished quick is first in the next course.
 
 ## 5. Stop report
 
@@ -84,6 +85,6 @@ Hot file: loc/inbox/075-quick-export.md
 Resume: /masterskills:loc-director
 ```
 
-Take `Quick` and the hot file from `course.py status`. A `Delivery: file-only` question goes under `Left` with its path: name it, never ask it.
+Take `Quick` and the hot file from `course.py status`. A limit or "stop" ends the course also while a question waits: it goes under `Left` with its path.
 
 Name every option by file, letter and content. The resume command comes last, always.

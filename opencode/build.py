@@ -84,8 +84,8 @@ WORDS = {
     "after that: stop it and count the round as failed":
         "run it again, once, with the timeout `1800000` ms, never with `&` or a detached start. Killed again: count the "
         "round as failed",
-    "Before a milestone becomes `done` or `stuck`, before the review and every stop or report, stop every background "
-    "command you started that still runs.":
+    "Before a milestone becomes `done`, `stuck` or `waiting`, before the review and every stop or report, stop every "
+    "background command you started that still runs.":
         "There are no background commands: the timeout ends a command with everything it started.",
     "Stop your background commands (**Long commands**), mark": "Mark",
     "stop your background commands (**Long commands**), record": "record",

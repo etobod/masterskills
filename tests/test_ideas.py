@@ -53,7 +53,7 @@ class FrameDraftFlowTest(unittest.TestCase):
         ask = read("skills/loc-planning/references/prd.md").split("## 3. A question to the user", 1)[1].split("\n## ", 1)[0]
         # The behaviour itself: scenarios/11-what-the-user-accepted.md.
         for part in ("at most three plain sentences", "then the question itself", "Never the wording of an entry",
-                     "After the answer: /masterskills:loc-planning <key>"):
+                     "After the answer: planning <key>"):
             self.assertIn(part, ask)
         basis = read("skills/loc-planning/references/prd.md").split("## 2.", 1)[1].split("\n## ", 1)[0]
         self.assertIn("`Priorities` or `Decisions`", basis)
@@ -75,8 +75,7 @@ class FrameDraftFlowTest(unittest.TestCase):
         self.assertIn("An answered `PRD:` or `Pick:` question whose `**Source:**` names another inbox file is planned from that file.", skill)
         self.assertIn("3. **An open `PRD:` or `Pick:` question about this input** (its `**Source:**`): go to §4 with it.", skill)
         self.assertIn('--source "<input file>"', read("skills/loc-planning/references/prd.md"))
-        self.assertIn("it and the plans from its input wait on that `U` file until answered",
-                      read("skills/loc-director/SKILL.md"))
+        self.assertIn("Never a second item for one answer.", read("skills/loc-director/SKILL.md"))
 
 
 class DivergentCriticTest(unittest.TestCase):
@@ -141,13 +140,15 @@ class DivergentFlowTest(unittest.TestCase):
         for phrase in ("**A variant**: the plan builds it", "goes into the drafts (`prd.md`)",
                        "**None of them** (`--name none`): new variants once",
                        "title starting `Pick:`",
-                       "`After the answer: /masterskills:loc-planning <key>`, which records the pick",
+                       "`After the answer: planning <key>`, which records the pick",
                        "No plan is written."):
             self.assertIn(phrase, answer)
         self.assertIn('--source "<input file>"', answer)
 
     def test_the_director_waits_on_a_pick_question(self):
-        self.assertIn("stopped on a `PRD:` or `Pick:` question wrote no plan", read("skills/loc-director/SKILL.md"))
+        director = read("skills/loc-director/SKILL.md")
+        for part in ("The skill reports `Status: waiting: …`: skip step 3", "a paused plan or planning (`resume` names it) goes on"):
+            self.assertIn(part, director)
 
 
 class LadderTest(unittest.TestCase):
@@ -675,7 +676,7 @@ class StuckLadderTest(unittest.TestCase):
         self.assertIn("one per question, never two in one", read("rules/core.md"))
         self.assertIn("--type question", read("skills/loc-orchestrate/references/qa.md"))
         self.assertIn("--type question", read("skills/loc-qa/SKILL.md"))
-        self.assertIn("Ask them all in one `AskUserQuestion` round", read("skills/loc-orchestrate/SKILL.md"))
+        self.assertIn("ask them all in one `AskUserQuestion` round", read("skills/loc-orchestrate/SKILL.md"))
         self.assertNotIn("<NNN>: questions", read("templates/loc/inbox/question.md"))
 
 

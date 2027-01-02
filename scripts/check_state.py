@@ -10,7 +10,7 @@
       "milestone": 1,                            # current one, 1-based
       "phase": "start" | "implement" | "proof" | "search" | "review" | "qa" | "journal" | "done",
       "milestones": [
-        {"id": "M1", "status": "pending" | "in_progress" | "done" | "stuck",
+        {"id": "M1", "status": "pending" | "in_progress" | "done" | "stuck" | "waiting",
          "start": "<snapshot hash>" | null, "end": "<snapshot hash>" | null}
       ],
       "gates": {                                 # "M1/search", "review", "qa"; "M1/proof", "M1/design" from older runs
@@ -23,6 +23,8 @@
       "next_action": "exactly what to do next",
       "updated": "YYYY-MM-DD HH:MM",
       "questions": [{"file": "loc/inbox/NNN-U-question-....md", "ask": "one line"}],  # optional
+      "started_by": "user" | "director",         # optional (older runs): the run's last start; says who resumes after an answer
+      "waits_for_plan": "loc/inbox/NNN-plan-....md",  # optional: a paused plan whose files the work left here changes too
       "lost": [...]                              # optional: attempts at lost agent reports, written by lost_report.py
       "pre_user": [...]                          # optional: matters checked before the user, written by pre_user.py
       "documents": [{"answer": "loc/inbox/done/017-question-dll.md", "files": ["loc/PRD.md"]}]
@@ -30,12 +32,16 @@
       "independent_tests_saved": {...}, "first_reads": {...}   # optional: written by qa_state.py
     }
 
+Every question of the plan is in `questions` until its answer is applied; a milestone only an answer can move is
+`waiting`. The review, loc-qa and the end start with no milestone `waiting`, and a run with `started_by`
+closes (`journal`, `done`) only when `questions` is empty and no finding waits for a question.
+
 The current flow: no checks inside a milestone; the plan's end is the
 review (gate `review`), then `loc-qa` (gate `qa`), as
 skills/loc-orchestrate/references/qa.md says. The review runs once, fixes
 nothing and names its findings file in `findings`: `loc/state/<NNN>-findings.md`,
 every finding with every verdict (its form: scripts/qa_state.py). What the judge
-did not mark `fix` is `closed`; loc-qa gives each other its outcome (`tested` with `test`,
+called `enough` is `closed` (`challenges D-NN` too in an older run; now it waits for its question like `question`); loc-qa gives each other its outcome (`tested` with `test`,
 `untested` with `note`, `left`, `waiting for question` with `question`,
 its file), and `journal` and `done` refuse one still `open`, or one that waits
 for a question that is incomplete (leftover.py) or not in `questions`. No finding
@@ -96,10 +102,12 @@ from qa_state import NEEDED, VERDICT, accepted, parse_findings, traceability  # 
 
 KEYS = {"plan", "mode", "milestone", "phase", "milestones", "gates", "deviations",
         "next_action", "updated"}
-OPTIONAL = {"commit", "questions", "lost", "pre_user", "documents", "independent_tests_saved", "first_reads"}
+OPTIONAL = {"commit", "questions", "lost", "pre_user", "documents", "independent_tests_saved", "first_reads",
+            "started_by", "waits_for_plan"}
 MODES = {"agent", "inline", "subagent"}
 PHASES = {"start", "implement", "proof", "search", "review", "qa", "journal", "done"}
-STATUSES = {"pending", "in_progress", "done", "stuck"}
+STATUSES = {"pending", "in_progress", "done", "stuck", "waiting"}
+STARTERS = {"user", "director"}
 MAX_ROUNDS = 3
 GOLDEN = 6  # the golden rule: 3 rounds alone, 3 with the architect, then leftover.py
 TRIAGE = {"retry", "plan", "search", "let go", "ask"}
@@ -141,6 +149,24 @@ def check_questions(data: dict, problems: list) -> None:
                 and isinstance(item.get("ask"), str) and item["ask"].strip()):
             problems.append(f'questions: {item!r}: expected {{"file": "loc/inbox/NNN-[U-]question-....md" '
                             '(or "NNN-[U-]user-....md" / "NNN-U-checks.html"), "ask": "<one line>"}')
+
+
+def check_waiting(data: dict, problems: list) -> None:
+    """Who started the run, the plan it waits for, and that nothing waits once the plan goes on to its end."""
+    started, other, phase = data.get("started_by"), data.get("waits_for_plan"), data.get("phase")
+    if "started_by" in data and started not in STARTERS:
+        problems.append(f"started_by: expected one of {sorted(STARTERS)}")
+    if other is not None and (not PLAN.match(str(other)) or str(other).split("/")[-1] == str(data.get("plan")).split("/")[-1]):
+        problems.append("waits_for_plan: expected the other plan, loc/inbox/NNN-plan-....md")
+    milestones = data.get("milestones") if isinstance(data.get("milestones"), list) else []
+    waiting = [m.get("id") for m in milestones if isinstance(m, dict) and m.get("status") == "waiting"]
+    if waiting and phase in ("review", "qa", "journal", "done"):
+        problems.append(f"phase {phase} but milestones still wait for an answer: {waiting}")
+    if started and phase in ("journal", "done"):
+        if data.get("questions"):
+            problems.append("questions: a plan never closes while a question of it waits; apply each answer first")
+        if other:
+            problems.append("waits_for_plan: a plan never closes while its work waits for another plan")
 
 
 def check_lost(data: dict, problems: list) -> None:
@@ -388,8 +414,11 @@ def load_findings(path: Path, rel: str, problems: list):
             problems.append(f"{rel} {item['id']}: verdict {item['verdict']!r}, expected fix, enough, challenges D-NN, "
                             "question or none (never judged), then ` — <the judge's reason>`")
         elif verdict and item.get("status"):
-            settled = verdict.group(1).startswith(("enough", "challenges"))
-            if settled and item["status"] != "closed":
+            challenged = verdict.group(1).startswith("challenges")
+            settled = challenged or verdict.group(1).startswith("enough")
+            if challenged and item["status"] == "waiting for question":
+                pass  # the user is asked before loc-qa; the answer makes the verdict `fix` or `enough`
+            elif settled and item["status"] != "closed":
                 problems.append(f"{rel} {item['id']}: judged {verdict.group(1)!r}, it is `closed`, never worked on")
             elif not settled and item["status"] == "closed":
                 problems.append(f"{rel} {item['id']}: the judge's `{verdict.group(1)}` is never `closed`")
@@ -443,6 +472,8 @@ def check_findings(data: dict, project: Path, problems: list) -> None:
                 problems.append(f"{rel} {name}: still open; loc-qa gives every finding its outcome (references/qa.md)")
             elif status == "left" and not any(isinstance(g, dict) and g.get("left") for g in gates.values()):
                 problems.append(f"{rel} {name}: left, but no gate names the file leftover.py wrote in 'left'")
+            elif status == "waiting for question" and data.get("started_by"):
+                problems.append(f"{rel} {name}: its question has no applied answer; the plan does not close before it")
             elif status == "waiting for question" and item.get(key):
                 problems.extend(f"{rel} {name}: {problem}" for problem in waiting_problems(data, project, item[key]))
     if markdown and phase in ("journal", "done"):
@@ -671,6 +702,7 @@ def check(path: Path, data) -> list:
         problems.append(f"phase: expected one of {sorted(PHASES)}")
 
     check_questions(data, problems)
+    check_waiting(data, problems)
     check_lost(data, problems)
     ids = check_milestones(data, problems)
     switched = any(isinstance(item, dict) and item.get("rule") == 3 for item in data.get("deviations") or [])

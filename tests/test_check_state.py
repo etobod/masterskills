@@ -333,6 +333,49 @@ class CheckStateTest(unittest.TestCase):
         self.assertIn("no gate names the file", self.findings_check("journal", [item("left")]))
         self.assertEqual(self.findings_check("journal", [item("left")], qa={"left": "loc/inbox/008-U-x.md"}), "")
 
+    def test_a_waiting_milestone_keeps_the_plan_from_its_end(self):
+        gates = {"review": {"rounds": 1, "passed": True}, "qa": {"rounds": 1, "passed": True}}
+        building = state({})
+        building["milestones"][0]["status"] = "waiting"
+        building["questions"] = [{"file": "loc/inbox/009-U-question-separator.md", "ask": "Which separator?"}]
+        self.assertEqual(self.run_check(building)[1]["problems"], [])
+        for phase in ("review", "qa", "journal", "done"):
+            data = self.finished(phase, gates)
+            data["milestones"][0]["status"] = "waiting"
+            self.assertIn("still wait for an answer: ['M1']", "\n".join(self.run_check(data, PLAN)[1]["problems"]), phase)
+
+    def test_a_plan_closes_only_without_questions(self):
+        gates = {"review": {"rounds": 1, "passed": True}, "qa": {"rounds": 1, "passed": True}}
+        question = [{"file": "loc/inbox/009-U-question-separator.md", "ask": "Which separator?"}]
+        rel = "loc/state/007-findings.md"
+        gates["review"]["findings"] = rel
+        files = {rel: finding("closed", "enough — nobody sends that")}
+        for phase in ("journal", "done"):
+            data = self.finished(phase, gates)
+            self.assertEqual(self.run_check({**data, "started_by": "user"}, PLAN, (rel,), files)[1]["problems"], [], phase)
+            self.assertEqual(self.run_check({**data, "questions": question}, PLAN, (rel,), files)[1]["problems"], [], "an older run may")
+            for more, problem in (({"questions": question}, "never closes while a question of it waits"),
+                                  ({"waits_for_plan": "loc/inbox/006-plan-other.md"}, "waits for another plan")):
+                found = self.run_check({**data, "started_by": "director", **more}, PLAN, (rel,), files)[1]["problems"]
+                self.assertIn(problem, "\n".join(found), phase)
+        for more, problem in (({"started_by": "me"}, "started_by: expected"),
+                              ({"waits_for_plan": "loc/inbox/007-plan-powitania.md"}, "waits_for_plan: expected the other plan")):
+            self.assertIn(problem, "\n".join(self.run_check({**state({}), **more})[1]["problems"]))
+
+    def test_a_challenged_decision_may_wait_for_the_user(self):
+        rel = "loc/state/007-findings.md"
+        gates = {"review": {"rounds": 1, "passed": True, "findings": rel}}
+        data = self.finished("review", gates)
+        data["questions"] = [{"file": "loc/inbox/009-U-question-separator.md", "ask": "Which separator?"}]
+        waits = finding("waiting for question", "challenges D-01 — costs more than it gives",
+                        "**Question:** loc/inbox/009-U-question-separator.md\n")
+        files = {rel: waits, "loc/inbox/009-U-question-separator.md": COMPLETE_QUESTION}
+        self.assertEqual(self.run_check(data, PLAN, tuple(files), files)[1]["problems"], [])
+        closing = {**self.finished("journal", {**gates, "qa": {"rounds": 1, "passed": True}}),
+                   "questions": data["questions"], "started_by": "user"}
+        self.assertIn("its question has no applied answer",
+                      "\n".join(self.run_check(closing, PLAN, tuple(files), files)[1]["problems"]))
+
     def waiting_check(self, phase: str, listed: bool = True, body: str = COMPLETE_QUESTION,
                       folder: str = "loc/inbox", question: str = "loc/inbox/009-U-question-separator.md") -> str:
         """The problems of a run with one finding that waits for a question, whose file holds `body`."""

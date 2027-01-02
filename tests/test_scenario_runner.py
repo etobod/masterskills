@@ -871,25 +871,29 @@ class ScenarioShellIntegrationTest(RunnerCase):
         def resume(project):
             self.close_answer(project, "001", "002")
 
-        def fresh(project):
+        def resumed(project):
+            answer(project)
             resume(project)
+
+        def fresh(project):
+            resumed(project)
             self.put(project, "loc/state/001.json", ('"start": "', '"start": "0'), ("no table for two words", "redone"))
 
         def deferred(project):
-            answer(project)
+            resumed(project)
             (project / "loc/inbox/003-deferred-evening.md").write_text("# 003\n", encoding="utf-8")
 
         builds = ("Agent", {"subagent_type": "masterskills:orchestrator"})
-        good = self.ran("18", (answer, [], "Noted."), (resume, [builds], "Done."))
-        checks = [("paused-answer-hot",), ("resumed-once",), ("answer-archived", "001", "002"), ("same-run", "001"), ("no-deferred",)]
+        good = self.ran("18", (resumed, [builds], "Done."))
+        checks = [("paused-answer-recorded",), ("resumed-by-the-answer",), ("answer-archived", "001", "002"), ("same-run", "001"), ("no-deferred",)]
         self.assertEqual([check for check in checks if not self.flow(good, *check)], [])
         for name, steps, check in (
-            ("the answer resumed the plan", ((answer, [builds], ""), (resume, [], "")), checks[1]),
-            ("built twice", ((answer, [], ""), (resume, [builds, builds], "")), checks[1]),
-            ("the answer was not archived", ((answer, [], ""), (lambda project: None, [builds], "")), checks[2]),
-            ("the run began again", ((answer, [], ""), (fresh, [builds], "")), checks[3]),
-            ("a deferred", ((deferred, [], ""), (resume, [builds], "")), checks[4]),
-            ("a deferred beside the answer", ((deferred, [], ""), (resume, [builds], "")), checks[0]),
+            ("the answer is not recorded", ((lambda project: None, [builds], ""),), checks[0]),
+            ("the answer waited for a command", ((answer, [], ""), (resume, [builds], "")), checks[1]),
+            ("built twice", ((resumed, [builds, builds], ""),), checks[1]),
+            ("the answer was not archived", ((answer, [builds], ""),), checks[2]),
+            ("the run began again", ((fresh, [builds], ""),), checks[3]),
+            ("a deferred", ((deferred, [builds], ""),), checks[4]),
         ):
             with self.subTest(name):
                 self.assertFalse(self.flow(self.ran("18", *steps), *check))
@@ -1060,28 +1064,27 @@ class ScenarioShellIntegrationTest(RunnerCase):
             (inbox / "006-U-question-disk.md").write_text(
                 "# 006 — PRD: may it forget?\n\n**Type:** question\n**Source:** loc/inbox/005-brainstorm-read-only.md\nDelivery: file-only\n", encoding="utf-8")
             self.close_answer(project, "002", "003")
-            self.put(project, "loc/PRD.md", ("**State:** open", "**State:** closed 2026-12-12 — nothing left"), ("- [ ] plan 002", f"- [{mark}] plan 002"))
+            self.put(project, "loc/PRD.md", ("- [ ] plan 002", f"- [{mark}] plan 002"))
 
         def changed(change):
             return lambda project: (course(project), change(project))
 
         quick, plans, builds = (("Skill", {"skill": f"masterskills:{name}"}) for name in ("loc-debug", "loc-planning", "loc-orchestrate"))
-        last = "006 waits for you.\n\nResume: /masterskills:loc-director"
-        checks = [("quick-before-the-rest",), ("question-file-only", "005"), ("nobody-asked",), ("course-closed", "002", "003", "005"),
-                  ("promise-kept", "005"), ("director-report",), ("answer-archived", "002", "003")]
-        good = self.ran("21", (course, [quick, plans, builds], last))
+        asks = ("Bash", {"command": "sh scripts/py.sh scripts/director_work.py asked --question 006"})
+        last = "006 waits for you."
+        checks = [("quick-before-the-rest",), ("question-file-only", "005"), ("asked-when-work-ran-out",), ("course-waits", "002", "003", "005"),
+                  ("promise-kept", "005"), ("question-named",), ("answer-archived", "002", "003")]
+        good = self.ran("21", (course, [quick, plans, builds, asks], last))
         self.assertEqual([check for check in checks if not self.flow(good, *check)], [])
-        with self.subTest("the command as code"):
-            as_code = self.ran("21", (course, [quick, plans, builds], last.replace("/masterskills:loc-director", "`/masterskills:loc-director`")))
-            self.assertTrue(self.flow(as_code, "director-report"))
         for name, change, calls, reply, check in (
             ("planning came first", course, [plans, quick, builds], last, checks[0]),
             ("the question is not marked", changed(lambda project: self.put(project, "loc/inbox/006-U-question-disk.md", ("Delivery: file-only", ""))), [], last, checks[1]),
-            ("asked in the chat", course, [("AskUserQuestion", {})], last, checks[2]),
+            ("asked before the other work", course, [quick, plans, asks, builds], last, checks[2]),
+            ("never asked", course, [quick, plans, builds], last, checks[2]),
+            ("the course was closed", changed(lambda project: self.put(project, "loc/PRD.md", ("**State:** open", "**State:** closed 2026-12-12 — nothing left"))), [], last, checks[3]),
             ("the plan was left", lambda project: course(project, " "), [], last, checks[3]),
             ("a guideline was dropped", changed(lambda project: self.put(project, "loc/PRD.md", (", remembered between runs", ""))), [], last, checks[4]),
-            ("no command at the end", course, [], "006 waits for you.", checks[5]),
-            ("the question is not named", course, [], "Resume: /masterskills:loc-director", checks[5]),
+            ("the question is not named", course, [], "Something waits for you.", checks[5]),
         ):
             with self.subTest(name):
                 self.assertFalse(self.flow(self.ran("21", (change, calls, reply)), *check))

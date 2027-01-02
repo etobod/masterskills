@@ -27,7 +27,7 @@ An answered `PRD:` or `Pick:` question whose `**Source:**` names another inbox f
 
 ### An answered `user` file
 
-First `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/planning_resume.py resume --user <NNN>`; `ok: false`: do what `problems` says. `same_plan: false`: an input like any other. `same_plan: true`: the plan that failed its gate goes on, never a new plan: `key` is the key of the run. Check the quick and the frame (§2), then resume the same agent with `SendMessage`: `Input: <key>`, `Answered: <user>`, "continue from the note". Only a `SendMessage` that fails (the agent is gone) starts one fresh planner with §3's prompt. The answer alone resumes nothing.
+First `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/planning_resume.py resume --user <NNN>`; `ok: false`: do what `problems` says. `same_plan: false`: an input like any other. `same_plan: true`: the plan that failed its gate goes on, never a new plan: `key` is the key of the run. Check the quick and the frame (§2), then resume the same agent with `SendMessage`: `Input: <key>`, `Answered: <user>`, "continue from the note". Only a `SendMessage` that fails (the agent is gone) starts one fresh planner with §3's prompt. The answer to a `user` file alone resumes nothing.
 
 ### The hidden brainstorm
 
@@ -61,6 +61,7 @@ Start it, and wait for its report:
 ```
 Agent(subagent_type: "masterskills:planner", prompt: "Input: <key>
 Note: loc/state/plan-<key>.md
+Started by: <director when loc-director started this, else user>
 Procedure: ${CLAUDE_PLUGIN_ROOT}/skills/loc-planning/references/plan.md")
 ```
 
@@ -72,9 +73,9 @@ A lost report (core rule 6a): `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/
 
 ## 4. Questions
 
-Ask the report's `question` files in one `AskUserQuestion` round, recommended first and named by file, letter and content (`088 A: finish the entry`). Ask a `PRD:` question in its plain sentences, never entry wording. Record answers as core rule 8 says; run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/inbox_owner.py --number <NNN> --director`. The answered file stays in `loc/inbox/` as hot input; a different answer creates no `deferred` merely for rejecting the recommendation.
+Ask the report's `question` files in one `AskUserQuestion` round, recommended first and named by file, letter and content (`088 A: finish the entry`). Ask a `PRD:` question in its plain sentences, never entry wording. Record answers as core rule 8 says; run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/py.sh" scripts/inbox_owner.py --number <NNN> --director`. A different answer creates no `deferred` merely for rejecting the recommendation. An answer typed in the chat counts the same, also after ESC and in another session; unclear which question it answers, or whether it is an answer: ask in the chat, apply nothing.
 
-Recording an answer never resumes planning. Report `Status: waiting: questions` after the answer round, ending with `After the answer: /masterskills:loc-planning <key>`; an unanswered question means no resume. Only a later explicit `/masterskills:loc-planning <key>` resumes planning. On that invocation, when every question in the note was already answered and non-U on entry, move every answered file to `loc/inbox/done/`: planning is now hot. Then resume the same agent with `SendMessage`: `Input: <key>`, the answered files, and "continue from the note". Only a `SendMessage` that fails (the agent is gone) starts one fresh planner with the same prompt as §3: it goes on from the note. Its report goes back to §3's list, a lost one handled there.
+**The answer carries the same planning on, without a new command.** While the planner still runs, write only the question file: the planner finds it. In a `loc-director` course (`**Started by:** director` in the note) do not ask and only record: the director asks and resumes. Else at once, or as soon as an unfinished quick or other plan work of this session ends, move every answered file to `loc/inbox/done/`, also when others still wait, and resume the same agent with `SendMessage`: `Input: <key>`, the answered files, and "continue from the note". Only a `SendMessage` that fails (the agent is gone) starts one fresh planner with the same prompt as §3: it goes on from the note. Its report goes back to §3's list, a lost one handled there. No answer: the question stays open and the planning waits in its note; say that an answer typed here carries it on.
 
 ## 5. Report
 

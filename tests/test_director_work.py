@@ -286,11 +286,145 @@ class EndTest(WorkCase):
         out = course(self.project, "status").stdout
         self.assertIn("## Hot file\n- `loc/inbox/085-plan-1-easy-x.md`", out)
         self.assertIn("## Quick runs\n- none", out)
-        self.assertIn("## Pending questions (file only)\n- `loc/inbox/090-U-question-a.md`", out)
+        self.assertIn("## Pending questions\n- `loc/inbox/090-U-question-a.md`", out)
         number = self.quick_of("me")
         out = course(self.project, "status").stdout
         self.assertRegex(out, rf"## Hot file\n- `loc/inbox/{number}-quick-")
         self.assertRegex(out, rf"`loc/inbox/{number}-quick-[^`]+` — paused: Q-01")
+
+
+class PausedPlanTest(WorkCase):
+    """An answer carries a paused plan on, and no other plan changes its files meanwhile."""
+
+    def begin(self, *items, cap: str = "9") -> None:
+        given = [part for item in items for part in ("--item", item)]
+        course(self.project, "start", "--limit", "goal", "--agreed", "x", "--cap", cap, *given)
+
+    def pause(self, number: str, updated: str = "2026-12-12 10:00", question: str = "", waits_for: str = "") -> None:
+        state = {"phase": "implement", "milestones": [{"id": "M1", "status": "waiting", "start": "abc1234", "end": None}],
+                 "updated": updated, "started_by": "director"}
+        if question:
+            state["questions"] = [{"file": f"loc/inbox/{question}-U-question-a.md", "ask": "Which?"}]
+        if waits_for:
+            state["waits_for_plan"] = waits_for
+        self.write(f"loc/state/{number}.json", json.dumps(state))
+
+    def held(self, *items) -> dict:
+        return {entry["item"]: entry["by"] for entry in self.status(*items)["held"]}
+
+    def answer(self, number: str) -> None:
+        old = self.project / f"loc/inbox/{number}-U-question-a.md"
+        self.write(f"loc/inbox/{number}-question-a.md", old.read_text(encoding="utf-8") + "B, 2026-12-12\n")
+        old.unlink()
+
+    def test_a_plan_with_the_files_of_a_paused_one_waits_for_it(self):
+        self.plan("084", work="Change `src/app.py`.")
+        self.plan("085", work="Change `src/app.py` too.")
+        self.plan("086", work="Change `src/other.py`; write `loc/PRD.md` never.")
+        self.plan("087", work="Rework `loc/PATTERNS.md`.")
+        self.pause("084", question="090")
+        self.file("090-U-question-a.md", "plan 084")
+        found = self.status("plan 084", "plan 085", "plan 086", "plan 087")
+        self.assertEqual(found["runnable"], ["plan 086"])
+        held = {entry["item"]: entry for entry in found["held"]}
+        self.assertEqual(held["plan 085"]["by"], "loc/inbox/084-plan-1-easy-x.md")
+        self.assertIn("src/app.py", held["plan 085"]["why"])
+        self.assertIn("loc/PATTERNS.md", held["plan 087"]["why"], "a plan whose task is a record waits")
+
+    def test_the_plan_paused_first_goes_first(self):
+        self.plan("084", work="Change `src/app.py`.")
+        self.plan("085", work="Change `src/app.py`.")
+        self.pause("084", "2026-12-12 12:00", "090")
+        self.pause("085", "2026-12-12 11:00", "091")
+        self.file("090-U-question-a.md", "loc/inbox/084-plan-1-easy-x.md")
+        self.file("091-U-question-a.md", "loc/inbox/085-plan-1-easy-x.md")
+        self.answer("090")
+        self.answer("091")
+        found = self.status("plan 084", "plan 085")
+        self.assertEqual(found["runnable"], ["plan 085"])
+        self.assertEqual(found["held"][0]["by"], "loc/inbox/085-plan-1-easy-x.md")
+
+    def test_a_plan_that_waits_for_another_goes_on_after_it_closes(self):
+        self.plan("084", work="Change `src/app.py`.")
+        self.plan("085", work="Change `src/other.py`.")
+        self.pause("085", waits_for="loc/inbox/084-plan-1-easy-x.md")
+        self.assertEqual(self.held("plan 084", "plan 085"), {"plan 085": "loc/inbox/084-plan-1-easy-x.md"})
+        (self.project / "loc/inbox/084-plan-1-easy-x.md").replace(self.project / "loc/inbox/done/084-plan-1-easy-x.md")
+        self.assertEqual(self.status("plan 085")["runnable"], ["plan 085"])
+
+    def test_an_answered_plan_comes_before_new_work(self):
+        self.plan("083", work="Change `src/new.py`.")
+        self.plan("084", work="Change `src/app.py`.")
+        self.pause("084", question="090")
+        self.file("090-U-question-a.md", "loc/inbox/084-plan-1-easy-x.md")
+        self.answer("090")
+        found = self.status("plan 083", "plan 084")
+        self.assertEqual(found["runnable"], ["plan 084", "plan 083"])
+        self.assertEqual(found["resume"], [{"item": "plan 084", "answers": ["loc/inbox/090-question-a.md"]}])
+
+    def test_a_question_is_asked_when_the_work_runs_out_and_again_after_the_next_step(self):
+        sys.path.insert(0, str(ROOT / "hooks"))
+        import director_stop
+        rel = "loc/inbox/090-U-question-a.md"
+        self.begin("plan 084", "plan 085")
+        self.plan("084", work="Change `src/app.py`.")
+        self.plan("085", work="Change `src/other.py`.")
+        self.pause("084", question="090")
+        self.file("090-U-question-a.md", "loc/inbox/084-plan-1-easy-x.md")
+        director_work.file_only(self.project, 90, ["plan 085"])
+        found = self.status()
+        self.assertEqual((found["present"], found["waiting"]), ([], [rel]), "other work still runs")
+        course(self.project, "done", "--item", "plan 085")
+        self.assertEqual(self.status()["present"], [rel])
+        block = director_stop.decide(self.project, director_work.section(self.project), False)[1]
+        self.assertIn(rel, block)
+        self.assertIn("only questions are left", block)
+        self.assertEqual(director_work.asked_now(self.project, 90)["delivery"], "asked")
+        self.assertIn("Delivery: asked", self.text(rel))
+        self.assertEqual(self.status()["present"], [])
+        self.assertIsNone(director_stop.decide(self.project, director_work.section(self.project), False)[1],
+                          "asked: the turn ends and the course waits open")
+        self.assertIn("**State:** open", section(self.project))
+        self.plan("086", work="Change `src/third.py`.")
+        course(self.project, "add", "--item", "plan 086", "--source", "x")
+        self.assertEqual(course(self.project, "next", "--text", "loc-orchestrate 086").returncode, 0)
+        self.assertIn("Delivery: file-only", self.text(rel))
+
+    def test_a_course_never_ends_by_itself_while_a_question_waits(self):
+        self.begin("plan 084")
+        self.plan("084")
+        self.pause("084", question="090")
+        self.file("090-U-question-a.md", "loc/inbox/084-plan-1-easy-x.md")
+        refused = course(self.project, "stop", "--reason", "the rest waits")
+        self.assertEqual(refused.returncode, 1, refused.stdout)
+        self.assertIn("waits for the answer", refused.stdout)
+        self.assertEqual(course(self.project, "stop", "--reason", "the user said stop", "--user").returncode, 0)
+
+    def test_pause_frees_the_course_and_an_answer_passes_the_step_cap(self):
+        self.begin("plan 084", "plan 085", "plan 086", cap="1")
+        for number in ("084", "085", "086"):
+            self.plan(number, work=f"Change `src/a{number}.py`.")
+        course(self.project, "next", "--text", "loc-orchestrate 084")
+        self.pause("084", question="090")
+        self.file("090-U-question-a.md", "loc/inbox/084-plan-1-easy-x.md")
+        self.assertEqual(course(self.project, "pause", "--item", "plan 084").returncode, 0)
+        self.assertIn("**Steps:** 0 of 1", section(self.project))
+        self.assertIn("- [ ] plan 084", section(self.project))
+        self.assertEqual(course(self.project, "next", "--text", "loc-orchestrate 085").returncode, 0)
+        course(self.project, "done", "--item", "plan 085")
+        self.answer("090")
+        self.assertEqual(course(self.project, "next", "--text", "loc-orchestrate 086").returncode, 1, "a new step")
+        self.assertEqual(course(self.project, "pause", "--item", "plan 099").returncode, 1)
+
+    def test_the_answered_plan_goes_on_at_the_step_cap(self):
+        self.begin("plan 084", "plan 085", cap="1")
+        self.plan("084", work="Change `src/app.py`.")
+        self.plan("085", work="Change `src/other.py`.")
+        self.pause("084", question="090")
+        self.file("090-U-question-a.md", "loc/inbox/084-plan-1-easy-x.md")
+        course(self.project, "done", "--item", "plan 085")
+        self.answer("090")
+        self.assertEqual(course(self.project, "next", "--text", "loc-orchestrate 084").returncode, 0)
 
 
 if __name__ == "__main__":

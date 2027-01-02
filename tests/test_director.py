@@ -374,12 +374,12 @@ class SkillTest(unittest.TestCase):
         run = skill.split("## 3. Run it", 1)[1].split("\n## ", 1)[0]
         for part in ("a course's `stuck` file goes in at once, without asking", "failing again, it leaves a `U` file",
                      "A line of `## Code context` alone holds nothing back",
-                     "the plans from its input wait on that `U` file until answered; the rest goes on"):
+                     "a plan that changes a file of a plan paused before it (never run it meanwhile)"):
             self.assertIn(part, run)
-        self.assertIn("an open `PRD:` question named as the cause", skill)
+        self.assertIn("Only questions left: ask them (§3 step 6) and wait, never stop", skill)
         self.assertIn("Answered non-U `question`/`user` files with `## Resolution` are items", skill)
-        self.assertIn("only a later explicit `loc-planning <key>` resumes from its note", run)
-        self.assertIn("only a later explicit `loc-orchestrate <NNN>` resumes the paused plan", run)
+        self.assertIn("its own item, before any new one except a quick, and is no new step", run)
+        self.assertIn("a paused plan or planning (`resume` names it) goes on with `loc-orchestrate <NNN>` or `loc-planning <key>`", run)
         self.assertIn("Rejecting a recommendation alone creates no `deferred`", run)
         qa = (ROOT / "skills" / "loc-qa" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("an open file already has this failure", qa)
@@ -403,13 +403,13 @@ class SkillTest(unittest.TestCase):
         self.assertIn("`review` with `**Status:** done`", skill)
         self.assertIn("an `incomplete` one goes on with `/masterskills:loc-review <NNN>`", skill)
 
-    def test_a_file_only_question_is_never_asked_later(self):
+    def test_a_file_only_question_is_asked_when_the_other_work_runs_out(self):
         skill = (ROOT / "skills" / "loc-director" / "SKILL.md").read_text(encoding="utf-8")
         run = skill.split("## 3. Run it", 1)[1].split("\n## ", 1)[0]
-        for part in ("director_work.py file-only --question <NNN>", "never asked in the chat during this course",
-                     "ask it now", "never carried out as an interim"):
+        for part in ("director_work.py file-only --question <NNN>", "ask every question of `present` now",
+                     "director_work.py asked --question <NNN>", "The course stays open and waits, also after ESC", "never carried out as an interim"):
             self.assertIn(part, run)
-        self.assertIn("name it, never ask it", skill.split("Stop report", 1)[1])
+        self.assertIn("ends the course also while a question waits: it goes under `Left` with its path", skill.split("Stop report", 1)[1])
 
     def test_a_stop_finishes_what_runs(self):
         skill = (ROOT / "skills" / "loc-director" / "SKILL.md").read_text(encoding="utf-8")
@@ -428,10 +428,10 @@ class SkillTest(unittest.TestCase):
     def test_answered_files_route_by_source_without_duplicates(self):
         skill = (ROOT / "skills" / "loc-director" / "SKILL.md").read_text(encoding="utf-8")
         run = skill.split("## 3. Run it", 1)[1].split("\n## ", 1)[0]
-        self.assertIn("a `**Source:**` plan with active state (`phase` other than `done`)", run)
-        self.assertIn("merges into the existing `loc-orchestrate <plan NNN>` item", run)
-        self.assertIn("a closed plan or no active plan goes to `loc-planning <NNN>`", run)
-        self.assertIn("never adds a second item for the same answer", run)
+        self.assertIn("An answered non-U `question`/`user` goes by its `**Source:**`", run)
+        self.assertIn("course.py pause --item", run)
+        self.assertIn("a closed plan or none: `loc-planning <NNN>`", run)
+        self.assertIn("Never a second item for one answer", run)
         self.assertIn("files still with `U` wait for the user", skill)
 
 

@@ -11,7 +11,7 @@
 Options in the `User language` of `CLAUDE.md` (English when it is empty).
 Only options get letters; points inside one option are not lettered (use `-`).
 The line `Delivery: file-only`, above this comment, is written by `director_work.py` when `loc-director` goes on with
-other work: the question is then not asked in the chat during that course, only named in its report.
+other work: the question is asked when that work runs out. `Delivery: asked` means it was shown and waits for the answer.
 Without `**Next action:**` the file is no complete handoff.
 One question per file, never two. Say what the problem is, where it is and what
 you suggest doing about it.

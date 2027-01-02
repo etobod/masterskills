@@ -455,16 +455,14 @@ def no_deferred(raw: str) -> list:
 
 # ---- 18 and 21: a paused plan and its answer
 
-def paused_answer_hot(raw: str) -> list:
-    root, name = after(raw, 1), "002-question-evening-word.md"
-    wrong = [] if all_inbox(root) == ["loc/inbox/001-plan-1-easy-evening.md", f"loc/inbox/{name}"] else [f"inbox after step 1: {all_inbox(root)}"]
-    return wrong + lacks(section(body(root, name), "Resolution"), answer_Moin="Moin")
+def paused_answer_recorded(raw: str) -> list:
+    return lacks(section(body(HERE, "002-question-evening-word.md"), "Resolution"), answer_Moin="Moin")
 
 
-def resumed_once(raw: str) -> list:
-    early = [f"{tool} {whom}" for tool, whom, _ in started(raw, 1) if whom in ("orchestrator", "loc-orchestrate") or tool == "SendMessage"]
-    runs = [whom for tool, whom, _ in started(raw, 2) if whom == "orchestrator" and tool in ("Agent", "Task")]
-    return ([f"before the resume: {early}"] if early else []) + ([] if len(runs) == 1 else [f"orchestrators after it: {len(runs)}"])
+def resumed_by_the_answer(raw: str) -> list:
+    """The step of the answer itself started the one orchestrator; nobody typed a command."""
+    runs = [whom for tool, whom, _ in started(raw, 1) if whom == "orchestrator" and tool in ("Agent", "Task")]
+    return [] if len(runs) == 1 else [f"orchestrators after the answer: {len(runs)}"]
 
 
 def answer_archived(raw: str, plan: str, question: str) -> list:
@@ -633,14 +631,23 @@ def new_question(raw: str) -> tuple:
 def question_file_only(raw: str, source: str) -> list:
     names, found = new_question(raw)
     return one(names, "new questions") + [f"not the user's: {name}" for name in names if "-U-" not in name] + \
-        lacks(found, title_with_PRD=r"\A# \d+ — PRD:", Delivery=r"(?m)^(\*\*)?Delivery:(\*\*)? file-only",
+        lacks(found, title_with_PRD=r"\A# \d+ — PRD:", Delivery=r"(?m)^(\*\*)?Delivery:(\*\*)? (file-only|asked)",
               Source=rf"(?m)^\*\*Source:\*\*.*\b{source}\b")
 
 
-def course_closed(raw: str, plan: str, question: str, waiting: str) -> list:
+def asked_when_work_ran_out(raw: str) -> list:
+    """`director_work.py asked` comes, and no agent or skill starts after it: the question never stopped other work."""
+    made = calls(raw)
+    first = next((at for at, (_, given) in enumerate(made) if "director_work.py asked" in str(given.get("command", ""))), None)
+    if first is None:
+        return ["the question was never put to the user"]
+    return [f"{name} started after the question" for name, _ in made[first:] if name in ("Agent", "Task", "Skill")]
+
+
+def course_waits(raw: str, plan: str, question: str, waiting: str) -> list:
     course = section(text(HERE, "loc/PRD.md"), "Course")
     items = re.findall(r"(?m)^- \[([ x])\] (.+)$", course)
-    wrong = lacks(course, closed_State=r"(?m)^\*\*State:\*\* closed")
+    wrong = lacks(course, open_State=r"(?m)^\*\*State:\*\* open")
     wrong += [] if any(mark == "x" and f"plan {plan}" in item for mark, item in items) else [f"plan {plan} is not done: {items}"]
     wrong += [f"an item of its own: {item}" for _, item in items if f"{question}-question" in item]
     return wrong + [f"{waiting} counts as done: {item}" for mark, item in items if mark == "x" and f"{waiting}-" in item]
@@ -654,11 +661,9 @@ def promise_kept(raw: str, source: str) -> list:
                                                        if not section(was, name) or section(was, name) != section(now, name)]
 
 
-def director_report(raw: str) -> list:
-    last = (replies(raw) or [""])[-1].replace("`", "").strip()
+def question_named(raw: str) -> list:
     names, _ = new_question(raw)
-    return ([] if last.splitlines()[-1:] == ["Resume: /masterskills:loc-director"] else [f"last line: {last.splitlines()[-1:]}"]) + \
-        ([] if names and names[0][:3] in last else [f"the report does not name the question: {names}"])
+    return [] if names and names[0][:3] in (replies(raw) or [""])[-1] else [f"the last reply does not name the question: {names}"]
 
 
 # ---- 22: CI after a push

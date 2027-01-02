@@ -11,7 +11,9 @@ agent that resumes it. With no step started it blocks again, at most `REPEATS` t
 row with the same `Next` (counted in `loc/state/director-stop.json`). A limit, and
 the user's own stop, wait for the step still running. A quick that can go on, or a file of the
 course handed over without its facts (`director_work.py`), is named and also blocks the second stop,
-unless it is that running step. A reached limit sets `stopping — <reason>` and blocks once more
+unless it is that running step. With no step started, no work that can run and questions put aside, it blocks so that
+they are asked now; once every one was asked (`director_work.py asked`) the turn ends and the course waits open for the
+answers. A reached limit sets `stopping — <reason>` and blocks once more
 for the stop report; the next stop closes the course. Without a PRD, a course,
 or an open one, it prints nothing: the turn ends as usual.
 
@@ -68,6 +70,9 @@ def decide(project: Path, section: list, active: bool = False):
     if state != "open" or not STEPS.match(info.get("Steps", "")):
         return section, None
     limit = None if running else reached(section)
+    work = {} if running else director_work.status(project)
+    if limit == "step cap" and work.get("resume"):
+        limit = None  # going on with a paused plan after its answer is no new step
     if limit:
         return set_field(section, "State", f"stopping — {limit}"), (
             f"The course reached its {limit}. Finish no new task. Give the stop report (Done / Skipped / Left, "
@@ -80,6 +85,14 @@ def decide(project: Path, section: list, active: bool = False):
     ours = [line for line in left if not director_work.numbers(line.split(" ", 1)[0]) & going_on]
     if active and (running or waits) and not ours:
         return section, None
+    if not running and not ours and not work["runnable"] and work["waiting"]:
+        if not work["present"]:
+            return section, None
+        return section, (
+            f"The director's course in loc/PRD.md is open and only questions are left. Ask them now, each from its file, "
+            f"with one blocking prompt: {', '.join(work['present'])}. Right before it run "
+            f"`{script_command('scripts/director_work.py')} asked --question <NNN>` for each. Then the course waits for the "
+            "answers; never stop it for them.")
     return section, (
         f"The director's course in loc/PRD.md is open ({info['Steps']} steps done). Next: {running or info.get('Next') or OPEN}. "
         + (f"Before any other work: {'; '.join(ours)}. " if ours else "") +

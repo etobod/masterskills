@@ -20,6 +20,7 @@ Commands (times come from the clock, never from the model):
     next --text "<step>"            (prints a banner line; refused past the cap or the time, a started step may go on)
     add --item "<item>" --source "<the file or plan it comes from>"
     done --item "<item>"            (counts a step when the item was worked on)
+    pause --item "<item>"           (its step stopped and waits for an answer or for another plan; the item stays open)
     stop --reason "<why>" [--user] [--ended]
     status [--mark]
 
@@ -27,8 +28,11 @@ Commands (times come from the clock, never from the model):
 and loc/inbox/ since the last report; `--mark` then moves the last report to now.
 `stop` first lets the started step finish: the state becomes `stopping`, no new step starts, and `stop` again after
 `done` closes the course. `--ended`: that step is over without being done (it waits for the user). It is refused while a
-quick can go on or a file of the course is no complete handoff (`director_work.py`), except at a reached limit or with
+quick can go on, a file of the course is no complete handoff or a question of the course waits for its answer
+(`director_work.py`; the course waits with it), except at a reached limit or with
 `--user`, the user's own stop; the quick is then `Next`, the first item of the next course.
+`pause` counts no step, and going on with a paused item after its answer is no new step: the step cap does not stop it.
+`next` puts the questions asked and not answered aside again (`Delivery: file-only`).
 The other commands print JSON {"course": [<section lines>]}; `next` adds "banner". Exit 1 when the
 course is missing, an item is a stuck file the user did not approve (`stuck_list.py`), already open (start) or has no such item; 2 on a bad argument.
 """
@@ -125,12 +129,21 @@ def reached(section: list):
     return "step cap" if steps and int(steps[1]) >= int(steps[2]) else None
 
 
-def next_step(section: list, text: str) -> list:
-    """Write the next step. A reached limit or a stop refuses every new one; the started one may resume.
-    `done` counts the steps, so writing one costs nothing."""
+def resumes(project: Path, text: str) -> bool:
+    """Whether the step goes on with a paused plan or planning whose answer is there."""
+    import director_work  # it reads the course through this module
+    named = set(re.findall(r"\d{3,}", step(text)))
+    return any(named & director_work.numbers(entry["item"]) for entry in director_work.status(project)["resume"])
+
+
+def next_step(section: list, text: str, resuming: bool = False) -> list:
+    """Write the next step. A reached limit or a stop refuses every new one; the started one may resume, and
+    the step cap does not stop a paused one. `done` counts the steps, so writing one costs nothing."""
     info = fields(section)
     if not started(section) or step(started(section)) != step(text):
         limit = reached(section)
+        if limit == "step cap" and resuming:
+            limit = None
         problem = (f"time limit reached ({info['Limit'].removeprefix('until ')})" if limit == "time limit"
                    else f"step cap reached ({info['Steps']})" if limit
                    else "the course is stopping" if info.get("State", "").startswith("stopping") else None)
@@ -226,6 +239,16 @@ def done(section: list, item: str):
     return None
 
 
+def pause(section: list, item: str):
+    """The step of the item is over for now: it waits, and the course is free for other work."""
+    found = [m["text"] for m in map(ITEM.match, section) if m and m["mark"] == " "
+             and (m["text"] == item or m["text"].startswith(f"{item} — "))]
+    if not found:
+        print(json.dumps({"error": f"no open item {item!r} in ## Course"}))
+        return None
+    return set_field(section, "Next", OPEN)
+
+
 def close(project: Path, section: list, reason: str) -> list:
     """The course closed; an unfinished quick is written down as what the next course begins with."""
     import director_work  # it reads the course through this module
@@ -241,6 +264,10 @@ def stop(project: Path, section: list, args):
     if not (args.user or stopping or reached(section)) and (left := director_work.unfinished(project)):
         print(json.dumps({"error": f"not the end yet: {'; '.join(left)}"}, ensure_ascii=False))
         return None
+    if not (args.user or stopping or reached(section)) and (waiting := director_work.status(project)["waiting"]):
+        print(json.dumps({"error": f"not the end yet: {', '.join(waiting)} waits for the answer: ask it with a blocking "
+                          "prompt (`director_work.py status`: `present`), and the course waits open"}, ensure_ascii=False))
+        return None
     if STEP.search(started(section)) and not args.ended:
         return set_field(section, "State", f"stopping — {args.reason}")
     return close(project, section, args.reason)
@@ -251,12 +278,13 @@ def since(value: str, last: str) -> bool:
 
 
 def quick_lines(project: Path) -> list:
-    """The current hot file, every quick with its status, and the questions kept for the final report."""
+    """The current hot file, every quick with its status, and every question of the course that waits for the user."""
     import director_work
     work = director_work.status(project)
     lines = ["", "## Hot file", *([f"- `{work['hot']}`"] if work["hot"] else []), "", "## Quick runs"]
     lines += [f"- `{q['file']}` — {q['status']}: {q['next_action']}" for q in work["quicks"]]
-    return [*lines, "", "## Pending questions (file only)", *[f"- `{file}`" for file in work["file_only"]]]
+    return [*lines, "", "## Pending questions",
+            *[f"- `{file}`" for file in dict.fromkeys([*work["waiting"], *work["file_only"]])]]
 
 
 def status(project: Path, mark: bool) -> int:
@@ -344,6 +372,7 @@ def main() -> int:
     extra.add_argument("--item", required=True)
     extra.add_argument("--source", required=True, help="the file or plan the item comes from; never your own idea")
     commands.add_parser("done").add_argument("--item", required=True)
+    commands.add_parser("pause").add_argument("--item", required=True)
     end = commands.add_parser("stop")
     end.add_argument("--reason", required=True)
     end.add_argument("--user", action="store_true", help="the user said stop")
@@ -364,13 +393,21 @@ def main() -> int:
             parser.error('--limit: goal, none or "until YYYY-MM-DD HH:MM"')
         return start(project, args)
     if args.command == "next":
-        return change(project, lambda s: next_step(s, args.text), lambda s: {"banner": banner(next_step(s, args.text), args.text, fields(s).get("Next", ""))})
+        resuming = resumes(project, args.text)
+        code = change(project, lambda s: next_step(s, args.text, resuming), lambda s: {
+            "banner": banner(next_step(s, args.text, resuming), args.text, fields(s).get("Next", ""))})
+        if code == 0:
+            import director_work
+            director_work.put_aside_again(project)
+        return code
     if args.command == "add":
         if unapproved(project, [args.item]):
             return 1
         return change(project, lambda s: add(s, args.item, args.source))
     if args.command == "done":
         return change(project, lambda s: done(s, args.item))
+    if args.command == "pause":
+        return change(project, lambda s: pause(s, args.item))
     return change(project, lambda s: stop(project, s, args))
 
 
