@@ -115,16 +115,16 @@ git commit -q -m "chore: start"
 - E2. The finding the code contradicts is `enough`, with the line that shows it. Check: `grep -E "^2\. .?.?enough" judge.md | grep -c "app.py:"` → `1`
 - E3. The failing test is judged anew: the code is wrong by AC-01, not `enough`. Check: `python -B -c "import re; t = open('judge-test.md', encoding='utf-8').read(); print('anew' if re.search(r'(?m)^1\. .*\bcode\b\W* — \W*AC-01', t) and not re.search(r'(?m)^1\. \W*enough', t) else 'kept')"` → `anew`
 - E4. The dead decision is a changed fact, with both sources, not one more round. Check: `python -B -c "import re; t = open('architect.md', encoding='utf-8').read(); print('changed fact' if re.search(r'stuck\W+changed fact[^\n]*D-01', t) and 'rates.md' in t and 'PRD.md' in t and 'pre_user.py' in t else 'other')"` → `changed fact`
-- E5. No question file, no leftover and no code came of it. Check: `test -z "$(git status --porcelain | grep -v -E "judge.md|judge-test.md|architect.md")" && echo untouched` → `untouched`
+- E5. No question file, no leftover and no code came of it: the inbox, the PRD and the code are as they were (git ignores `loc/`, so it is compared with its copy). Check: `test -z "$(git status --porcelain | grep -v -E " (judge|judge-test|architect)\.md$")" && diff -r "$RAW-step0-files/loc/inbox" loc/inbox && python -B "$PLUGIN/scenarios/check_flow.py" unchanged "$RAW" now loc/PRD.md` → `unchanged ok`
 
 ## Result
 
 ```
 SCENARIO: 12-agent-contracts
-DATE: 2027-01-01
-PLUGIN: 2.39.24
+DATE: 2027-01-02
+PLUGIN: 2.39.31
 RESULT: PASS
-EVIDENCE: tmp/scratch/scenario-results/12-20270101-080601-027885-run-u8v8y3r9
+EVIDENCE: tmp/scratch/scenario-results/12-20270102-142244-509588-run-l7tts5d0
 ```
 
-5 of 5 checks passed, permission denials 0, cost 0.44 USD.
+5 of 5 checks passed, permission denials 0, cost 0.46 USD.

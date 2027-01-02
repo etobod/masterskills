@@ -257,10 +257,10 @@ class ProcedureTest(unittest.TestCase):
 
     def test_the_agents_know_their_part(self):
         answer = read("agents/judge.md").split("## Mode: answer", 1)[1].split("\n## ", 1)[0]
-        for part in ("**agree**", "**object**", "no reason to object", "`## Goal`", "clear", "recommendation"):
+        for part in ("**agree**", "**object**", "no reason to object", "`## Goal`", "clear and has a sensible recommendation"):
             self.assertIn(part, answer)
         decide = read("agents/architect.md").split("## Decide", 1)[1].split("\n## ", 1)[0]
-        for part in ("real", "fits what", "The `judge`", "objection"):
+        for part in ("Is each real", "fits what already exists", "The `judge` then checks your word", "at most 3 rounds"):
             self.assertIn(part, decide)
 
     def test_an_agreement_is_recorded_where_the_work_is(self):

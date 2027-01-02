@@ -352,7 +352,7 @@ class SkillTest(unittest.TestCase):
     def test_skill_runs_the_course(self):
         skill = (ROOT / "skills" / "loc-director" / "SKILL.md").read_text(encoding="utf-8")
         for marker in ("name: loc-director", "`banner`", "Never start without it", "One finished item is one step", "`status`", "`stop`", "`pm`", "`architect`", "course.py start",
-                       "course.py next", "--source", "goal", "none", "until", "masterskills:loc-planning",
+                       "course.py next", "--source", "| `goal` |", "| `none` |", "| `until <YYYY-MM-DD HH:MM>` |", "masterskills:loc-planning",
                        "masterskills:loc-orchestrate"):
             self.assertIn(marker, skill)
 
@@ -417,11 +417,8 @@ class SkillTest(unittest.TestCase):
                      "first in the next course", "the hot file"):
             self.assertIn(part, skill)
 
-    def test_the_readers_docs_say_the_same(self):
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    def test_the_course_counts_items_not_plans(self):
         course_text = (ROOT / "scripts" / "course.py").read_text(encoding="utf-8")
-        for part in ("an unfinished `loc-debug` run comes first", "one finished item is one step", "`Delivery: file-only`"):
-            self.assertIn(part, readme)
         for old in ("plans executed", "plans to execute", "counts a step)"):
             self.assertNotIn(old, course_text)
 

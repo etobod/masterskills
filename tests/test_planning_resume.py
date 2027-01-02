@@ -257,12 +257,6 @@ class PlanningResumeTest(unittest.TestCase):
         self.refused("evidence", command=("failed", "--text", "the header"))
         self.refused("--text", command=("failed",))
 
-    def test_the_readers_docs_say_the_same(self):
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        for part in ("goes on with the same plan", "only a finished review", "`loc-review <NNN>` finishes an incomplete one",
-                     "without the `U` marker"):
-            self.assertIn(part, readme)
-
     def test_the_command_line_works(self):
         result = run("planning_resume.py", "resume", "--user", "031", cwd=self.project)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

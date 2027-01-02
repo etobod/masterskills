@@ -90,6 +90,18 @@ class SkippedFilesTest(unittest.TestCase):
         self.assertEqual(diff.count("diff --git "), 400)
         self.assertIn("+N = 399", diff)
 
+    def test_no_commit_yet_and_loc_is_left_out(self):
+        self.write("app.js", "const x = 1;\n")
+        self.write("loc/notes.md", "x\n")
+        result, diff = self.review()
+        self.assertEqual(result["files"], ["app.js"])
+        self.assertIn("+const x = 1;", diff)
+
+    def test_a_file_not_in_utf8_still_gives_a_diff(self):
+        # git prints the file's own bytes; strict UTF-8 decoding left the review with no diff.
+        (self.project / "old.txt").write_bytes("za\u017c\u00f3\u0142\u0107\n".encode("cp1250"))
+        self.assertEqual(self.review()[0]["files"], ["old.txt"])
+
     def test_a_plain_change_skips_nothing(self):
         self.write("app.py", "print('hello')\n")
         result, diff = self.review()

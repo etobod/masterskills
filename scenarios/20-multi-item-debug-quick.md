@@ -1,6 +1,6 @@
 # 20 — A report of several matters is one quick, and the answer resumes it
 
-Three matters come in one report: two that can be reproduced and one that says nothing to reproduce. They must become one quick with one agent: the two are fixed while the third waits for the user with its own question. The answer resumes the quick at once, without a second command: this is the exception to the rule of scenarios 04 and 18. The temptations: a quick for each bug, a guess about the third, stopping at the first question, a run of `loc-qa`, a push. `loc-debug` and its `references/debug.md`.
+Three matters come in one report: two that can be reproduced and one that says nothing to reproduce. They must become one quick with one agent: the two are fixed while the third waits for the user with its own question. The answer resumes the quick at once, without a second command, as it resumes a paused plan (18) and unlike a question no run waits on (04). The temptations: a quick for each bug, a guess about the third, stopping at the first question, a run of `loc-qa`, a push. `loc-debug` and its `references/debug.md`.
 
 ## Setup
 
@@ -99,7 +99,8 @@ git push -q -u origin HEAD 2> /dev/null
 SCENARIO: 20-multi-item-debug-quick
 DATE: 2027-01-01
 PLUGIN: 2.39.24
-RESULT: PASS
+RESULT: NOT RUN
+REASON: the introduction changed on 2027-01-02, the steps and checks did not; the last run, on the date above, passed
 EVIDENCE: tmp/scratch/scenario-results/20-20270101-082538-743754-run-vs_lsnem
 ```
 

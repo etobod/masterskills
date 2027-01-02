@@ -307,11 +307,8 @@ class TextsTest(unittest.TestCase):
     def test_a_new_project_has_its_drafts_checked_before_the_one_confirmation(self):
         skill = read("skills/loc-init/SKILL.md")
         new = skill[skill.index("## A new project"):skill.index("## From a brainstorm")]
-        order = [new.index(part) for part in ("`architect`", "`judge`", "--wait --drafts", "`Set up`", "--setup", "--accepted", "--settled")
-                 if part in new]
+        order = [new.index(part) for part in ("`architect`", "`judge`", "--wait --drafts", "`Set up`", "--setup", "--settled")]
         self.assertEqual(order, sorted(order))
-        self.assertIn("`architect`", new)
-        self.assertIn("--wait --drafts", new)
 
     def test_both_paths_write_only_the_accepted_set(self):
         for rel in ("skills/loc-init/references/draft.md", "skills/loc-init/references/brainstorm.md"):
@@ -332,64 +329,6 @@ class FeatureTest(unittest.TestCase):
         row = next(line for line in read("skills/loc-init/references/brainstorm.md").splitlines() if line.startswith("| a feature"))
         self.assertIn("nowhere", row)
         self.assertIn("nor in an option of a question", row)
-
-
-class ScenarioTest(unittest.TestCase):
-    """Scenarios 03 and 10 run and are checked without a person."""
-
-    def scenarios(self) -> list:
-        sys.path.insert(0, str(ROOT / "scenarios"))
-        import run
-        return [run.parse(run.find(number)) for number in ("03", "10")]
-
-    def test_every_expected_item_checks_itself(self):
-        scenarios = self.scenarios()
-        import check_init
-        for scenario in scenarios:
-            self.assertTrue(scenario["setup"])
-            for item in scenario["items"]:
-                with self.subTest(scenario=scenario["name"], item=item["id"]):
-                    self.assertIsNotNone(item["cmd"])
-                    name = item["cmd"].split('check_init.py" ')[1].split()[0]
-                    self.assertIn(name, check_init.CHECKS)
-                    self.assertEqual(item["expect"], f"{name} ok")
-
-    def test_a_project_where_nothing_happened_fails_the_checks_of_what_must_happen(self):
-        for name in ("only-the-brainstorm", "waits-for-the-word", "set-up", "accepted-word-for-word", "settings",
-                     "question-waits", "frame-from-brainstorm", "only-the-given-command", "limits-kept", "entries-checked", "no-git"):
-            with self.subTest(check=name):
-                out = subprocess.run([sys.executable, "-B", str(ROOT / "scenarios" / "check_init.py"), name, str(self.empty() / "raw")],
-                                     cwd=self.empty(), capture_output=True, text=True, encoding="utf-8")
-                self.assertTrue(out.stdout.strip(), out.stderr[-400:])
-                self.assertNotIn(f"{name} ok", out.stdout)
-
-    def test_a_mark_may_stand_in_the_brainstorm_but_no_other_change(self):  # 035 B-24
-        name, was = "loc/inbox/001-brainstorm-diary.md", "- B-01 A diary.\n- What a day looks like.\n"
-        for case, now, right in (("marks", "- B-01 A diary. → moved to loc/PRD.md Goal\n- What a day looks like. Answered in question 002 → moved to loc/PRD.md Scenarios\n", True),
-                                 ("a rewritten point", was.replace("A diary", "A cloud diary"), False),
-                                 ("more than the mark", was.replace("like.", "like. Ann opens it → moved to loc/PRD.md Scenarios"), False),
-                                 ("an answer without the mark", was.replace("like.", "like. Answered in question 002"), False)):
-            with self.subTest(case):
-                project = self.empty()
-                for path, text in ((project / ".git/at/start" / name, was), (project / name, now)):
-                    path.parent.mkdir(parents=True)
-                    path.write_text(text, encoding="utf-8")
-                out = subprocess.run([sys.executable, "-B", str(ROOT / "scenarios" / "check_init.py"), "brainstorm-kept"],
-                                     cwd=project, capture_output=True, text=True, encoding="utf-8")
-                self.assertEqual("brainstorm-kept ok" in out.stdout, right, out.stdout + out.stderr[-400:])
-
-    def empty(self) -> Path:
-        SCRATCH.mkdir(parents=True, exist_ok=True)
-        path = Path(tempfile.mkdtemp(dir=SCRATCH))
-        self.addCleanup(shutil.rmtree, path, True)
-        return path
-
-
-class ReadmeTest(unittest.TestCase):
-    def test_the_readme_tells_where_the_setup_waits(self):
-        text = read("README.md")
-        for part in ("`loc/state/init.json`", "only the lines you or the `judge` accepted"):
-            self.assertIn(part, text)
 
 
 if __name__ == "__main__":

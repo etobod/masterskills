@@ -21,8 +21,10 @@ def sha(path: Path) -> str:
 class MutateTest(unittest.TestCase):
     def setUp(self):
         SCRATCH.mkdir(parents=True, exist_ok=True)
-        self.project = Path(tempfile.mkdtemp(dir=SCRATCH))
-        self.addCleanup(shutil.rmtree, self.project, True)
+        base = Path(tempfile.mkdtemp(dir=SCRATCH))
+        self.addCleanup(shutil.rmtree, base, True)
+        self.project = base / "project"
+        self.project.mkdir()
         self.app = self.project / "app.py"
         self.app.write_text('def greet(name):\n    return "Hello, " + name\n', encoding="utf-8")
 
@@ -55,9 +57,13 @@ class MutateTest(unittest.TestCase):
         self.assertEqual(self.run_mutate("restore"), (0, {"restored": None}))
 
     def test_refuses_a_file_outside_the_project(self):
+        outside = self.project.parent / "outside.py"
+        outside.write_text("x = 1\n", encoding="utf-8")
         code, out = self.run_mutate("backup", "../outside.py")
         self.assertEqual(code, 1)
         self.assertIn("not a file inside the project", out["error"])
+        self.assertEqual(outside.read_text(encoding="utf-8"), "x = 1\n")
+        self.assertFalse((self.project / "loc" / "state" / "mutation.json").exists())
 
 
 if __name__ == "__main__":

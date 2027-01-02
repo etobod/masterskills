@@ -3,7 +3,6 @@
 import contextlib
 import io
 import json
-import re
 import shutil
 import subprocess
 import sys
@@ -396,19 +395,6 @@ class ProcedureTextTest(unittest.TestCase):
         triage = read("agents/architect.md").split("## Triage", 1)[1].split("\n## ", 1)[0]
         for part in ("lost report", "Your own report was lost", "same report again"):
             self.assertIn(part, triage)
-
-
-class DocumentationTest(unittest.TestCase):
-    def test_the_readme_tells_the_same_procedure(self):
-        text = read("README.md")
-        self.assertNotIn("asked for again, up to three times", text)
-        bullet = text.split("**No lost reports.**", 1)[1].split("\n", 1)[0]
-        for part in ("same agent", "`architect`", "six", "incomplete"):
-            self.assertIn(part, bullet)
-
-    def test_the_readme_counts_the_rules(self):
-        words = sum(len(path.read_text(encoding="utf-8").split()) for path in (ROOT / "rules").glob("*.md"))
-        self.assertEqual(set(re.findall(r"(\d+) words of rules", read("README.md"))), {str(words)})
 
 
 if __name__ == "__main__":

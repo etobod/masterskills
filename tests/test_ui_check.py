@@ -29,9 +29,9 @@ a:focus-visible{outline:2px solid #0050d0}</style></head>
 BAD = """<!doctype html><html><head><meta name="viewport" content="width=device-width">
 <style>body{margin:0;font:16px sans-serif;background:#fff}
 .wide{width:900px}.pale{color:#bbb}.box{width:60px;overflow:hidden;white-space:nowrap}
-a{outline:none}</style></head>
-<body><div class="wide">wide block</div><p class="pale">pale text</p><div class="box">a very long line of text</div>
-<a href="#x">no focus</a></body></html>"""
+a,button{outline:none}a.nav:focus{outline:2px solid #00f}</style></head>
+<body><a class="nav" href="#1">One</a><a class="nav" href="#2">Two</a><div class="wide">wide block</div><p class="pale">pale text</p><div class="box">a very long line of text</div>
+<button>no focus</button></body></html>"""
 
 
 class ContrastTest(unittest.TestCase):
@@ -104,7 +104,7 @@ class ToolTest(unittest.TestCase):
         result = self.run_tool("--url", str(page), "--widths", "375", "--check")
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         kinds = {(d["kind"], d["selector"]) for d in json.loads(result.stdout)["defects"]}
-        for expected in (("horizontal-scroll", "html"), ("contrast", "p.pale"), ("cut-off", "div.box"), ("no-focus", "a")):
+        for expected in (("horizontal-scroll", "html"), ("contrast", "p.pale"), ("cut-off", "div.box"), ("no-focus", "button")):  # behind two links of one class: the walk took the second for a cycle
             self.assertIn(expected, kinds)
 
     @needs_shell("bash", "SCENARIO_BASH")
@@ -130,17 +130,6 @@ class ToolTest(unittest.TestCase):
                 covered[width] = sticker["x"] < phone["x"] + phone["width"] and sticker["y"] < phone["y"] + phone["height"]
             browser.close()
         self.assertEqual(covered, {375: True, 768: False})
-
-    @unittest.skipUnless(HAS_PLAYWRIGHT, "Playwright is not installed: page checks are skipped")
-    def test_links_with_one_class_are_all_walked_for_focus(self):
-        # The walk stopped at the second `a.nav`, taking a repeated selector for a cycle.
-        page = self.dir / "nav.html"
-        page.write_text('<!doctype html><html><head><style>a.nav:focus{outline:2px solid #00f}'
-                        'button{outline:none}</style></head><body><a class="nav" href="#1">One</a>'
-                        '<a class="nav" href="#2">Two</a><button>Send</button></body></html>', encoding="utf-8")
-        result = self.run_tool("--url", str(page), "--widths", "375", "--check")
-        kinds = {(d["kind"], d["selector"]) for d in json.loads(result.stdout)["defects"]}
-        self.assertIn(("no-focus", "button"), kinds, result.stdout)
 
     def test_serve_starts_the_server_and_stops_it(self):
         # A proof needed a dev server running in the background: no single command could check the page.
@@ -181,7 +170,7 @@ class ToolTest(unittest.TestCase):
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
-        serve = f'"{sys.executable}" -m http.server {port} --bind 127.0.0.1 --directory "{self.dir}"'
+        serve = [sys.executable, "-B", "-m", "http.server", str(port), "--bind", "127.0.0.1", "--directory", str(self.dir)]
         server = subprocess.Popen(serve, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.addCleanup(server.wait)
         self.addCleanup(server.kill)

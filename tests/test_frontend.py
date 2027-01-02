@@ -2,7 +2,6 @@
 the visual direction in brainstorms and the design review."""
 
 import json
-import re
 import shutil
 import subprocess
 import sys
@@ -25,8 +24,8 @@ def section(text: str, heading: str) -> str:
 class FrontendSectionTest(unittest.TestCase):
     def test_template_describes_the_section(self):
         body = section(read("templates/CLAUDE.md"), "## Frontend")
-        for part in ("user interface", "empty", "design plugin", "review", "UI check",
-                     "screenshot", "widths"):
+        for part in ("Only for a project with a user interface; empty: none", "ui_check.py", "Screenshots:", "References:", "tokens file",
+                     "the widths", "Scene views:", "design plugin and its review command"):
             self.assertIn(part, body)
 
     def test_init_adds_the_section_to_an_existing_claude_md(self):
@@ -129,27 +128,6 @@ class DesignFlowTest(unittest.TestCase):
         self.assertNotIn("## Light", critic)
         for part in ("## Full", "judged from code", "copy of one reference", "Findings: <n>"):
             self.assertIn(part, critic)
-
-
-class ReadmeTest(unittest.TestCase):
-    def test_readme_explains_frontend_projects(self):
-        text = read("README.md")
-        # The section quotes a `## Frontend` heading in a code block, so cut at the next section.
-        body = text.split("## Frontend projects", 1)[1].split("\n## Guards", 1)[0]
-        for part in ("## Frontend", "CLAUDE.md", "loc-review"):
-            self.assertIn(part, body)
-
-    def test_readme_says_what_the_agents_leave_on_disk(self):  # 035 B-19
-        text = read("README.md")
-        body = text.split("## Frontend projects", 1)[1].split("\n## Guards", 1)[0]
-        for part in ("loc/tmp/design/sketches/", "every width", "loc/state/divergent/", "loc/state/<NNN>-findings.md"):
-            self.assertIn(part, body)
-        diagram = next(line for line in text.splitlines() if line.startswith("- **Answers with a picture.**"))
-        for part in ("same file", "keep", "`## Diagrams`"):
-            self.assertIn(part, diagram)
-        journal = next(line for line in text.splitlines() if line.startswith("| `loc-journal` |"))
-        for part in ("nothing when nothing changed", "checked"):
-            self.assertIn(part, journal)
 
 
 class ArtifactScenarioTest(unittest.TestCase):

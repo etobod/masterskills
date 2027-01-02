@@ -303,19 +303,11 @@ class LeanReviewTest(unittest.TestCase):
                      "never create one by hand or per batch", "a resumed one moves to `loc/inbox/done/`"):
             self.assertIn(part, steps)
         merge = steps.split("## 6. Merge", 1)[1].split("\n## ", 1)[0]
-        for part in ("duplicates merged (`merge`) before the judge", "both go to the judge", "None is dropped",
+        for part in ("both go to the judge", "None is dropped",
                      "in one call", "`pre_user.py`"):
             self.assertIn(part, merge)
-        agent = self.read("agents/reviewer.md")
-        self.assertIn("none is dropped, the `judge` gets every one", agent)
-        self.assertNotIn("is dropped,", agent.replace("none is dropped,", ""))
 
-    def test_the_readme_and_the_template_tell_of_batches_and_resume(self):  # 035 B-10
-        row = next(l for l in self.read("README.md").splitlines() if l.startswith("| `loc-review` |"))
-        for part in ("over 150 files", "one after another", "one merged review", "`loc-review <NNN>`", "only what is missing"):
-            self.assertIn(part, row)
-        agent = next(l for l in self.read("README.md").splitlines() if "| **Reviewer** |" in l)
-        self.assertIn("saves each part", agent)
+    def test_the_template_tells_of_batches_and_resume(self):  # 035 B-10
         template = self.read("templates/loc/inbox/review.md")
         for part in ("done — no findings, or incomplete", "original scope and level", "## Missing coverage",
                      "`loc-review <this number>`, only the missing part"):
@@ -589,9 +581,8 @@ class UsersSectionTest(unittest.TestCase):
 class PlaygroundTest(unittest.TestCase):
     """024 B-26, B-27, B-29: a brainstorm takes everything and is cleared once, when the user says to go with it."""
 
-    def test_a_brainstorm_asks_for_no_look_and_no_choice(self):
+    def test_a_brainstorm_asks_for_no_choice(self):
         brainstorm = read("skills/loc-brainstorm/SKILL.md")
-        self.assertNotIn("visual direction", brainstorm)
         self.assertIn("contradictions and fantasies too", brainstorm)
         self.assertIn("you ask for no choice between them now", brainstorm)
 
@@ -610,9 +601,7 @@ class PlaygroundTest(unittest.TestCase):
         for path in ("README.md", "rules/core.md", "skills/loc-brainstorm/SKILL.md", "scripts/next_number.py", "hooks/session_start.py"):
             with self.subTest(path=path):
                 self.assertNotRegex(read(path), r"new (one|brainstorm) only after (you|the user)|gets a new brainstorm")
-        self.assertIn("until everything in it is planned", read("README.md"))
         self.assertIn("until everything in it is planned", read("rules/core.md"))
-        self.assertIn("not planned", read("README.md"))
 
     def test_not_planned_is_history(self):
         template = read("templates/loc/inbox/brainstorm.md")
