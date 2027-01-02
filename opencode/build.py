@@ -96,9 +96,12 @@ WORDS = {
     "wait --quick <NNN>` in the background; when it ends, ask again.":
         "wait --quick <NNN>` with the command tool's timeout at `1800000` ms; when it ends or is "
         "killed, ask again.",
-    "There is none for Claude Code: do not do that run, and report it.":
-        "In OpenCode it is an empty file `.masterskills-off` in this directory: create it only after the user's answer, here "
-        "only. That is no bypass of a hook, and every limit of this text still holds; any other bypass stays refused.",
+    "For Claude Code, write `.claude/settings.local.json` here: `{\"enabledPlugins\": {\"masterskills@masterskills\": false, "
+    "\"masterskills@synced\": false}}` (the second is a copy synced from claude.ai that would take its place). It works only "
+    "after a reload: end your turn by asking the user to type `/reload-plugins`, then `go on`. Go on only when the "
+    "conversation shows the output of that reload and `claude plugin list` shows no `masterskills@…` enabled or loaded. Not "
+    "so, or the write refused: do not do that run, and report it.":
+        "In OpenCode it is an empty file `.masterskills-off` in this directory; it works at once.",
 }
 LEFT = re.compile(r"SendMessage|TaskStop|\bSkill\(|\bAgent\(subagent_type|\$\{CLAUDE_PLUGIN_ROOT\}|AskUserQuestion")
 # The same for the texts the scripts and hooks print: {file: {words: OpenCode's}}. Translated here, in the program,

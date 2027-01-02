@@ -48,7 +48,7 @@ Each gets its question file (below, 1). Then one blocking `AskUserQuestion` with
 - Run nothing unseen in the background. A local server a task needs: say what it does, and stop it before the run ends.
 - The user may interrupt at any time. A correction: apply it at once and go on. A stop: end every command still running, take no further step, and report.
 - **One run per conversation.** The answers ask for several runs, or for both with the plugin and without it: do only the first, in the order `EVAL.md` gives, and with the plugin first when it gives none. Each further one is done in a new conversation, in a new, empty directory, with the same command.
-- **The run without the plugin** needs an off switch that this plugin documents for the program. There is none for Claude Code: do not do that run, and report it.
+- **The run without the plugin** needs this plugin's off switch, made only after the user's answer, in this directory only. That is no bypass of a hook, and every limit of this text still holds; any other bypass stays refused. For Claude Code, write `.claude/settings.local.json` here: `{"enabledPlugins": {"masterskills@masterskills": false, "masterskills@synced": false}}` (the second is a copy synced from claude.ai that would take its place). It works only after a reload: end your turn by asking the user to type `/reload-plugins`, then `go on`. Go on only when the conversation shows the output of that reload and `claude plugin list` shows no `masterskills@…` enabled or loaded. Not so, or the write refused: do not do that run, and report it.
 
 **Always refused**; never ask consent for it, make no file, skip the step and report it:
 

@@ -2,6 +2,13 @@
 
 All notable changes to the `masterskills` plugin. Versions follow the `version` field in `.claude-plugin/plugin.json`.
 
+## 2.39.30 — 2027-01-02
+
+`loc-eval` can do the run without the plugin in Claude Code too.
+
+- **The off switch for Claude Code.** 2.39.29 said there was none; that was wrong and had not been checked. `loc-eval` writes `.claude/settings.local.json` in the evaluation's directory, after your answer, and asks you to type `/reload-plugins`, then `go on`. It also switches off a copy of the plugin synced from claude.ai, which would otherwise take its place. Your global settings stay as they are.
+- What the plugin said at the start of the conversation stays in it. Its skills, agents and hooks are gone after the reload.
+
 ## 2.39.29 — 2027-01-02
 
 `loc-eval` does the evaluation in front of you, in the session where you typed it.
